@@ -51,3 +51,7 @@ Suggested workflow to discuss with the owner: truck readiness and quick usage, s
 - Review is labeled Activity. It shows transactions already recorded. The regional load list is a live view of outstanding needs; it does not reserve stock or save a picked load.
 - Migration 0800 adds shared admin-only named PAR snapshots. Save a configured station as a template, then preview it on another station and save. Template application copies only listed active items, preserves explicit zero, and leaves other items alone.
 - Build, lint, and 137 offline tests passed. Migration 0800 is local only. The PAR template panel will show unavailable on the connected test database until the owner approves applying it. Sample workspace uses offline example rows.
+
+### Saved PAR template management
+
+The top of PAR now lists shared saved templates before a stock location is selected. Admins can edit a template's name and item targets in place. Select a destination in Stock location, preview, then save to copy targets there. Editing a template does not change previously assigned targets. The connected preview requires local migration 0800 to be applied with owner approval. Lint, build, and 137 offline tests passed, including admin-only edit and assignment.
