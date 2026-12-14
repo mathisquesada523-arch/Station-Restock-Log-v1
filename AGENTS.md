@@ -4,6 +4,15 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**NEXT JOB (owner request, Dec 14, 2026, after badge + PIN went live). Build on `rebuild-v2`, check, then ask before applying live migrations and pushing.** Today only `admin/People` exists under admin; supervisor pages: MyStock, Needs, Restock, Review, StationDetail, Stations, Walkthrough. Seed has a separate `hub` location named "Hub".
+1. **Stations:** in the West region, Station 12 is the main station. Station 11 IS the hub (also called Freehold): merge it with the existing `hub` location (one location, named so staff recognise "Station 11 / Freehold"). Hide it from the EMT usage-log station list (`public_locations`) and from FTOs; visible to supervisors and up only.
+2. **Admin: supplies list editor** (new Admin → Supplies page). Admin can add, rename, deactivate/remove items; add, rename and delete categories; move items between categories (example: rename "Oxygen tools" to "Oxygen" with Portable tanks and Main tanks under it). Changes show everywhere at once (EMT log, walkthrough, needs, stock), since all pages read from the DB. Use validated SECURITY DEFINER functions + `admin.manage`, audit via `config_changes`. Check whether categories are a table or a text column; add a `categories` table if needed.
+3. **Admin: PAR levels per item per station.** Grid or per-station page: set PAR for every item, assign items to stations, Save. Later edits use a simple Edit → Save per station. Check existing `par_overrides` and item default PAR first; reuse them.
+4. **Needs view, made clear:** after EMTs log usage from a station, the Needs tab must show what each station needs (PAR minus current stock) and a per-region rollup. Owner logged some items but could not find where station needs show; check how usage feeds stock levels and make Needs obvious (region → station → items needed).
+5. **Hub receiving made easier:** besides hand counts, a "Receive delivery" flow: pick the item, enter cases × boxes per case × each per box (any levels can be 1), and it computes the total and adds it to the hub count as a `delivery_received` event. Show the math before Save.
+Then: lint, build, tests (add tests for the case math and new functions), local click-through, record in Completed fixes, commit, and ask the owner before live migrations and push.
+
+
 **v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Slices A, B and C built. Live database fully migrated and verified. `rebuild-v2` pushed and branch-deployed at https://rebuild-v2--stationrestocklogv1.netlify.app/. Resume at "Next, in order" step 3.**
 Owner approved everything at Gate 1: the new Supabase project, the npm packages, pushing `rebuild-v2`, and Netlify branch deploys. Pro vs free was not chosen, so the default is free plus a keep-alive (no money spent).
 - **Done:**
