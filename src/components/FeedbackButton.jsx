@@ -5,6 +5,8 @@ import { Modal, Notice } from './ui.jsx';
 import { rpc } from '../lib/supabase.js';
 import { deviceInfo, deviceLabel, readLocal } from '../lib/device.js';
 
+const useNetlifyForms = import.meta.env.PROD && import.meta.env.VITE_FEEDBACK_BACKEND === 'netlify';
+
 // "Report a problem / suggest an improvement" — in the header on every screen.
 export default function FeedbackButton() {
   const location = useLocation();
@@ -20,9 +22,24 @@ export default function FeedbackButton() {
 
   const send = async (e) => {
     e.preventDefault();
+    if (state.busy || message.trim().length < 3) return;
+    const honeypot = new FormData(e.currentTarget).get('bot-field') || '';
     setState({ busy: true, error: null, done: false });
     try {
-      await rpc('submit_feedback', {
+      if (useNetlifyForms) {
+        const response = await fetch('/feedback-form.html', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            'form-name': 'restock-feedback',
+            'bot-field': honeypot,
+            category,
+            message: message.trim(),
+            page: location.pathname,
+          }),
+        });
+        if (!response.ok) throw new Error('Feedback could not be sent. Try again in a moment.');
+      } else await rpc('submit_feedback', {
         p_message: message,
         p_category: category,
         p_page: location.pathname,
@@ -53,6 +70,7 @@ export default function FeedbackButton() {
           </>
         ) : (
           <form onSubmit={send} className="stack">
+            {useNetlifyForms && <div hidden><label>Leave blank <input name="bot-field" tabIndex={-1} autoComplete="off" /></label></div>}
             <div className="segmented" role="radiogroup" aria-label="Type">
               {[['problem', 'Problem'], ['idea', 'Idea']].map(([v, l]) => (
                 <button key={v} type="button" role="radio" aria-checked={category === v}
@@ -64,7 +82,7 @@ export default function FeedbackButton() {
               <textarea rows={5} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} required
                 placeholder="No patient information, please." />
             </label>
-            <p className="muted small">Sends this page ({location.pathname}) and basic device info with your note.</p>
+            <p className="muted small">{useNetlifyForms ? 'Sends this page with your note.' : 'Sends this page and basic device info with your note.'}</p>
             {state.error && <Notice kind="error">{state.error}</Notice>}
             <div className="modal-actions">
               <button type="button" className="btn" onClick={close}>Cancel</button>
