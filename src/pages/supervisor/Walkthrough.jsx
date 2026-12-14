@@ -133,10 +133,10 @@ function CountWalkthrough({ id, draftKey }) {
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
       <PageHeader title={isHub ? `Hub count` : `Walkthrough: ${name}`} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
 
-      <div className="segmented" role="radiogroup" aria-label="What are you entering?">
+      {!isHub && <div className="segmented" role="radiogroup" aria-label="What are you entering?">
         <button type="button" role="radio" aria-checked={mode === 'count'} className={mode === 'count' ? 'seg on' : 'seg'} onClick={() => setMode('count')}>On-hand counts</button>
-        {!isHub && <button type="button" role="radio" aria-checked={mode === 'need'} className={mode === 'need' ? 'seg on' : 'seg'} onClick={() => setMode('need')}>Needs</button>}
-      </div>
+        <button type="button" role="radio" aria-checked={mode === 'need'} className={mode === 'need' ? 'seg on' : 'seg'} onClick={() => setMode('need')}>Needs</button>
+      </div>}
       <p className="muted small">
         {mode === 'count'
           ? 'Type what is on the shelf now. A count replaces the old number. Leave an item blank to skip it.'
@@ -214,7 +214,7 @@ function CountWalkthrough({ id, draftKey }) {
           <input value={note} maxLength={500} onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
         </label>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={() => send(false)}>
-          {busy ? 'Saving…' : lines.length === 0 ? 'Enter a count or need' : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
+          {busy ? 'Saving…' : lines.length === 0 ? (isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
         </button>
       </div>
 
