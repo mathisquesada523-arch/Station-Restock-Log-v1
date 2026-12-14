@@ -3,14 +3,17 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
+import { readLocal, writeLocal } from '../../lib/device.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
 const DAYS = 14;
+const PAGE_SIZE = 25;
 const FILTERS = [
   ['all', 'All activity'],
   ['usage', 'Crew usage'],
   ['restock', 'Restocks & deliveries'],
   ['flagged', 'Flagged'],
+  ['history', 'History'],
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
 
@@ -49,14 +52,19 @@ async function loadEvents(filter) {
 
 // Flagged EMT entries and recent activity, with one-tap voids for supervisors.
 export default function Review({ sampleEvents }) {
-  const { can } = useAuth();
+  const { can, session } = useAuth();
+  const key = !sampleEvents && session?.user?.id ? `restock.activity-hidden.${session.user.id}` : null;
+  return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} sampleEvents={sampleEvents} />;
+}
+
+function Activity({ can, hiddenKey, sampleEvents }) {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const events = useAsync(async () => ({
     filter,
     rows: sampleEvents
       ? sampleEvents.filter((event) => (
-        filter === 'all' ||
+        filter === 'all' || filter === 'history' ||
         (filter === 'usage' && event.event_type === 'usage') ||
         (filter === 'flagged' && event.flagged) ||
         (filter === 'restock' && event.event_type !== 'usage')
@@ -69,6 +77,14 @@ export default function Review({ sampleEvents }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [hidden, setHidden] = useState(() => {
+    const saved = hiddenKey ? readLocal(hiddenKey, []) : [];
+    const cutoff = Date.now() - DAYS * 86_400_000;
+    return Array.isArray(saved) ? saved.filter((entry) => entry?.at >= cutoff) : [];
+  });
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState([]);
+  const [limit, setLimit] = useState(PAGE_SIZE);
 
   useEffect(() => {
     if (!message) return;
@@ -95,8 +111,25 @@ export default function Review({ sampleEvents }) {
   const loaded = events.data?.filter === filter;
   const recent = loaded ? events.data.rows : [];
   const term = search.trim().toLowerCase();
-  const rows = recent.filter((e) => [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
-    .some((value) => String(value ?? '').toLowerCase().includes(term)));
+  const hiddenIds = new Set(hidden.map((entry) => entry.id));
+  const history = filter === 'history';
+  const rows = recent.filter((e) => Boolean(e.void || hiddenIds.has(e.id)) === history
+    && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
+      .some((value) => String(value ?? '').toLowerCase().includes(term)));
+  const shown = rows.slice(0, limit);
+  const resetList = () => { setSelected([]); setSelecting(false); setLimit(PAGE_SIZE); };
+  const updateHidden = (next) => {
+    setHidden(next);
+    if (hiddenKey) writeLocal(hiddenKey, next);
+  };
+  const hideSelected = () => {
+    const selectedIds = new Set(selected);
+    const additions = shown.filter((entry) => selectedIds.has(entry.id))
+      .map((entry) => ({ id: entry.id, at: Date.parse(entry.occurred_at) }));
+    updateHidden([...hidden, ...additions]);
+    resetList();
+    setMessage(`${additions.length} entr${additions.length === 1 ? 'y' : 'ies'} moved to History in this browser.`);
+  };
   return (
     <div className="stack-lg activity-page">
       <PageHeader title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
@@ -107,25 +140,43 @@ export default function Review({ sampleEvents }) {
           <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'}
             onClick={() => {
               if (filter !== v) setMessage(null);
+                if (filter !== v) resetList();
               setFilter(v);
             }}>{l}</button>
         ))}
       </div>
       <label className="field"><span>Filter loaded activity</span>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Item, station, or badge" />
+        <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Item, station, or badge" />
       </label>
+      {history && <p className="muted small">Reversed entries and entries hidden in this browser appear here. Hiding an entry does not change stock.</p>}
+      {!history && loaded && shown.length > 0 && (
+        <div className="row-wrap">
+          <button type="button" className="btn btn-sm" onClick={() => { setSelecting(!selecting); setSelected([]); }}>
+            {selecting ? 'Cancel selection' : 'Select entries to hide'}
+          </button>
+          {selecting && <>
+            <button type="button" className="btn btn-sm" onClick={() => setSelected(shown.map((entry) => entry.id))}>Select visible</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!selected.length} onClick={hideSelected}>Hide selected ({selected.length})</button>
+          </>}
+        </div>
+      )}
       {message && <Notice kind="ok">{message}</Notice>}
       {events.error && <Notice kind="error">{events.error}</Notice>}
       {!loaded && !events.error && <Loading />}
       {loaded && rows.length === 0 && (
-        <EmptyState title={term ? 'No matching activity' : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
-          {term ? 'Try another item, station, or badge.' : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
+        <EmptyState title={term ? 'No matching activity' : history ? 'No entries in History' : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
+          {term ? 'Try another item, station, or badge.' : history ? 'Hidden or reversed entries will appear here.' : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
         </EmptyState>
       )}
       <ul className="plain-list event-list">
-        {rows.map((e) => (
+        {shown.map((e) => (
           <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
             <div className="event-main">
+              {selecting && <label className="check small">
+                <input type="checkbox" checked={selected.includes(e.id)}
+                  onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, e.id] : ids.filter((id) => id !== e.id))} />
+                Select {e.item?.name} · {e.location?.name} · {formatDateTime(e.occurred_at)}
+              </label>}
               <div className="row-title">
                 <strong>{e.item?.name}</strong>
                 <span className="event-qty">× {e.quantity}</span>
@@ -142,12 +193,18 @@ export default function Review({ sampleEvents }) {
               {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
               {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
             </div>
-            {can('events.void') && !e.void && (
+            {history && hiddenIds.has(e.id) && !e.void && (
+              <button type="button" className="btn" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>
+            )}
+            {!history && !selecting && can('events.void') && !e.void && (
               <button type="button" className="btn" onClick={() => { setVoiding(e); setReasonType('Accidental entry'); setReason(''); setError(null); }}>Reverse</button>
             )}
           </li>
         ))}
       </ul>
+      {shown.length < rows.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + PAGE_SIZE)}>
+        Show more ({shown.length} of {rows.length})
+      </button>}
 
       <Modal open={Boolean(voiding)} onClose={() => { if (!busy) setVoiding(null); }} title="Reverse this entry?"
         actions={<>

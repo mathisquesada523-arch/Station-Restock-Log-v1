@@ -91,3 +91,7 @@ Receive delivery now shows expandable categories even with an empty search. Each
 ### Activity corrections
 
 Activity now says Reverse. Accidental entry is the default reason, common alternatives are selectable, and only Other needs typing. One confirmation still calls the existing audited reversal. Build, lint, and all 140 offline tests passed.
+
+### Activity history and cleanup
+
+Reversed entries automatically appear in History. Supervisors can select and hide other entries from their regular view and restore them from History. Manual hiding is a per-account browser preference and never changes inventory or shared history. Lists start at 25 rows with Show more and retain the existing 14-day / 200-entry query limits. Build, lint, and 140 offline tests passed.
