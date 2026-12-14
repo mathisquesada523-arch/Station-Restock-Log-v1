@@ -101,3 +101,7 @@ History now has compact expandable rows, Remove from History, Clear visible hist
 ### Separate Netlify project prep
 
 Netlify Forms is wired locally behind the production build variable VITE_FEEDBACK_BACKEND=netlify. It submits only category, message, and page. Local development retains the Supabase feedback route. On the new project, enable form detection before deployment and add the recipient under Forms > Submission notifications. Confirm the new project's audience and database before publishing. The current shared PIN is test-only and migration 0800 remains unapplied. Lint, 140 offline tests, and a Netlify-mode build passed. No project or deploy was created in this pass.
+
+### Netlify deployment
+
+Owner approved publishing the separate Restock v2 site on Dec 14. Pushed rebuild-v2 through 7989171 and created the restock-v2 Netlify project at https://restock-v2.netlify.app/. Its production branch is rebuild-v2 and future authorized pushes deploy to this same URL. It uses the existing restock-v2 Supabase project. Netlify form detection was enabled and a rebuild registered restock-feedback. Alert inbox has yet to be specified. The existing main production site was left alone. Supabase migration 0800 and replacing test PIN auth remain pending. The owner plans to provide supervisor badge numbers first and FTO badges later.
