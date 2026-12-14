@@ -2,7 +2,7 @@
 
 Last updated: Dec 14, 2026. Branch: `rebuild-v2`. The legacy app is tagged `legacy-v1`, and `main` still runs the live legacy site.
 
-## Status: Gate 1 APPROVED. Slices A, B, C built; live DB fully migrated and verified; Edge Function deployed. `rebuild-v2` pushed; Netlify branch env vars set; branch deploy not on yet (owner, Netlify UI).
+## Status: Gate 1 APPROVED. Slices A, B, C built; live DB fully migrated and verified; Edge Function deployed. `rebuild-v2` pushed; Netlify branch deploy on: https://rebuild-v2--stationrestocklogv1.netlify.app/
 
 See **Next step** in `AGENTS.md` for the exact plan. To test: `npm.cmd test` (DB + unit), `npm.cmd run lint`, `npm.cmd run build`. To run v2 locally: copy `.env.example` to `.env.local`, fill in the v2 URL and publishable key, then `npm.cmd run dev`.
 
