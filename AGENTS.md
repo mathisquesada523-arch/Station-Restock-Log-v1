@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Slices A, B and C built. Live database fully migrated and verified. `rebuild-v2` pushed and branch-deployed at https://rebuild-v2--stationrestocklogv1.netlify.app/. Resume at "Next, in order" step 2.**
+**v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Slices A, B and C built. Live database fully migrated and verified. `rebuild-v2` pushed and branch-deployed at https://rebuild-v2--stationrestocklogv1.netlify.app/. Resume at "Next, in order" step 3 (keep-alive still needs `keep-alive.yml` on `main`, see step 2).**
 Owner approved everything at Gate 1: the new Supabase project, the npm packages, pushing `rebuild-v2`, and Netlify branch deploys. Pro vs free was not chosen, so the default is free plus a keep-alive (no money spent).
 - **Done:**
   - Supabase project **`restock-v2`**, id `jkyelquzbxkfhxqqwnpy` (free, us-east-1).
@@ -18,7 +18,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 - **Next, in order:**
   1. **Done:** pushed `rebuild-v2` to GitHub (`main` untouched; live site still HTTP 200). Netlify site `stationrestocklogv1` (id `2bb84947-89b0-4851-8653-9ca4a430bb01`) now has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the **branch-deploy context only** (production has no env vars; legacy hardcodes its keys). "Builds only" scope is refused on this plan, so the vars use all scopes. Branch deploys set (Dec 14, 2026, via the owner's signed-in Chrome): production branch `main`, additional branch `rebuild-v2` only. Deploy Previews setting left as it was. First branch build (`8a71db5`) finished in 10s; the deployed `/log` loads the live station list as anon (no submit). Production still published from `main@363fe94`.
   - **Tip:** the owner's Chrome (Claude in Chrome) is signed in to Supabase, Netlify and GitHub. Use it for dashboard-only settings (GitHub secrets, Supabase Auth settings).
-  2. **Next to do:** add GitHub repo secrets `RESTOCK_SUPABASE_URL` and `RESTOCK_SUPABASE_PUBLISHABLE_KEY`. **Note:** scheduled workflows only run from the default branch (`main`), so the keep-alive will not run until it is on `main`. Until then the free project pauses after 7 idle days; either copy just `keep-alive.yml` to `main` (owner's yes needed, it deploys nothing but is a push to `main`) or restore the project when it pauses.
+  2. **Done (Dec 14, 2026):** GitHub repo secrets `RESTOCK_SUPABASE_URL` and `RESTOCK_SUPABASE_PUBLISHABLE_KEY` set via `gh secret set` from `.env.local` (values never printed). The same ping run locally returned HTTP 200. **Still open:** scheduled workflows only run from the default branch (`main`), so the keep-alive will not run until it is on `main`. Until then the free project pauses after 7 idle days; either copy just `keep-alive.yml` to `main` (owner's yes needed, it deploys nothing but is a push to `main`) or restore the project when it pauses.
   3. Owner bootstrap (below), then the signed-in half of the live RLS check (TEST-PLAN section 2 live) and signed-in click-through (FTO, supervisor, admin).
   4. Update `PROGRESS.md`, then stop at Gate 2 with the report.
 - **Owner bootstrap, later:** create your own login in Supabase Authentication, then run `select public.bootstrap_first_admin('<your email>', '<your name>');` in the SQL editor. Turn off public sign-ups.
@@ -27,6 +27,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 14, 2026: added the keep-alive GitHub repo secrets (v2 URL and publishable key). The workflow cannot run until `keep-alive.yml` is on `main`.
 - Dec 14, 2026: pushed `rebuild-v2` (owner yes) and set the two v2 env vars on Netlify, branch-deploy context only. Then turned on the Netlify branch deploy for `rebuild-v2` only (production stays `main`).
 - Dec 14, 2026: v2 live DB finished. Applied seeds 0400 and 0500, verified live = local by fingerprint, ran security advisors, deployed `admin-create-user`, checked anon access live, and clicked through the EMT log as anon against the live DB (no submit). Nothing pushed.
 - Dec 14, 2026: v2 Slices A, B and C front end built (one commit), lint/build/49 tests green. Live migrations 0100 to 0300 applied to `restock-v2`; seeds 0400 and 0500 still to apply. Legacy `src/App.jsx` UI removed from this branch.
