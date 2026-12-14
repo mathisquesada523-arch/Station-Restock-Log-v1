@@ -98,7 +98,7 @@ export default function People() {
 
   return (
     <div className="stack-lg">
-      <PageHeader title="People" sub="The roster. People are deactivated, never deleted." />
+      <PageHeader eyebrow="Admin" title="People" sub="The roster. People are deactivated, never deleted." />
       <RosterImport onDone={(r) => { setMessage(r); people.reload(); }} />
 
       <section className="stack">

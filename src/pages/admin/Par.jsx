@@ -191,7 +191,7 @@ export default function Par() {
 
   return (
     <div className="stack-lg operations-page">
-      <PageHeader title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand." />
+      <PageHeader eyebrow="Admin" title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand." />
       {base.error && <Notice kind="error">{base.error}</Notice>}
 
       <section className="card stack-sm">
@@ -277,7 +277,7 @@ export default function Par() {
         )}
       </section>
 
-      <label className="field"><span>Stock location</span>
+      <label className="field field-narrow"><span>Stock location</span>
         <select value={locId} onChange={(e) => pick(e.target.value)} disabled={Boolean(editing) || Boolean(templateDraft) || busy}>
           <option value="">Pick a station…</option>
           {[...byRegion.entries()].map(([region, list]) => (

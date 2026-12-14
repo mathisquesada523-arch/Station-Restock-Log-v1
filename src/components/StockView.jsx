@@ -50,7 +50,7 @@ export default function StockView({ rows }) {
                     </td>
                     <td className="num strong">{r.on_hand}</td>
                     <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
-                    <td className="num">{r.par_set && r.shortfall > 0 ? <strong>{r.shortfall}</strong> : <span className="muted">0</span>}</td>
+                    <td className="num">{r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
                     <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>
                     <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>
                   </tr>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, RefreshCw, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
-import { EmptyState, Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { EmptyState, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 const REGIONS = ['West', 'South', 'Central', 'Bayshore'];
 
@@ -37,26 +38,46 @@ export default function Needs({ sampleRows }) {
 
   return (
     <div className="stack-lg operations-page">
-      <PageHeader title={selected ? title(selected) : 'Restock needs'}
+      <PageHeader eyebrow={selected ? 'Restock run' : 'Supervisor'} title={selected ? title(selected) : 'Restock needs'}
         sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
-        <button type="button" className="btn" onClick={needs.reload}>Refresh</button>
+        <button type="button" className="btn" onClick={needs.reload}><RefreshCw size={16} aria-hidden /> Refresh</button>
       </PageHeader>
+      {needs.data && !selected && (
+        <div className="stats">
+          <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.needed, 0).toLocaleString()} hint="across all regions" tone="primary" />
+          <Stat label="Stops" value={groups.reduce((sum, g) => sum + g.stations.filter((st) => st.needed > 0).length, 0)} hint="stations needing supplies" tone="warn" />
+          <Stat label="Supply lines" value={groups.reduce((sum, g) => sum + g.totals.length, 0)} hint="item × region" />
+          <Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />
+        </div>
+      )}
+      {needs.data && selected && region && (
+        <div className="stats">
+          <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply lines`} tone="primary" />
+          <Stat label="Stops" value={stops.length} hint="stations on this run" tone="warn" />
+          <Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />
+        </div>
+      )}
       {needs.error && <Notice kind="error">{needs.error}</Notice>}
       {!needs.data && !needs.error && <Loading />}
       {needs.data && !selected && (
-        <div className="card-list">
+        <div className="region-cards">
           {regionNames.map((name) => {
             const group = groups.find((entry) => entry.name === name);
             const stationCount = group?.stations.filter((station) => station.needed > 0).length ?? 0;
-            return <Link className="row-link" key={name} to={`?region=${encodeURIComponent(name)}`}>
-              <span className="stack-xs">
-                <strong>{title(name)}</strong>
-                <span className="muted small">
-                  {stationCount ? `${group.totals.length} supply lines · ${stationCount} stop${stationCount === 1 ? '' : 's'}` : 'No quantities calculated'}
-                  {group?.checks > 0 && ` · ${group.checks} count discrepancies`}
+            return <Link className="region-card" key={name} to={`?region=${encodeURIComponent(name)}`}>
+              <span className="region-card-head">
+                <span>
+                  <span className="eyebrow">{REGIONS.includes(name) ? `Region ${REGIONS.indexOf(name) + 1}` : 'Region'}</span>
+                  <strong>{name}</strong>
                 </span>
+                <Truck size={22} aria-hidden className="muted" />
               </span>
-              <span aria-hidden>›</span>
+              <span className="region-card-nums">
+                <div><b>{(group?.needed ?? 0).toLocaleString()}</b><span>units</span></div>
+                <div><b>{stationCount}</b><span>stop{stationCount === 1 ? '' : 's'}</span></div>
+                <div className={group?.checks ? 'warn' : ''}><b>{group?.checks ?? 0}</b><span>to check</span></div>
+              </span>
+              <span className="region-card-cta">{stationCount ? 'Open load list' : 'Nothing to load'} <ArrowRight size={16} aria-hidden /></span>
             </Link>;
           })}
         </div>
@@ -78,7 +99,7 @@ export default function Needs({ sampleRows }) {
             <ul className="plain-list">
               {region.totals.map((item) => <li key={item.item_id} className="need-row">
                 <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
-                <strong>{item.needed}</strong>
+                <span className="qty-pill">{item.needed}</span>
                 <details className="stock-explanation small">
                   <summary>Station quantities</summary>
                   <ul className="plain-list">
@@ -105,7 +126,7 @@ export default function Needs({ sampleRows }) {
                 <strong>{item.item_name}</strong>
                 {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}
               </div>
-              {item.needed > 0 ? <strong>{item.needed} to bring</strong> : <span className="muted small">Quantity to bring unknown</span>}
+              {item.needed > 0 ? <span className="qty-pill">{item.needed} <small>to bring</small></span> : <span className="muted small">Quantity to bring unknown</span>}
             </li>)}
           </ul>
         </section>)}

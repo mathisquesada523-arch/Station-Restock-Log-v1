@@ -4,7 +4,7 @@ import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
-import { Badge, Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { Badge, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 export default function StationDetail() {
   const { id } = useParams();
@@ -12,13 +12,27 @@ export default function StationDetail() {
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const loc = summary.data?.find((l) => l.location_id === id);
+  const rows = stock.data || [];
+  const short = rows.filter((r) => r.par_set && r.shortfall > 0);
+  const unitsShort = short.reduce((sum, r) => sum + r.shortfall, 0);
+  const checks = rows.filter((r) => r.check_flag).length;
+  const noPar = rows.filter((r) => !r.par_set).length;
 
   return (
     <div className="stack-lg">
       <p><Link to="/stations" className="back-link">← Stations</Link></p>
-      <PageHeader title={loc?.name || 'Station'} sub={loc ? `${loc.type === 'hub' ? 'Hub' : `${loc.region_name} · ${loc.type === 'main' ? 'Main' : 'Sub'}`} · ${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}` : null}>
+      <PageHeader eyebrow={loc?.type === 'hub' ? 'Hub' : loc?.region_name ? `${loc.region_name} region` : 'Station'} title={loc?.name || 'Station'} sub={loc ? `${loc.type === 'hub' ? 'Supply hub' : `${loc.type === 'main' ? 'Main station' : 'Sub station'} · ${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}`}` : null}>
         {loc?.unconfirmed && <Badge kind="warn">UNCONFIRMED</Badge>}
       </PageHeader>
+
+      {stock.data && (
+        <div className="stats">
+          <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} tone={short.length ? 'warn' : 'ok'} />
+          <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
+          <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from walkthroughs" tone="primary" />
+          <Stat label="No PAR set" value={noPar} hint={`of ${rows.length} items`} />
+        </div>
+      )}
 
       {loc && (
         <div className="meta-card">

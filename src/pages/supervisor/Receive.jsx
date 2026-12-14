@@ -87,7 +87,7 @@ export default function Receive() {
   return (
     <div className="stack-lg narrow">
       <p><Link to={`/stations/${id}`} className="back-link">← {hubName}</Link></p>
-      <PageHeader title="Receive delivery" sub={`Add supplies to ${hubName} stock. Browse by category or search for an item.`} />
+      <PageHeader eyebrow={hubName} title="Receive delivery" sub={`Add supplies to ${hubName} stock. Browse by category or search for an item.`} />
 
       {done && (
         <Notice kind="ok" title="Delivery saved">

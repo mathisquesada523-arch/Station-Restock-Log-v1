@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, Plus, Search, X } from 'lucide-react';
+import { ChevronRight, CircleCheck, ClipboardList, Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
@@ -111,14 +111,27 @@ export default function UsageLog({ requireBadge = false }) {
   if (editingBadge || !badge) {
     return (
       <form className="stack narrow card badge-cover" onSubmit={saveBadge}>
-        <h1>Log supplies</h1>
-        <label className="field">
-          <span>Badge number</span>
-          <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5}
-            value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} placeholder="70###" />
-        </label>
-        <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>Continue</button>
-        {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
+        <div className="cover-head">
+          <span className="cover-icon" aria-hidden><ClipboardList size={24} /></span>
+          <h1>Log supplies</h1>
+          <p>Record what you took from a station. About 30 seconds, no sign-in needed.</p>
+          <div className="cover-steps" aria-hidden>
+            <span className="now"><b>1</b>Badge</span>
+            <span><b>2</b>Station</span>
+            <span><b>3</b>Items</span>
+          </div>
+        </div>
+        <div className="cover-body">
+          <label className="field">
+            <span>Badge number</span>
+            <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
+              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} placeholder="70###" />
+          </label>
+          <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
+            Continue <ChevronRight size={20} aria-hidden />
+          </button>
+          {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
+        </div>
       </form>
     );
   }
@@ -171,15 +184,21 @@ export default function UsageLog({ requireBadge = false }) {
     return (
       <div className="stack-lg">
         <WhoBar badge={badge} onChange={() => setEditingBadge(true)} />
-        <h1>Which station did you take from?</h1>
+        <div className="page-header">
+          <div>
+            <span className="page-eyebrow">Step 2 of 3</span>
+            <h1>Which station?</h1>
+            <p className="muted">Pick the station you took supplies from.</p>
+          </div>
+        </div>
         {[...byRegion.entries()].map(([region, list]) => (
           <section key={region} className="stack">
             <h2 className="section-title">{region}</h2>
             <div className="station-grid">
               {list.map((s) => (
                 <button key={s.id} type="button" className={s.id === stationId ? 'station-btn on' : 'station-btn'} onClick={() => chooseStation(s.id)}>
-                  {s.station_number ?? s.name}
                   <span className="small">{s.type === 'main' ? 'Main' : 'Sub'}</span>
+                  {s.station_number ?? s.name}
                 </button>
               ))}
             </div>
@@ -199,7 +218,7 @@ export default function UsageLog({ requireBadge = false }) {
     <div className="usage stack">
       <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
         <button type="button" className="chip-btn" onClick={() => setPickingStation(true)}>
-          {station.name} <span className="muted">change</span>
+          <strong>{station.name}</strong> <span className="muted small">Change</span>
         </button>
       </WhoBar>
 
@@ -254,7 +273,7 @@ export default function UsageLog({ requireBadge = false }) {
 function WhoBar({ badge, onChange, children }) {
   return (
     <div className="who-bar">
-      <span>Logging as <strong className="who-badge">{badge}</strong></span>
+      <span>Badge <strong className="who-badge">{badge}</strong></span>
       <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
       {children}
     </div>

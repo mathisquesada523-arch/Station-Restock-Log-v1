@@ -23,10 +23,11 @@ export function Loading({ label = 'Loading…' }) {
   );
 }
 
-export function PageHeader({ title, sub, children }) {
+export function PageHeader({ title, sub, eyebrow, children }) {
   return (
     <div className="page-header">
       <div>
+        {eyebrow && <span className="page-eyebrow">{eyebrow}</span>}
         <h1>{title}</h1>
         {sub && <p className="muted">{sub}</p>}
       </div>
@@ -114,6 +115,17 @@ export function EmptyState({ title, children }) {
     <div className="empty">
       <strong>{title}</strong>
       {children && <div className="muted">{children}</div>}
+    </div>
+  );
+}
+
+// One headline number. tone: primary | warn | danger | ok | neutral.
+export function Stat({ label, value, hint, tone = 'neutral' }) {
+  return (
+    <div className={`stat stat-${tone}`}>
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {hint && <span className="stat-hint">{hint}</span>}
     </div>
   );
 }

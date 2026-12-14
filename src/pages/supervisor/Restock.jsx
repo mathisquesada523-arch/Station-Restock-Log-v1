@@ -107,9 +107,9 @@ function RestockStation({ id, fromHub, onRestart }) {
   return (
     <div className="stack restock">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader title={`Restock ${name}`} sub="Enter what you actually brought. Anything less stays open on the Needs list." />
+      <PageHeader eyebrow="Restock" title={name} sub="Enter what you actually brought. Anything less stays open on the Needs list." />
 
-      <label className="field">
+      <label className="field field-narrow">
         <span>Taking stock from</span>
         <select value={source || ''} onChange={(e) => { touch(); setSourceChoice(e.target.value || null); }}>
           <option value="">Pick a location…</option>
@@ -169,7 +169,7 @@ function RestockStation({ id, fromHub, onRestart }) {
         {error && <Notice kind="error">{error}</Notice>}
         <label className="field small">
           <span>Note (optional)</span>
-          <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => setNote(e.target.value)} />
         </label>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || !source || lines.length === 0} onClick={send}>
           {busy ? 'Saving…' : !source ? 'Pick where the stock comes from' : lines.length === 0 ? 'Nothing to restock' : `Restock ${lines.length} item${lines.length === 1 ? '' : 's'}`}

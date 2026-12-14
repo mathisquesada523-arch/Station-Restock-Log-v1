@@ -16,7 +16,7 @@ export default function MyStock() {
   }
   return (
     <div className="stack-lg">
-      <PageHeader title={profile.home_location_name || 'My station'} sub="Read-only stock for your home station." />
+      <PageHeader eyebrow="My station" title={profile.home_location_name || 'My station'} sub="Read-only stock for your home station." />
       {loc && (
         <div className="meta-card">
           <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
-import { ClipboardList, LogIn, LogOut, Monitor, Moon, Package, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
+import { Activity, Boxes, Building2, ClipboardList, Gauge, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users } from 'lucide-react';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
@@ -8,6 +8,11 @@ import { configured } from '../lib/supabase.js';
 import { Notice } from './ui.jsx';
 import { navGroups } from '../lib/nav.js';
 
+
+const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'Admin', director: 'Director' };
+const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+
+const NAV_ICON = { '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/admin/people': Users, '/admin/supplies': Boxes, '/admin/par': Gauge };
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 const THEME_LABEL = { system: 'Theme: device', light: 'Theme: light', dark: 'Theme: dark' };
@@ -21,6 +26,12 @@ export default function AppShell() {
   const onSignIn = Boolean(useMatch('/signin'));
   const { crew, staff } = navGroups(can, signedIn);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
+  const { pathname } = useLocation();
+  const tabsRef = useRef(null);
+  // On a phone the tab row scrolls sideways: keep the current page's tab in view.
+  useEffect(() => {
+    tabsRef.current?.querySelector('.tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [pathname]);
 
   return (
     <div className="shell">
@@ -28,8 +39,11 @@ export default function AppShell() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand" aria-label="Restock home">
-            <span className="brand-mark" aria-hidden><Package size={20} strokeWidth={1.75} /></span>
-            <span className="brand-name">Restock</span>
+            <span className="brand-mark" aria-hidden><Package size={19} strokeWidth={2.1} /></span>
+            <span className="brand-text">
+              <span className="brand-name">Restock</span>
+              <span className="brand-sub">EMS supply log</span>
+            </span>
           </Link>
           <div className="topbar-actions">
             <FeedbackButton />
@@ -44,11 +58,20 @@ export default function AppShell() {
                 setTheme(t);
               }}
             >
-              <ThemeIcon size={22} aria-hidden />
+              <ThemeIcon size={19} aria-hidden />
             </button>
+            {signedIn && profile && (
+              <span className="user-chip" title={`${profile.display_name} · ${ROLE_LABEL[profile.role] ?? profile.role}`}>
+                <span className="avatar" aria-hidden>{initials(profile.display_name)}</span>
+                <span className="user-meta">
+                  <span className="user-name">{profile.display_name}</span>
+                  <span className="user-role">{ROLE_LABEL[profile.role] ?? profile.role}</span>
+                </span>
+              </span>
+            )}
             {signedIn || status === 'not_rostered' ? (
               <button type="button" className="icon-btn" onClick={signOut} title="Sign out" aria-label="Sign out">
-                <LogOut size={22} aria-hidden />
+                <LogOut size={19} aria-hidden />
                 <span className="icon-btn-label">Sign out</span>
               </button>
             ) : status === 'signed_out' && (
@@ -59,26 +82,24 @@ export default function AppShell() {
             )}
           </div>
         </div>
-      </header>
-
-      {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
-        <div className="tabs-inner">
-          <div className="tabs-crew">
-            {crew.map((n) => (
-              <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : 'tab')}>
-                {n.to === '/log' && <ClipboardList size={20} aria-hidden />}
-                {n.label}
-              </NavLink>
-            ))}
+        {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
+          <div className="tabs-inner" ref={tabsRef}>
+            <div className="tabs-crew">
+              {crew.map((n) => (
+                <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : 'tab')}>
+                  {n.to === '/log' ? <ClipboardList size={18} aria-hidden /> : NAV_ICON[n.to] && <NavIcon to={n.to} />}
+                  <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>
+                </NavLink>
+              ))}
+            </div>
+            {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Staff navigation">
+              {staff.map((n) => (
+                <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}><NavIcon to={n.to} />{n.label}</NavLink>
+              ))}
+            </div>}
           </div>
-          {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Staff navigation">
-            {staff.map((n) => (
-              <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}>{n.label}</NavLink>
-            ))}
-            <span className="tabs-who" title={profile?.display_name}>{profile?.display_name}</span>
-          </div>}
-        </div>
-      </nav>}
+        </nav>}
+      </header>
 
       <main id="main" className="main">
         {!configured && (
@@ -90,4 +111,9 @@ export default function AppShell() {
       </main>
     </div>
   );
+}
+
+function NavIcon({ to }) {
+  const Icon = NAV_ICON[to];
+  return Icon ? <Icon size={17} aria-hidden strokeWidth={2} /> : null;
 }

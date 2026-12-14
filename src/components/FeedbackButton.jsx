@@ -58,7 +58,7 @@ export default function FeedbackButton() {
   return (
     <>
       <button type="button" className="icon-btn" onClick={() => setOpen(true)} aria-label="Report a problem or suggest an improvement" title="Feedback">
-        <MessageSquareWarning size={22} aria-hidden />
+        <MessageSquareWarning size={19} aria-hidden />
         <span className="icon-btn-label">Feedback</span>
       </button>
       <Modal open={open} onClose={close} title="Report a problem or suggest an improvement">

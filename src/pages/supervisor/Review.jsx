@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowRightLeft, MinusCircle, PackagePlus, RefreshCw, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
@@ -16,6 +17,7 @@ const FILTERS = [
   ['history', 'History'],
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
+const TYPE_ICON = { usage: MinusCircle, transfer: ArrowRightLeft, delivery_received: PackagePlus };
 
 function readRecentPreferences(key) {
   const saved = key ? readLocal(key, []) : [];
@@ -153,8 +155,8 @@ function Activity({ can, hiddenKey, sampleEvents }) {
   };
   return (
     <div className="stack-lg activity-page">
-      <PageHeader title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
-        <button type="button" className="btn" onClick={events.reload}>Refresh</button>
+      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
+        <button type="button" className="btn" onClick={events.reload}><RefreshCw size={16} aria-hidden /> Refresh</button>
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
         {FILTERS.map(([v, l]) => (
@@ -166,9 +168,11 @@ function Activity({ can, hiddenKey, sampleEvents }) {
             }}>{l}</button>
         ))}
       </div>
-      <label className="field"><span>Filter loaded activity</span>
-        <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Item, station, or badge" />
-      </label>
+      <div className="search-row">
+        <Search size={20} aria-hidden className="search-icon" />
+        <input type="search" className="search" aria-label="Filter loaded activity" value={search}
+          onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Filter by item, station, or badge" />
+      </div>
       {history && <>
         <p className="muted small">Reversed and hidden entries appear here. Removing them tidies this browser’s history view and leaves stock records intact.</p>
         <div className="row-wrap">
@@ -229,6 +233,7 @@ function Activity({ can, hiddenKey, sampleEvents }) {
           </li>
         ) : (
           <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
+            <EventIcon type={e.event_type} />
             <div className="event-main">
               {selecting && <label className="check small">
                 <input type="checkbox" checked={selected.includes(e.id)}
@@ -288,4 +293,9 @@ function Activity({ can, hiddenKey, sampleEvents }) {
       </Modal>
     </div>
   );
+}
+
+function EventIcon({ type }) {
+  const Icon = TYPE_ICON[type];
+  return <span className={`event-type ${type}`} aria-hidden>{Icon && <Icon size={18} />}</span>;
 }

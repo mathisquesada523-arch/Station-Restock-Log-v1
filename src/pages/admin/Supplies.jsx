@@ -113,7 +113,7 @@ export default function Supplies() {
 
   return (
     <div className="stack-lg">
-      <PageHeader title="Supplies" sub="Items and categories. Changes show on every screen (EMT log, counts, needs, stock).">
+      <PageHeader eyebrow="Admin" title="Supplies" sub="Items and categories. Changes show on every screen (EMT log, counts, needs, stock).">
         <button type="button" className="btn" onClick={() => { setError(null); setCatEdit({ id: null, name: '' }); }}><Plus size={18} aria-hidden /> Category</button>
         <button type="button" className="btn btn-primary" onClick={() => openItem(null)}><Plus size={18} aria-hidden /> Item</button>
       </PageHeader>
