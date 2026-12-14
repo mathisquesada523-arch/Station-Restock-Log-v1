@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude takeover:** Start at the Dec 14 Claude takeover checkpoint in CODEX-HANDOFF.md. Latest live v2 commit is 9569391. The People editor and separate roster position are local and need migration 0900 approval. Retrieve the owner's roster before entering people.
+**Back to Codex (Dec 14):** Claude made no code changes after Codex's `507f9f1`. Codex resumes from the Dec 14 Claude takeover checkpoint in CODEX-HANDOFF.md, which is still accurate. Latest live v2 commit is 9569391. The People editor and separate roster position are local and need migration 0900 approval. Retrieve the owner's roster before entering people.
 
 Codex checkpoint on rebuild-v2: read CODEX-HANDOFF.md. Next, reproduce the double-restock case with two supervisors offline before piloting. The signed-in phone walkthrough is also pending.
 
