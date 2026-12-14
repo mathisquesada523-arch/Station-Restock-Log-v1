@@ -87,3 +87,7 @@ The signed-out start page now contains the crew badge field (70###) and Continue
 ### Freehold receiving catalog
 
 Receive delivery now shows expandable categories even with an empty search. Each item has separate Loose and Boxes actions. Box entry uses Boxes × Units per box × Items per unit. Both entry types can be added for the same item and reviewed before saving. Build, lint, and all 140 offline tests passed. Signed-in browser preview still to verify.
+
+### Activity corrections
+
+Activity now says Reverse. Accidental entry is the default reason, common alternatives are selectable, and only Other needs typing. One confirmation still calls the existing audited reversal. Build, lint, and all 140 offline tests passed.

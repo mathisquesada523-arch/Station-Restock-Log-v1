@@ -64,6 +64,7 @@ export default function Review({ sampleEvents }) {
       : await loadEvents(filter),
   }), filter);
   const [voiding, setVoiding] = useState(null);
+  const [reasonType, setReasonType] = useState('Accidental entry');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -73,8 +74,8 @@ export default function Review({ sampleEvents }) {
     setBusy(true);
     setError(null);
     try {
-      await rpc('void_event', { p_event_id: voiding.id, p_reason: reason });
-      setMessage(`Voided: ${voiding.item?.name} × ${voiding.quantity}. Stock was corrected.`);
+      await rpc('void_event', { p_event_id: voiding.id, p_reason: reasonType === 'Other' ? reason.trim() : reasonType });
+      setMessage(`Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`);
       setVoiding(null);
       setReason('');
       events.reload();
@@ -120,7 +121,7 @@ export default function Review({ sampleEvents }) {
                 <span className="event-qty">× {e.quantity}</span>
                 <Badge>{TYPE_LABEL[e.event_type] || e.event_type}</Badge>
                 {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
-                {e.void && <Badge kind="danger">Voided</Badge>}
+                {e.void && <Badge>Reversed</Badge>}
               </div>
               <div className="muted small">
                 {e.event_type === 'transfer' ? <>{e.from_location?.name} → {e.location?.name}</> : e.location?.name}
@@ -129,30 +130,36 @@ export default function Review({ sampleEvents }) {
               </div>
               {e.note && <div className="small">Note: {e.note}</div>}
               {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
-              {e.void && <div className="small">Voided {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
+              {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
             </div>
             {can('events.void') && !e.void && (
-              <button type="button" className="btn btn-danger-ghost" onClick={() => { setVoiding(e); setReason(''); setError(null); }}>Void</button>
+              <button type="button" className="btn" onClick={() => { setVoiding(e); setReasonType('Accidental entry'); setReason(''); setError(null); }}>Reverse</button>
             )}
           </li>
         ))}
       </ul>
 
-      <Modal open={Boolean(voiding)} onClose={() => setVoiding(null)} title="Void this entry?"
+      <Modal open={Boolean(voiding)} onClose={() => { if (!busy) setVoiding(null); }} title="Reverse this entry?"
         actions={<>
-          <button type="button" className="btn" onClick={() => setVoiding(null)}>Cancel</button>
-          <button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={doVoid}>{busy ? 'Voiding…' : 'Void entry'}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => setVoiding(null)}>Cancel</button>
+          <button type="button" className="btn btn-danger" disabled={busy || (reasonType === 'Other' && reason.trim().length < 3)} onClick={doVoid}>{busy ? 'Reversing…' : 'Reverse entry'}</button>
         </>}>
         {voiding && (
           <div className="stack">
             <p>
               <strong>{voiding.item?.name} × {voiding.quantity}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
-              Stock goes back to what it would be without this entry. This can't be undone, but it stays in the history.
+              Reversing this entry cancels its effect on inventory and keeps a record in Activity.
             </p>
             <label className="field">
-              <span>Why? (required)</span>
-              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Typo, meant 5" autoFocus />
+              <span>Reason</span>
+              <select value={reasonType} onChange={(e) => setReasonType(e.target.value)} disabled={busy}>
+                {['Accidental entry', 'Duplicate entry', 'Wrong quantity', 'Wrong item or station', 'Other'].map((value) => <option key={value}>{value}</option>)}
+              </select>
             </label>
+            {reasonType === 'Other' && <label className="field">
+              <span>Describe the mistake</span>
+              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+            </label>}
             {error && <Notice kind="error">{error}</Notice>}
           </div>
         )}
