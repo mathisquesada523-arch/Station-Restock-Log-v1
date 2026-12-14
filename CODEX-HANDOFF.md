@@ -22,3 +22,9 @@ Start here when returning from Claude's usage interruption. The owner authorized
 - Preserved Claude's scenario report and test suite. Cleaned up two lint findings and added an assertion to the existing PAR scenario.
 - Verified locally: lint, production build, 136 tests including all 41 busy-agency scenarios. Signed-in browser checks still pending. No push, deployment, or live Supabase action in this pass.
 - Next: reproduce and address the duplicate-restock case with two supervisors offline. Also open: catalog-wide counting units, backdated usage around a count, signed-in phone checks, and production sign-in readiness.
+
+### Owner correction and product direction
+
+Box counting is for the Freehold hub only. Station walkthroughs keep direct counts. Verified lint, build, and all 136 offline tests after the change.
+
+Suggested workflow to discuss with the owner: truck readiness and quick usage, supervisor exception triage, Freehold pick and pack, station receipt, then a vendor reorder draft for what Freehold cannot cover. Keep the NJ BLS minimum, agency PAR, and vendor case sizes separate.

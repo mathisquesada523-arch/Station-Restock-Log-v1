@@ -154,7 +154,7 @@ export default function Walkthrough() {
                         Earliest expiry <input type="date" value={e.expiry || ''} onChange={(ev) => edit(r.item_id, { expiry: ev.target.value })} />
                       </label>
                     )}
-                    {mode === 'count' && (
+                    {isHub && mode === 'count' && (
                       <button type="button" className="link-btn small" onClick={() => setBoxItem(r)}
                         aria-label={`Count ${r.item_name} by box`}>Count by box</button>
                     )}
