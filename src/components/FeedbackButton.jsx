@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageSquareWarning } from 'lucide-react';
 import { Modal, Notice } from './ui.jsx';
@@ -10,6 +10,7 @@ const useNetlifyForms = import.meta.env.PROD && import.meta.env.VITE_FEEDBACK_BA
 // "Report a problem / suggest an improvement" — in the header on every screen.
 export default function FeedbackButton() {
   const location = useLocation();
+  const feedbackHintId = useId();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState('problem');
   const [message, setMessage] = useState('');
@@ -80,8 +81,11 @@ export default function FeedbackButton() {
             <label className="field">
               <span>What happened, or what would help?</span>
               <textarea rows={5} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} required
-                placeholder="No patient information, please." />
+                aria-describedby={feedbackHintId} />
             </label>
+            <p id={feedbackHintId} className="muted small">
+              Please include as much detail as you can and tell us whether you were on a phone, tablet, or computer. Leave out patient information.
+            </p>
             <p className="muted small">{useNetlifyForms ? 'Sends this page with your note.' : 'Sends this page and basic device info with your note.'}</p>
             {state.error && <Notice kind="error">{state.error}</Notice>}
             <div className="modal-actions">
