@@ -58,11 +58,14 @@ export default function AuthProvider({ children }) {
     }
   }, []);
 
-  // Testing phase: badge + shared PIN, checked by the pin-login Edge Function, which
-  // returns a normal session for that badge's own account.
-  const signInWithBadge = useCallback(async (badge, pin) => {
+  // Testing phase: badge + PIN, checked by the pin-login Edge Function, which returns a
+  // normal session for that badge's own account. On a first sign-in (shared PIN) it asks
+  // for a personal 4-digit PIN: this returns { needNewPin: true } and the caller sends
+  // the same badge + PIN again with newPin.
+  const signInWithBadge = useCallback(async (badge, pin, newPin = null) => {
     if (!supabase) throw new Error('The app is not connected to a database yet.');
-    const { data, error } = await supabase.functions.invoke('pin-login', { body: { badge, pin } });
+    const body = newPin ? { badge, pin, new_pin: newPin } : { badge, pin };
+    const { data, error } = await supabase.functions.invoke('pin-login', { body });
     if (error) {
       let msg = null;
       try {
@@ -72,12 +75,14 @@ export default function AuthProvider({ children }) {
       }
       throw new Error(msg || friendlyError(error));
     }
+    if (data?.need_new_pin) return { needNewPin: true };
     if (!data?.access_token || !data?.refresh_token) throw new Error('Could not sign in. Try again.');
     const { error: setErr } = await supabase.auth.setSession({
       access_token: data.access_token,
       refresh_token: data.refresh_token,
     });
     if (setErr) throw new Error(friendlyError(setErr));
+    return { needNewPin: false };
   }, []);
 
   const signOut = useCallback(async () => {

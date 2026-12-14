@@ -74,6 +74,15 @@ export default function People() {
     people.reload();
   });
 
+  // Forgot PIN: the badge goes back to the shared PIN and must create a new 4-digit PIN.
+  const resetPin = (p) => {
+    if (!window.confirm(`Reset the PIN for ${p.display_name} (${p.badge})? They sign in once with the shared PIN, then create a new 4-digit PIN.`)) return;
+    return act(p, async () => {
+      await rpc('admin_reset_badge_pin', { p_badge: p.badge });
+      setMessage(`PIN reset for ${p.display_name}. They sign in once with the shared PIN, then create a new 4-digit PIN.`);
+    });
+  };
+
   const savePerson = (event) => {
     event.preventDefault();
     return act({ id: 'editor' }, async () => {
@@ -130,6 +139,9 @@ export default function People() {
                     )}
                     {p.active && p.auth_user_id && (
                       <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'reset')}>Reset password</button>
+                    )}
+                    {p.active && p.auth_user_id && (
+                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => resetPin(p)}>Reset PIN</button>
                     )}
                     {p.id !== profile?.id && (
                       <button type="button" className="btn btn-sm btn-ghost" disabled={busyId === p.id} onClick={() => setActive(p, !p.active)}>

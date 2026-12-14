@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { cleanBadge, isValidBadge } from '../../src/lib/badge.js';
+import { cleanBadge, cleanPin, isValidBadge, newPinProblem } from '../../src/lib/badge.js';
+
+describe('personal 4-digit PIN', () => {
+  it('keeps only up to 4 digits', () => {
+    expect(cleanPin('12a3 45')).toBe('1234');
+    expect(cleanPin(null)).toBe('');
+  });
+  it('needs exactly 4 digits typed twice the same', () => {
+    expect(newPinProblem('123', '123')).toMatch(/4 digits/);
+    expect(newPinProblem('12345', '12345')).toMatch(/4 digits/);
+    expect(newPinProblem('1234', '1235')).toMatch(/do not match/);
+    expect(newPinProblem('0420', '0420')).toBeNull();
+  });
+});
 
 describe('badge sign-in helpers', () => {
   it('accepts 70001 to 70999', () => {
