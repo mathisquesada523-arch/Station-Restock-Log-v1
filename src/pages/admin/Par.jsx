@@ -31,6 +31,7 @@ export default function Par() {
   const [templateDraft, setTemplateDraft] = useState(null);
   const [templateSearch, setTemplateSearch] = useState('');
   const [templateError, setTemplateError] = useState(null);
+  const [templateMessage, setTemplateMessage] = useState(null);
   const [locId, setLocId] = useState('');
   const overrides = useAsync(
     async () => ({
@@ -45,7 +46,7 @@ export default function Par() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
-  const [boxItem, setBoxItem] = useState(null);
+  const [boxItem, setBoxItem] = useState(null); // { item, into: 'station' | 'template' }
 
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
   const items = useMemo(() => base.data?.items || [], [base.data]);
@@ -119,6 +120,7 @@ export default function Par() {
 
   const openTemplate = (template) => {
     setTemplateError(null);
+    setTemplateMessage(null);
     setTemplateSearch('');
     setMessage(null);
     setTemplateDraft(template
@@ -159,6 +161,7 @@ export default function Par() {
       } else {
         await rpc('admin_create_par_template', { p_name: templateDraft.name.trim(), p_lines: editedTemplateLines });
       }
+      setTemplateMessage(`Saved template "${templateDraft.name.trim()}".`);
       setTemplateDraft(null);
       templates.reload();
     } catch (err) {
@@ -202,7 +205,7 @@ export default function Par() {
         </div>
         {templates.loading && <Loading />}
         {templates.error && <p className="muted small">Shared templates are unavailable on this database. The PAR templates database update needs to be applied first.</p>}
-        {templates.data?.length === 0 && !templateDraft && <p className="muted small">No saved templates yet. Press New template, name it, and type PAR levels down the list.</p>}
+        {templates.data?.length === 0 && !templateDraft && <p className="muted small">No saved templates yet. Press New template, fill in the targets, then name it when you save.</p>}
         {templates.data?.length > 0 && !templateDraft && (
           <ul className="plain-list">
             {templates.data.map((entry) => (
@@ -217,38 +220,61 @@ export default function Par() {
           </ul>
         )}
         {!templateDraft && templateError && <Notice kind="error">{templateError}</Notice>}
-        {templateDraft && <>
-          <label className="field"><span>Template name</span>
-            <input maxLength={60} value={templateDraft.name} placeholder="Any name, e.g. Main station, 2 rigs" autoFocus={!templateDraft.id}
-              onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
-          </label>
+        {!templateDraft && templateMessage && <Notice kind="ok">{templateMessage}</Notice>}
+        {templateDraft && !templateDraft.naming && <>
+          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)} aria-label="Search template items" />
           </div>
-          <p className="muted small">Type a PAR level next to each item you want in this template. Blank leaves the item out. 0 means the item is not kept. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
           {[...groupBy(items.filter((item) => matchesSearch(item, templateSearch)), (item) => item.category).entries()].map(([cat, list]) => (
             <section key={cat} className="stack-sm">
-              <h3 className="section-title">{cat}</h3>
-              <ul className="plain-list">
-                {list.map((item) => <li className="need-row" key={item.id}>
-                  <label htmlFor={`target-${item.id}`}>{item.name}{item.pack_note && <div className="muted small">{item.pack_note}</div>}</label>
-                  <input id={`target-${item.id}`} className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
-                    value={templateDraft.targets[item.id] ?? ''}
-                    onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
-                </li>)}
-              </ul>
+              <h2 className="section-title">{cat}</h2>
+              <div className="table-wrap target-table">
+                <table className="table">
+                  <thead><tr><th>Item</th><th className="num">Target</th></tr></thead>
+                  <tbody>
+                    {list.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.name}</td>
+                        <td className="num">
+                          <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
+                            aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
+                            onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
+                          <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item, into: 'template' })}
+                            aria-label={`Calculate target from boxes for ${item.name}`}>Use boxes</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           ))}
           {invalidTemplate && <Notice kind="warn">Enter whole numbers from 0 to 100,000, or leave blank.</Notice>}
-          {templateError && <Notice kind="error">{templateError}</Notice>}
           <div className="row-wrap">
             <button className="btn" type="button" disabled={busy} onClick={() => setTemplateDraft(null)}>Cancel</button>
-            <button className="btn btn-primary" type="button" disabled={busy || invalidTemplate || !templateDraft.name.trim() || !editedTemplateLines.length}
-              onClick={updateTemplate}>{busy ? 'Saving…' : templateDraft.id ? 'Save template changes' : 'Save template'}</button>
+            <button className="btn btn-primary" type="button" disabled={busy || invalidTemplate || !editedTemplateLines.length}
+              onClick={() => { setTemplateError(null); setTemplateDraft({ ...templateDraft, naming: true }); }}>
+              Save template ({editedTemplateLines.length})
+            </button>
           </div>
         </>}
+        {templateDraft?.naming && (
+          <form className="stack-sm" onSubmit={(event) => { event.preventDefault(); updateTemplate(); }}>
+            <label className="field"><span>Name this template</span>
+              <input maxLength={60} required autoFocus value={templateDraft.name} placeholder="Any name, e.g. Main station, 2 rigs"
+                onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
+            </label>
+            <p className="muted small">{editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
+            {templateError && <Notice kind="error">{templateError}</Notice>}
+            <div className="row-wrap">
+              <button className="btn" type="button" disabled={busy} onClick={() => setTemplateDraft({ ...templateDraft, naming: false })}>Back to the list</button>
+              <button className="btn btn-primary" type="submit" disabled={busy || !templateDraft.name.trim()}>{busy ? 'Saving…' : 'Save template'}</button>
+            </div>
+          </form>
+        )}
       </section>
 
       <label className="field"><span>Stock location</span>
@@ -323,7 +349,7 @@ export default function Par() {
                       const bad = invalid.includes(i.id);
                       return (
                         <tr key={i.id}>
-                          <td>{i.name}{i.pack_note && <div className="muted small">{i.pack_note}</div>}</td>
+                          <td>{i.name}</td>
                           <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
                           <td className="num">
                             {editing ? (
@@ -331,7 +357,7 @@ export default function Par() {
                                 placeholder={String(def ?? '')}
                                 value={editing[i.id] ?? ''}
                                 onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
-                              {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem(i)} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
+                              <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button></>
                             ) : saved[i.id] !== undefined ? (
                               <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
                             ) : def != null ? <span>{def.toLocaleString()}</span> : <span className="muted">—</span>}
@@ -346,9 +372,13 @@ export default function Par() {
           ))}
         </>
       )}
-      {boxItem && <BoxCount name={boxItem.name} packNote={boxItem.pack_note} purpose="target"
+      {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} purpose="target"
         onClose={() => setBoxItem(null)} onApply={(total) => {
-          setEditing((draft) => ({ ...draft, [boxItem.id]: String(total) }));
+          if (boxItem.into === 'template') {
+            setTemplateDraft((draft) => ({ ...draft, targets: { ...draft.targets, [boxItem.item.id]: String(total) } }));
+          } else {
+            setEditing((draft) => ({ ...draft, [boxItem.item.id]: String(total) }));
+          }
           setBoxItem(null);
         }} />}
     </div>
