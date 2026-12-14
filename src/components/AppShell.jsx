@@ -18,6 +18,7 @@ export default function AppShell() {
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
   const onCover = Boolean(useMatch('/')) && !signedIn;
+  const onSignIn = Boolean(useMatch('/signin'));
   const { crew, staff } = navGroups(can, signedIn);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
 
@@ -60,7 +61,7 @@ export default function AppShell() {
         </div>
       </header>
 
-      {!onCover && <nav className="tabs" aria-label="Main">
+      {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
         <div className="tabs-inner">
           <div className="tabs-crew">
             {crew.map((n) => (
