@@ -17,6 +17,12 @@ const FILTERS = [
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
 
+function readRecentPreferences(key) {
+  const saved = key ? readLocal(key, []) : [];
+  const cutoff = Date.now() - DAYS * 86_400_000;
+  return Array.isArray(saved) ? saved.filter((entry) => entry?.at >= cutoff) : [];
+}
+
 async function loadEvents(filter) {
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
   const events = await query((sb) => {
@@ -77,11 +83,10 @@ function Activity({ can, hiddenKey, sampleEvents }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
-  const [hidden, setHidden] = useState(() => {
-    const saved = hiddenKey ? readLocal(hiddenKey, []) : [];
-    const cutoff = Date.now() - DAYS * 86_400_000;
-    return Array.isArray(saved) ? saved.filter((entry) => entry?.at >= cutoff) : [];
-  });
+  const removedKey = hiddenKey ? `${hiddenKey}.removed` : null;
+  const [hidden, setHidden] = useState(() => readRecentPreferences(hiddenKey));
+  const [removed, setRemoved] = useState(() => readRecentPreferences(removedKey));
+  const [showRemoved, setShowRemoved] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState([]);
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -112,8 +117,10 @@ function Activity({ can, hiddenKey, sampleEvents }) {
   const recent = loaded ? events.data.rows : [];
   const term = search.trim().toLowerCase();
   const hiddenIds = new Set(hidden.map((entry) => entry.id));
+  const removedIds = new Set(removed.map((entry) => entry.id));
   const history = filter === 'history';
   const rows = recent.filter((e) => Boolean(e.void || hiddenIds.has(e.id)) === history
+    && (!history || removedIds.has(e.id) === showRemoved)
     && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
       .some((value) => String(value ?? '').toLowerCase().includes(term)));
   const shown = rows.slice(0, limit);
@@ -121,6 +128,13 @@ function Activity({ can, hiddenKey, sampleEvents }) {
   const updateHidden = (next) => {
     setHidden(next);
     if (hiddenKey) writeLocal(hiddenKey, next);
+  };
+  const updateRemoved = (next) => {
+    setRemoved(next);
+    if (removedKey) writeLocal(removedKey, next);
+  };
+  const removeFromHistory = (entries) => {
+    updateRemoved([...removed, ...entries.map((entry) => ({ id: entry.id, at: Date.parse(entry.occurred_at) }))]);
   };
   const hideSelected = () => {
     const selectedIds = new Set(selected);
@@ -148,7 +162,18 @@ function Activity({ can, hiddenKey, sampleEvents }) {
       <label className="field"><span>Filter loaded activity</span>
         <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Item, station, or badge" />
       </label>
-      {history && <p className="muted small">Reversed entries and entries hidden in this browser appear here. Hiding an entry does not change stock.</p>}
+      {history && <>
+        <p className="muted small">Reversed and hidden entries appear here. Removing them tidies this browser’s history view and leaves stock records intact.</p>
+        <div className="row-wrap">
+          {!showRemoved && shown.length > 0 && <button type="button" className="btn btn-sm" onClick={() => removeFromHistory(shown)}>
+            Clear visible history ({shown.length})
+          </button>}
+          <button type="button" className="btn btn-sm" aria-pressed={showRemoved}
+            onClick={() => { setShowRemoved(!showRemoved); setLimit(PAGE_SIZE); }}>
+            {showRemoved ? 'Back to History' : 'Show removed'}
+          </button>
+        </div>
+      </>}
       {!history && loaded && shown.length > 0 && (
         <div className="row-wrap">
           <button type="button" className="btn btn-sm" onClick={() => { setSelecting(!selecting); setSelected([]); }}>
@@ -164,8 +189,8 @@ function Activity({ can, hiddenKey, sampleEvents }) {
       {events.error && <Notice kind="error">{events.error}</Notice>}
       {!loaded && !events.error && <Loading />}
       {loaded && rows.length === 0 && (
-        <EmptyState title={term ? 'No matching activity' : history ? 'No entries in History' : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
-          {term ? 'Try another item, station, or badge.' : history ? 'Hidden or reversed entries will appear here.' : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
+        <EmptyState title={term ? 'No matching activity' : history ? (showRemoved ? 'No removed entries' : 'History is clear') : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
+          {term ? 'Try another item, station, or badge.' : history ? (showRemoved ? 'Entries removed from History appear here.' : 'New reversals and hidden entries will appear here.') : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
         </EmptyState>
       )}
       <ul className="plain-list event-list">
@@ -181,7 +206,12 @@ function Activity({ can, hiddenKey, sampleEvents }) {
                 <span>{TYPE_LABEL[e.event_type] || e.event_type}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
                 {e.note && <span>Note: {e.note}</span>}
                 {e.void && <span>Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name || 'Unknown'}: {e.void.note}</span>}
-                {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
+                {showRemoved ? (
+                  <button type="button" className="btn btn-sm" onClick={() => updateRemoved(removed.filter((entry) => entry.id !== e.id))}>Restore to History</button>
+                ) : <div className="row-wrap">
+                  {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
+                  <button type="button" className="btn btn-sm" onClick={() => removeFromHistory([e])}>Remove from History</button>
+                </div>}
               </div>
             </details>
           </li>

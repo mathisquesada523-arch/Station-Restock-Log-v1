@@ -95,3 +95,5 @@ Activity now says Reverse. Accidental entry is the default reason, common altern
 ### Activity history and cleanup
 
 Reversed entries automatically appear in History. Supervisors can select and hide other entries from their regular view and restore them from History. Manual hiding is a per-account browser preference and never changes inventory or shared history. Lists start at 25 rows with Show more and retain the existing 14-day / 200-entry query limits. Build, lint, and 140 offline tests passed.
+
+History now has compact expandable rows, Remove from History, Clear visible history, and Show removed for restoration. Removal is a browser preference and leaves the ledger intact. Build, lint, and 140 offline tests passed.
