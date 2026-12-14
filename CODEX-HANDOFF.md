@@ -28,3 +28,11 @@ Start here when returning from Claude's usage interruption. The owner authorized
 Box counting is for the Freehold hub only. Station walkthroughs keep direct counts. Verified lint, build, and all 136 offline tests after the change.
 
 Suggested workflow to discuss with the owner: truck readiness and quick usage, supervisor exception triage, Freehold pick and pack, station receipt, then a vendor reorder draft for what Freehold cannot cover. Keep the NJ BLS minimum, agency PAR, and vendor case sizes separate.
+
+### Owner clarification: regional supply workflow
+
+- Restock tracks supplies at stations: usage, stock, restock, and reordering. Truck checklists and monthly expiration checks are separate agency workflows. Patient information is outside scope.
+- Supervisors cover assigned primary regions and can cover a secondary region when its usual supervisor is unavailable. Exact assignment and handoff rules are still open.
+- Show the total load for a region, then break down the same load by station so a supervisor can see what goes to each stop. Freehold is the hub and the only place with sealed-box counting.
+- Vendor reorder details are still open. Freehold shortages could produce a reviewable list once the agency confirms its ordering process. Expiration tracking is not a current priority.
+- The existing Needs view already has region totals and station details. Build on it when designing the regional pick list and tracking partial fills.
