@@ -21,6 +21,7 @@ export default function Needs({ sampleRows }) {
   const title = (name) => REGIONS.includes(name) ? `Region ${REGIONS.indexOf(name) + 1} · ${name}` : name;
   const hasChecks = Boolean(region?.checks);
   const stops = (region?.stations ?? []).filter((station) => station.needed > 0);
+  const stationRows = (region?.stations ?? []).filter((station) => station.needed > 0 || station.checks > 0);
 
   return (
     <div className="stack-lg operations-page">
@@ -55,8 +56,9 @@ export default function Needs({ sampleRows }) {
             <button className={tab === value ? 'seg on' : 'seg'} type="button" key={value}
               aria-pressed={tab === value} onClick={() => setParams({ region: selected, view: value })}>{label}</button>)}
         </div>
-        {stops.length === 0 && <EmptyState title="No quantities calculated for this region">
-          Supplies appear when a station has an open request or falls below a stock target.
+        {tab === 'load' && stops.length === 0 && <EmptyState title="No quantities calculated for this region">
+          {hasChecks ? 'Open Station drop-offs to see which supplies were used and where. Set a stock target or enter a request to calculate what to bring.'
+            : 'Supplies appear when a station has an open request or falls below a stock target.'}
         </EmptyState>}
         {tab === 'load' && stops.length > 0 && (
           <section className="card stack-sm" aria-label="Freehold load list">
@@ -77,18 +79,25 @@ export default function Needs({ sampleRows }) {
             </ul>
           </section>
         )}
-        {tab === 'stops' && stops.map((station) => <section key={station.id} className="card stack-sm">
+        {tab === 'stops' && stationRows.length === 0 && <EmptyState title="No station drop-offs to plan">
+          No open requests, calculated shortages, or below-zero stock balances in this region.
+        </EmptyState>}
+        {tab === 'stops' && stationRows.map((station) => <section key={station.id} className="card stack-sm">
           <div className="card-head">
             <h2>{station.name}</h2>
             {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
           <ul className="plain-list">
-            {station.items.filter((item) => item.needed > 0).map((item) => <li key={item.item_id} className="need-row">
-              <span>{item.item_name}</span><strong>{item.needed}</strong>
+            {station.items.filter((item) => item.needed > 0 || item.check_flag).map((item) => <li key={item.item_id} className="need-row">
+              <div>
+                <strong>{item.item_name}</strong>
+                {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}
+              </div>
+              {item.needed > 0 ? <strong>{item.needed} to bring</strong> : <span className="muted small">Quantity to bring unknown</span>}
             </li>)}
           </ul>
         </section>)}
-        {hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
+        {tab === 'load' && hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
           <summary>{region.checks} below-zero stock balance{region.checks === 1 ? '' : 's'}</summary>
           <p className="muted small">The log shows more items leaving than were recorded in stock. Count stock if the recorded balance is wrong, or record the actual quantity delivered if you restocked.</p>
           {region.stations.filter((station) => station.checks > 0).map((station) => <div className="need-row" key={station.id}>
