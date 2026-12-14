@@ -45,7 +45,7 @@ export default function Needs({ sampleRows }) {
       {needs.data && !selected && (
         <div className="stats">
           <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.needed, 0).toLocaleString()} hint="across all regions" tone="primary" />
-          <Stat label="Stops" value={groups.reduce((sum, g) => sum + g.stations.filter((st) => st.needed > 0).length, 0)} hint="stations needing supplies" tone="warn" />
+          <Stat label="Stops" value={groups.reduce((sum, g) => sum + g.stations.filter((st) => st.needed > 0).length, 0)} hint="stations needing supplies" />
           <Stat label="Supply lines" value={groups.reduce((sum, g) => sum + g.totals.length, 0)} hint="item × region" />
           <Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />
         </div>
@@ -53,7 +53,7 @@ export default function Needs({ sampleRows }) {
       {needs.data && selected && region && (
         <div className="stats">
           <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply lines`} tone="primary" />
-          <Stat label="Stops" value={stops.length} hint="stations on this run" tone="warn" />
+          <Stat label="Stops" value={stops.length} hint="stations on this run" />
           <Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />
         </div>
       )}

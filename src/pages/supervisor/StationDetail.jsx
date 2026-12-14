@@ -27,7 +27,7 @@ export default function StationDetail() {
 
       {stock.data && (
         <div className="stats">
-          <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} tone={short.length ? 'warn' : 'ok'} />
+          <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} />
           <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
           <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from walkthroughs" tone="primary" />
           <Stat label="No PAR set" value={noPar} hint={`of ${rows.length} items`} />

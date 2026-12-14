@@ -29,7 +29,7 @@ export default function Stations() {
       {summary.data && (
         <div className="stats">
           <Stat label="Stations" value={totals.stations} hint="plus the Freehold hub" tone="primary" />
-          <Stat label="Open needs" value={totals.needs} hint="waiting for a restock" tone={totals.needs ? 'warn' : 'ok'} />
+          <Stat label="Open needs" value={totals.needs} hint="waiting for a restock" />
           <Stat label="Count overdue" value={totals.stale} hint="not counted in 7 days" tone={totals.stale ? 'danger' : 'ok'} />
           <Stat label="Unconfirmed setup" value={totals.unconfirmed} hint="admin to confirm" tone={totals.unconfirmed ? 'warn' : 'ok'} />
         </div>
