@@ -24,3 +24,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# v2: never commit roster files, exports or backups
+*.csv
+backups/
+exports/

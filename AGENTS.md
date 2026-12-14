@@ -4,15 +4,17 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-Paused by the owner (Nov 18, 2026). The live site uses the old supervisor code again. When the owner picks this back up:
-1. In the Supabase dashboard (Authentication), create a supervisor user with email and password for each supervisor. Turn off "Allow new users to sign up".
-2. Bring back the Supabase sign-in from commit `4d5f730` (`git checkout 4d5f730 -- src/App.jsx src/supabase.js`). Swap in the matching offline test, `_recovery/restock/browser-offline-fixture-supabase-auth.mjs`. Build, test, commit, and push with the owner's yes.
-3. With the owner's yes, apply `supabase/migrations/20261118120000_supervisor_auth_rls.sql` to the live project. Then add each supervisor to `public.supervisors`.
-4. Sign in on the live site and check the dashboard, history, and inventory. Then confirm that a signed-out request gets no rows back.
-Until step 3, the live database stays open to anyone.
+**v2 rebuild (Dec 14, 2026), on branch `rebuild-v2`: waiting at APPROVAL GATE 1.** Read `PROGRESS.md` first. It lists the 6 owner decisions needed. Plan docs: `SPEC.md`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `TEST-PLAN.md`, `OPEN-QUESTIONS.md`, `BACKLOG.md`.
+After approval: build Slices A, B and C in order on `rebuild-v2`, committing after each with lint, build and tests green. Then stop at Gate 2. Don't touch `main` (it runs the live legacy site) or the old Supabase project `tbybflqfgixarvkxhndk`.
+
+**Legacy app (on `main`, tag `legacy-v1`):** still live with the old code gate and an open database. The paused Nov 2026 lockdown (commit `4d5f730` plus `supabase/migrations/20261118120000_supervisor_auth_rls.sql`) is superseded by v2. OQ-14 recommends retiring the old app once the v2 beta starts.
 
 ## Completed fixes
 
+- Dec 14, 2026: v2 rebuild, Steps 0 to 2.
+  - Exported all legacy tables read-only to `_recovery/restock/legacy-backup-2026-12-14/`: 140 items, 17 logs, 140 + 28 count rows.
+  - Tagged `legacy-v1` and created the branch `rebuild-v2` (both local).
+  - Wrote the Gate 1 plan docs. Nothing is built or pushed, and no live data was changed.
 - Nov 18, 2026: Recovered the source from GitHub `main` (`7a7fe1e`), added the launcher, notes and ignore rules, and passed the build and offline browser checks.
 - Nov 18, 2026: Set up the Claude Code + Codex team workflow notes.
 - Nov 18, 2026: Fixed two Codex review findings. `start.bat` now reinstalls when an earlier install was interrupted, and the setup notes add `/reload-plugins` before `/codex:setup`.
