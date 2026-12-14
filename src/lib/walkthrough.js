@@ -33,3 +33,24 @@ export function transferLines(rows) {
     .filter((r) => Number.isInteger(r.qty) && r.qty > 0)
     .map((r) => (r.need_id ? { item_id: r.item_id, qty: r.qty, need_id: r.need_id } : { item_id: r.item_id, qty: r.qty }));
 }
+
+// Walkthrough requests already cover part or all of the PAR shortfall.
+export function restockNeeds(requests, stock) {
+  const requested = new Map();
+  for (const row of requests) {
+    requested.set(row.item_id, (requested.get(row.item_id) || 0) + row.remaining);
+  }
+
+  const suggestions = stock.flatMap((row) => {
+    if (!row.par_set) return [];
+    const remaining = row.par - row.on_hand - (requested.get(row.item_id) || 0);
+    if (remaining <= 0) return [];
+    return [{
+      key: `par-${row.item_id}`,
+      item_id: row.item_id,
+      item_name: row.item_name,
+      remaining,
+    }];
+  });
+  return [...requests.map((row) => ({ ...row, key: row.need_id })), ...suggestions];
+}

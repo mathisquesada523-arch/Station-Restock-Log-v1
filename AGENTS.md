@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+Codex checkpoint on rebuild-v2: read CODEX-HANDOFF.md. Next, reproduce the double-restock case with two supervisors offline before piloting. The signed-in phone walkthrough is also pending.
+
 **NEXT JOB: LIVE on the test site (Dec 14, 2026, owner yes). Migration 0700 applied to `restock-v2`; `rebuild-v2` pushed (`6a504ca`); the branch deploy serves the same bundle as the local build (`index-_sTn0l-5.js`), `main` untouched (HTTP 200). Next: the owner clicks through Supplies, PAR, Needs and Receive delivery as badge 70019 and reports anything off.**
 Live checks after 0700: Station 11 = `Station 11 / Freehold` (hub), Station 12 = West main, 10 categories, 0 items without a category, `public_locations` 10, `public_items` 99, 37 public functions, 27 policies, anon cannot execute the new functions; security advisors show only the known expected items. The old Station 11 row had one empty walkthrough batch (no counts or needs, 06:26 UTC today), so it was kept inactive as "Station 11 (merged into hub)" instead of deleted; it shows nowhere.
 What was built (owner's six requests):
@@ -37,6 +39,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 14, 2026: Codex added box counts, PAR-based restock suggestions, and crew cart review. Lint, build, and 136 offline tests passed. See CODEX-HANDOFF.md.
 
 - Dec 14, 2026: built the owner's six requests on `rebuild-v2` (Station 11 = hub, Admin Supplies + categories table, Admin PAR, Needs by region, hub receive-delivery maths, crew/supervisor top bar). Migration 0700 written and tested offline, then (owner yes) applied live and `rebuild-v2` pushed.
 - Dec 14, 2026: testing-phase badge + PIN sign-in built and put live on the v2 test site (owner yes): migration 0600 `test_login`, Edge Function `pin-login`, owner badge 70019 as admin, `rebuild-v2` pushed.

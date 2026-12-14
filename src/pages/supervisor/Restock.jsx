@@ -6,14 +6,25 @@ import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
-import { defaultSource, transferLines } from '../../lib/walkthrough.js';
+import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
 // Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
 export default function Restock() {
   const { id } = useParams();
+  const [visit, setVisit] = useState(0);
+  return <RestockStation key={`${id}-${visit}`} id={id} onRestart={() => setVisit((n) => n + 1)} />;
+}
+
+function RestockStation({ id, onRestart }) {
   const summary = useAsync(() => rpc('location_summary'), 'summary');
-  const needs = useAsync(() => rpc('open_needs', { p_location: id }), id);
+  const needs = useAsync(async () => {
+    const [requests, stock] = await Promise.all([
+      rpc('open_needs', { p_location: id }),
+      rpc('stock_levels', { p_location: id }),
+    ]);
+    return restockNeeds(requests, stock);
+  }, id);
   const catalog = useAsync(() => rpc('public_items'), 'items');
 
   const locations = useMemo(() => summary.data || [], [summary.data]);
@@ -21,7 +32,7 @@ export default function Restock() {
   const [sourceChoice, setSourceChoice] = useState(null);
   const source = sourceChoice ?? defaultSource(dest, locations);
 
-  const [qty, setQty] = useState({}); // need_id -> qty (default: remaining)
+  const [qty, setQty] = useState({}); // row key -> qty (default: remaining)
   const [extras, setExtras] = useState([]); // { key, item_id, name, qty }
   const [picking, setPicking] = useState(false);
   const [note, setNote] = useState('');
@@ -30,7 +41,7 @@ export default function Restock() {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
-  const needRows = (needs.data || []).map((n) => ({ ...n, qty: qty[n.need_id] ?? n.remaining }));
+  const needRows = (needs.data || []).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
   const rows = [...needRows.map((n) => ({ item_id: n.item_id, qty: n.qty, need_id: n.need_id })), ...extras];
   const lines = transferLines(rows);
   const touch = () => { setSubmissionId(null); setError(null); };
@@ -53,8 +64,6 @@ export default function Restock() {
       setQty({});
       setExtras([]);
       setSubmissionId(null);
-      needs.reload();
-      summary.reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -85,7 +94,7 @@ export default function Restock() {
         )}
         <Link to={`/stations/${id}`} className="btn btn-primary btn-xl">Back to {name}</Link>
         <Link to="/needs" className="btn btn-xl">All needs</Link>
-        <button type="button" className="btn" onClick={() => setDone(null)}>Restock more</button>
+        <button type="button" className="btn" onClick={onRestart}>Restock more</button>
       </div>
     );
   }
@@ -106,26 +115,27 @@ export default function Restock() {
       </label>
 
       {needRows.length === 0 && extras.length === 0 && (
-        <EmptyState title={`No open needs at ${name}`}>Do a walkthrough first, or add items below.</EmptyState>
+        <EmptyState title={`No restock suggestions at ${name}`}>Count stock and set PAR to see shortages, or add items below.</EmptyState>
       )}
 
       {needRows.length > 0 && (
         <>
           <div className="row-wrap">
             <button type="button" className="btn" onClick={() => { touch(); setQty({}); }}>Fill all</button>
-            <button type="button" className="btn" onClick={() => { touch(); setQty(Object.fromEntries(needRows.map((n) => [n.need_id, 0]))); }}>Clear all</button>
+            <button type="button" className="btn" onClick={() => { touch(); setQty(Object.fromEntries(needRows.map((n) => [n.key, 0]))); }}>Clear all</button>
           </div>
           <ul className="item-list">
             {needRows.map((n) => (
-              <li key={n.need_id} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
+              <li key={n.key} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
                 <div className="item-name static">
                   <span>{n.item_name}</span>
                   <span className="muted small">
-                    Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''} · asked {formatAge(n.created_at)} ago
+                    Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''}
+                    {n.need_id ? ` · asked ${formatAge(n.created_at)} ago` : ' · to reach PAR'}
                     {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
                   </span>
                 </div>
-                <Stepper value={n.qty} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.need_id]: v })); }} />
+                <Stepper value={n.qty} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.key]: v })); }} />
               </li>
             ))}
           </ul>

@@ -1,6 +1,26 @@
 import { expect, test } from 'vitest';
 import { bumpRecents, cartLines, clampQty, matchesSearch, orderItems } from '../../src/lib/usage.js';
-import { defaultSource, transferLines, walkthroughLines } from '../../src/lib/walkthrough.js';
+import { defaultSource, restockNeeds, transferLines, walkthroughLines } from '../../src/lib/walkthrough.js';
+
+test('restock suggests only the PAR shortfall not already covered by open requests', () => {
+  const requests = [
+    { need_id: 'first', item_id: 'pads', remaining: 2 },
+    { need_id: 'second', item_id: 'pads', remaining: 1 },
+    { need_id: 'third', item_id: 'masks', remaining: 5 },
+  ];
+  const stock = [
+    { item_id: 'pads', par_set: true, par: 10, on_hand: 3 },
+    { item_id: 'masks', par_set: true, par: 10, on_hand: 8 },
+    { item_id: 'gloves', par_set: false, par: 0, on_hand: -2 },
+  ];
+  const rows = restockNeeds(requests, stock);
+  expect(transferLines(rows.map((row) => ({ ...row, qty: row.remaining })))).toEqual([
+    { item_id: 'pads', qty: 2, need_id: 'first' },
+    { item_id: 'pads', qty: 1, need_id: 'second' },
+    { item_id: 'masks', qty: 5, need_id: 'third' },
+    { item_id: 'pads', qty: 4 },
+  ]);
+});
 import { passwordProblem } from '../../src/lib/password.js';
 
 const items = [

@@ -150,7 +150,7 @@ export default function UsageLog() {
         <label className="field">
           <span>Your badge number</span>
           <input className="input-xl" inputMode="numeric" autoComplete="off" autoFocus maxLength={20}
-            value={badgeDraft} onChange={(e) => setBadgeDraft(e.target.value.replace(/\s/g, ''))} placeholder="70001" />
+            value={badgeDraft} onChange={(e) => setBadgeDraft(e.target.value.replace(/\s/g, ''))} placeholder="Enter your badge number" />
         </label>
         <button className="btn btn-primary btn-xl" disabled={!badgeDraft.trim()}>Continue</button>
         {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
@@ -226,6 +226,12 @@ export default function UsageLog() {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
+        {lines.length > 0 && (
+          <details className="card">
+            <summary>Review selected supplies ({lines.length})</summary>
+            <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} />
+          </details>
+        )}
         <label className="check">
           <input type="checkbox" checked={usedEarlier} onChange={(e) => { touch(); setUsedEarlier(e.target.checked); }} />
           <span>Used earlier this shift (logging at end of shift)</span>

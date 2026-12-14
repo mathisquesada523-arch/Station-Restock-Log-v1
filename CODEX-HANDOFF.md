@@ -1,0 +1,24 @@
+# Restock v2 handoff — December 14, 2026
+
+Claude stopped on `rebuild-v2` after testing and writing up the findings. In the last Git check, local HEAD was `01a95de` and GitHub was at `6a504ca`. The two local commits were notes-only.
+
+Claude reported 41 passing offline busy-agency scenarios and 14 findings. It used placeholder data and reported no live database writes. Claude checked the crew logging screen at phone size without submitting. Signed-in Counts, PAR, and Needs still need a browser check.
+
+Claude's uncommitted files are `SCENARIO-REPORT.md` and `tests/db/scenarios.test.js`. Preserve both. The findings are still open.
+
+Next step: Read `SCENARIO-REPORT.md` and confirm which fix to tackle first: consistent units and box counting, or populating Restock from Needs.
+
+Use one editing agent at a time. A push to `main` deploys the live Netlify site and requires owner approval. Keep credentials out of notes and output.
+
+## Bookmark: Codex takes over while Claude is paused
+
+Start here when returning from Claude's usage interruption. The owner authorized Codex to continue improving `rebuild-v2`, run the offline busy-agency checks, and update this handoff as work is verified. Preserve Claude's scenario report and tests.
+
+### Codex checkpoint
+
+- Added a box calculator to station walkthroughs and hub counts. It fills in the existing on-hand field and never infers units from a pack note. Existing quantities keep their meaning.
+- Restock includes PAR shortages after subtracting open walkthrough requests for the same item. It keeps the original request links and refreshes data on a new restock.
+- Crew can review and adjust the selected items before submitting even when filters hide them. The badge input now uses instructional placeholder text.
+- Preserved Claude's scenario report and test suite. Cleaned up two lint findings and added an assertion to the existing PAR scenario.
+- Verified locally: lint, production build, 136 tests including all 41 busy-agency scenarios. Signed-in browser checks still pending. No push, deployment, or live Supabase action in this pass.
+- Next: reproduce and address the duplicate-restock case with two supervisors offline. Also open: catalog-wide counting units, backdated usage around a count, signed-in phone checks, and production sign-in readiness.

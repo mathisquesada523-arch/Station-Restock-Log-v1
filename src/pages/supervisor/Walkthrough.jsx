@@ -8,6 +8,7 @@ import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
 import { LastCounted } from '../../components/StockView.jsx';
+import BoxCount from '../../components/BoxCount.jsx';
 import { Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
 // A station walkthrough: enter on-hand counts and/or what the station needs.
@@ -28,6 +29,7 @@ export default function Walkthrough() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
+  const [boxItem, setBoxItem] = useState(null);
 
   const lines = walkthroughLines(entries);
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
@@ -152,6 +154,10 @@ export default function Walkthrough() {
                         Earliest expiry <input type="date" value={e.expiry || ''} onChange={(ev) => edit(r.item_id, { expiry: ev.target.value })} />
                       </label>
                     )}
+                    {mode === 'count' && (
+                      <button type="button" className="link-btn small" onClick={() => setBoxItem(r)}
+                        aria-label={`Count ${r.item_name} by box`}>Count by box</button>
+                    )}
                   </div>
                   <Stepper allowBlank value={val} label={`${mode} for ${r.item_name}`}
                     onChange={(v) => edit(r.item_id, mode === 'count' ? { count: v } : { need: v, source: 'entered' })} />
@@ -172,6 +178,15 @@ export default function Walkthrough() {
           {busy ? 'Saving…' : lines.length === 0 ? 'Enter a count or need' : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
         </button>
       </div>
+
+      {boxItem && (
+        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note}
+          onClose={() => setBoxItem(null)}
+          onApply={(count) => {
+            edit(boxItem.item_id, { count });
+            setBoxItem(null);
+          }} />
+      )}
 
       <Modal open={Boolean(confirm)} onClose={() => setConfirm(null)} title="Count again?"
         actions={<>
