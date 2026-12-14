@@ -187,7 +187,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .page-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .section-title {
   display: flex; align-items: center; gap: 8px;
-  font-size: 0.8rem; color: var(--muted); font-weight: 550; font-family: var(--font);
+  font-size: 0.85rem; color: var(--text-2); font-weight: 600; font-family: var(--font);
 }
 .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .back-link {

@@ -6,8 +6,6 @@ import { createMockClient } from '../dev/mockSupabase.js';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-const sampleWorkspace = import.meta.env.DEV && typeof window !== 'undefined'
-  && window.location.pathname === '/sample-workspace.html';
 // DEV ONLY preview data: ?mock=admin (signed in) or ?mock=crew (signed out); ?mock=0 turns it off.
 const mockMode = (() => {
   if (!import.meta.env.DEV || typeof window === 'undefined') return null;
@@ -16,7 +14,7 @@ const mockMode = (() => {
   else if (asked) window.sessionStorage.setItem('restock.mock', asked === '1' ? 'admin' : asked);
   return window.sessionStorage.getItem('restock.mock');
 })();
-export const configured = Boolean(mockMode) || (!sampleWorkspace && Boolean(url && key));
+export const configured = Boolean(mockMode) || Boolean(url && key);
 
 // Sessions live in sessionStorage: a reload keeps you signed in, closing the tab or
 // app signs you out. Safer on shared station tablets than a long-lived login.

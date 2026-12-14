@@ -123,9 +123,9 @@ export default function UsageLog({ requireBadge = false }) {
         </div>
         <div className="cover-body">
           <label className="field">
-            <span>Badge number</span>
+            <span>Badge number <span className="muted small">(5 digits)</span></span>
             <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
-              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} placeholder="70###" />
+              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} />
           </label>
           <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
             Continue <ChevronRight size={20} aria-hidden />

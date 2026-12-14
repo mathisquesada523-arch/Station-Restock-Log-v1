@@ -59,25 +59,18 @@ async function loadEvents(filter) {
 }
 
 // Flagged EMT entries and recent activity, with one-tap voids for supervisors.
-export default function Review({ sampleEvents }) {
+export default function Review() {
   const { can, session } = useAuth();
-  const key = !sampleEvents && session?.user?.id ? `restock.activity-hidden.${session.user.id}` : null;
-  return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} sampleEvents={sampleEvents} />;
+  const key = session?.user?.id ? `restock.activity-hidden.${session.user.id}` : null;
+  return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} />;
 }
 
-function Activity({ can, hiddenKey, sampleEvents }) {
+function Activity({ can, hiddenKey }) {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const events = useAsync(async () => ({
     filter,
-    rows: sampleEvents
-      ? sampleEvents.filter((event) => (
-        filter === 'all' || filter === 'history' ||
-        (filter === 'usage' && event.event_type === 'usage') ||
-        (filter === 'flagged' && event.flagged) ||
-        (filter === 'restock' && event.event_type !== 'usage')
-      ))
-      : await loadEvents(filter),
+    rows: await loadEvents(filter),
   }), filter);
   const [voiding, setVoiding] = useState(null);
   const [reasonType, setReasonType] = useState('Accidental entry');

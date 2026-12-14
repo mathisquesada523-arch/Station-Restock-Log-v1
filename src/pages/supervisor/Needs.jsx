@@ -9,9 +9,9 @@ import { EmptyState, Loading, Notice, PageHeader, Stat } from '../../components/
 
 const REGIONS = ['West', 'South', 'Central', 'Bayshore'];
 
-export default function Needs({ sampleRows }) {
+export default function Needs() {
   const { can } = useAuth();
-  const needs = useAsync(() => sampleRows ?? rpc('station_needs'), sampleRows ?? 'station-needs');
+  const needs = useAsync(() => rpc('station_needs'), 'station-needs');
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
   const selected = params.get('region');
@@ -19,7 +19,6 @@ export default function Needs({ sampleRows }) {
   const { reload } = needs;
   const returnState = { needsSearch: params.toString() };
   useEffect(() => {
-    if (sampleRows) return;
     const refreshWhenVisible = () => { if (!document.hidden) reload(); };
     window.addEventListener('focus', refreshWhenVisible);
     document.addEventListener('visibilitychange', refreshWhenVisible);
@@ -27,7 +26,7 @@ export default function Needs({ sampleRows }) {
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
-  }, [reload, sampleRows]);
+  }, [reload]);
   const groups = rollupNeeds(needs.data);
   const region = groups.find((group) => group.name === selected);
   const regionNames = [...new Set([...REGIONS, ...groups.map((group) => group.name)])];

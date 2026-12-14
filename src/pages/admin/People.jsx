@@ -163,7 +163,7 @@ export default function People() {
           <label className="field"><span>Badge number</span><input required pattern="70[0-9]{3}" inputMode="numeric" maxLength={5} value={draft.badge}
             readOnly={Boolean(draft.auth_user_id)} onChange={(event) => setDraft({ ...draft, badge: event.target.value })} /></label>
           <label className="field"><span>Position shown on roster</span><input maxLength={80} value={draft.position ?? ''}
-            placeholder="e.g. Supervisor" onChange={(event) => setDraft({ ...draft, position: event.target.value })} /></label>
+            onChange={(event) => setDraft({ ...draft, position: event.target.value })} /></label>
           <label className="field"><span>App access</span><select value={draft.role} disabled={draft.id === profile?.id && Boolean(draft.id)}
             onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
             {Object.entries(ROLE_LABELS).map(([role, label]) => <option value={role} key={role}>{label}</option>)}

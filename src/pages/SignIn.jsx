@@ -99,7 +99,7 @@ export default function SignIn() {
           <>
             <label className="field">
               <span>Badge number</span>
-              <input inputMode="numeric" autoComplete="username" required placeholder="70001" value={badge}
+              <input inputMode="numeric" autoComplete="username" required value={badge}
                 onChange={(e) => setBadge(cleanBadge(e.target.value))} />
             </label>
             <label className="field">

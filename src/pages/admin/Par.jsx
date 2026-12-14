@@ -264,7 +264,7 @@ export default function Par() {
         {templateDraft?.naming && (
           <form className="stack-sm" onSubmit={(event) => { event.preventDefault(); updateTemplate(); }}>
             <label className="field"><span>Name this template</span>
-              <input maxLength={60} required autoFocus value={templateDraft.name} placeholder="Any name, e.g. Main station, 2 rigs"
+              <input maxLength={60} required autoFocus value={templateDraft.name}
                 onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
             </label>
             <p className="muted small">{editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
@@ -325,7 +325,7 @@ export default function Par() {
             <section className="card stack-sm">
               <h2>Save this station as a template</h2>
                 <label className="field"><span>Template name</span>
-                  <input maxLength={60} value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. 3 rigs" />
+                  <input maxLength={60} value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
                 </label>
                 <button type="button" className="btn" disabled={!ready || busy || templates.loading || !templateName.trim()} onClick={saveTemplate}>Save template</button>
             </section>
