@@ -1,5 +1,7 @@
 # Station Restock Log
 
+Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, and the Claude/Codex switch phrases ("going to codex" / "back from codex" in Claude, "going to claude" / "back from claude" in Codex; see its section "Switching between Claude and Codex"). Follow them exactly.
+
 ## Next step
 
 Paused by the owner (Nov 18, 2026). The live site uses the old supervisor code again. When the owner picks this back up:
