@@ -83,3 +83,7 @@ The root now opens the crew log for signed-out users, My station for FTOs, and N
 ### Badge-first cover
 
 The signed-out start page now contains the crew badge field (70###) and Continue, with a single staff Sign in action at the top right. Badge entry starts a station selection without an authentication step. Done resets the cover for the next crew member. Signed-in staff still land in their workspace. Lint, build, and 140 offline tests passed.
+
+### Freehold receiving catalog
+
+Receive delivery now shows expandable categories even with an empty search. Each item has separate Loose and Boxes actions. Box entry uses Boxes × Units per box × Items per unit. Both entry types can be added for the same item and reviewed before saving. Build, lint, and all 140 offline tests passed. Signed-in browser preview still to verify.

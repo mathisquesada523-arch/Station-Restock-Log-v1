@@ -477,3 +477,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .badge-cover h1 { margin-bottom: 6px; }
 .badge-cover .input-xl { text-align: left; padding-inline: 14px; }
+
+.receive-catalog { padding: 0 14px; gap: 0; }
+.receive-catalog .need-row { min-height: 60px; }
+.receive-catalog .row-wrap { flex: none; }
+.math-grid .field { min-width: 0; }

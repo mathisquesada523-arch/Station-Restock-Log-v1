@@ -4,12 +4,12 @@ import { PackagePlus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
-import { matchesSearch } from '../../lib/usage.js';
+import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
 // Receive a delivery at the hub: cases x boxes per case x each per box, added to the hub count.
-const BLANK = { cases: '1', boxesPerCase: '1', eachPerBox: '1', expiry: '' };
+const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', expiry: '' };
 
 export default function Receive() {
   const { id } = useParams();
@@ -19,6 +19,8 @@ export default function Receive() {
 
   const [search, setSearch] = useState('');
   const [item, setItem] = useState(null);
+  const [mode, setMode] = useState('loose');
+  const [category, setCategory] = useState(null);
   const [form, setForm] = useState(BLANK);
   const [lines, setLines] = useState([]); // { key, item, total, text, expiry }
   const [note, setNote] = useState('');
@@ -28,15 +30,23 @@ export default function Receive() {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
-  const calc = deliveryTotal(form);
+  const calc = deliveryTotal(mode === 'boxes' ? form : { cases: form.loose, boxesPerCase: '1', eachPerBox: '1' });
+  const quantityText = mode === 'loose' ? `${calc.total} loose items`
+    : `${form.cases} boxes × ${form.boxesPerCase} units/box × ${form.eachPerBox} items/unit = ${calc.total}`;
   const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + l.total, 0);
-  const matches = search.trim()
-    ? rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)).slice(0, 12)
-    : [];
+  const matches = rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search));
+  const grouped = groupBy(matches, (r) => r.category || 'Other supplies');
+
+  const selectItem = (row, entryMode) => {
+    setItem(row);
+    setMode(entryMode);
+    setForm(BLANK);
+    setDone(null);
+  };
 
   const addLine = () => {
     if (!calc.valid || !item) return;
-    setLines((ls) => [...ls, { key: `${item.item_id}-${Date.now()}`, item, total: calc.total, text: calc.text, expiry: form.expiry }]);
+    setLines((ls) => [...ls, { key: newSubmissionId(), item, total: calc.total, text: quantityText, expiry: form.expiry }]);
     setItem(null);
     setForm(BLANK);
     setSearch('');
@@ -77,7 +87,7 @@ export default function Receive() {
   return (
     <div className="stack-lg narrow">
       <p><Link to={`/stations/${id}`} className="back-link">← {hubName}</Link></p>
-      <PageHeader title="Receive delivery" sub={`Adds to the ${hubName} count. Count by cases, boxes and each.`} />
+      <PageHeader title="Receive delivery" sub={`Add supplies to ${hubName} stock. Browse by category or search for an item.`} />
 
       {done && (
         <Notice kind="ok" title="Delivery saved">
@@ -89,22 +99,31 @@ export default function Receive() {
         <section className="stack-sm">
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
-            <input type="search" className="search" placeholder="Find the item delivered" value={search} autoFocus
+            <input type="search" className="search" placeholder="Search supplies" value={search}
               onChange={(e) => { setSearch(e.target.value); setDone(null); }} aria-label="Find item" />
           </div>
           {search.trim() && matches.length === 0 && <EmptyState title="No match">Try another word.</EmptyState>}
-          {matches.length > 0 && (
-            <div className="card-list">
-              {matches.map((r) => (
-                <button key={r.item_id} type="button" className="row-link" onClick={() => { setItem(r); setForm(BLANK); }}>
-                  <span>
-                    <strong>{r.item_name}</strong>
-                    <span className="muted small">{r.category}{r.pack_note ? ` · ${r.pack_note}` : ''} · hub has {r.on_hand}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          {[...grouped.entries()].map(([name, list]) => {
+            const expanded = Boolean(search.trim()) || category === name;
+            return <section className="card-list" key={name}>
+              <button type="button" className="row-link" aria-expanded={expanded}
+                onClick={() => { setSearch(''); setCategory(expanded && !search.trim() ? null : name); }}>
+                <strong>{name}</strong><span className="muted small">{list.length} items</span>
+              </button>
+              {expanded && <ul className="plain-list receive-catalog">
+                {list.map((r) => <li key={r.item_id} className="need-row">
+                  <div><strong>{r.item_name}</strong>
+                    {r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                    {pending(r.item_id) > 0 && <div className="muted small">{pending(r.item_id)} on this delivery</div>}
+                  </div>
+                  <div className="row-wrap">
+                    <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'loose')} aria-label={`Add loose ${r.item_name}`}>Loose</button>
+                    <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'boxes')} aria-label={`Add boxes of ${r.item_name}`}>Boxes</button>
+                  </div>
+                </li>)}
+              </ul>}
+            </section>;
+          })}
         </section>
       ) : (
         <section className="card stack">
@@ -115,26 +134,28 @@ export default function Receive() {
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>
-          <div className="math-grid">
-            <label className="field small"><span>Cases</span>
-              <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value.replace(/[^0-9]/g, '') })} />
+          {mode === 'loose' ? <label className="field"><span>Loose individual items</span>
+            <input inputMode="numeric" value={form.loose} onChange={(e) => setForm({ ...form, loose: e.target.value })} />
+          </label> : <div className="math-grid">
+            <label className="field small"><span>Boxes</span>
+              <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value })} />
             </label>
             <span className="math-op" aria-hidden>×</span>
-            <label className="field small"><span>Boxes per case</span>
-              <input inputMode="numeric" value={form.boxesPerCase} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, boxesPerCase: e.target.value.replace(/[^0-9]/g, '') })} />
+            <label className="field small"><span>Units per box</span>
+              <input inputMode="numeric" value={form.boxesPerCase} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, boxesPerCase: e.target.value })} />
             </label>
             <span className="math-op" aria-hidden>×</span>
-            <label className="field small"><span>Each per box</span>
-              <input inputMode="numeric" value={form.eachPerBox} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, eachPerBox: e.target.value.replace(/[^0-9]/g, '') })} />
+            <label className="field small"><span>Items per unit</span>
+              <input inputMode="numeric" value={form.eachPerBox} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, eachPerBox: e.target.value })} />
             </label>
-          </div>
+          </div>}
           {item.tracks_expiry && (
             <label className="field small"><span>Expiry date <span className="muted small">(optional)</span></span>
               <input type="date" value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} />
             </label>
           )}
           <div className={`math-result${calc.valid ? '' : ' bad'}`} aria-live="polite">
-            {calc.valid ? <>{calc.text.replace(/ = \d+$/, '')} = <strong>{calc.total}</strong> each</> : calc.error}
+            {calc.valid ? <>Total to receive: <strong>{calc.total}</strong></> : calc.error}
           </div>
           <button type="button" className="btn btn-primary btn-xl" disabled={!calc.valid} onClick={addLine}>
             <PackagePlus size={20} aria-hidden /> Add {calc.valid ? calc.total : ''} to delivery
@@ -151,15 +172,15 @@ export default function Receive() {
                 <span><strong>{l.item.item_name}</strong><div className="muted small">{l.text}{l.expiry ? ` · exp ${l.expiry}` : ''}</div></span>
                 <span className="row-wrap">
                   <strong>+{l.total}</strong>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${l.item.item_name}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><X size={18} aria-hidden /></button>
+                  <button type="button" className="icon-btn" aria-label={`Remove ${l.item.item_name}`} onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setSubmissionId(null); }}><X size={18} aria-hidden /></button>
                 </span>
               </li>
             ))}
           </ul>
           <label className="field"><span>Note <span className="muted small">(vendor, PO number; optional)</span></span>
-            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+            <input value={note} maxLength={500} onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
           </label>
-          <button type="button" className="btn btn-primary btn-xl" onClick={() => { setError(null); setConfirming(true); }}>Review and save</button>
+          <button type="button" className="btn btn-primary btn-xl" disabled={Boolean(item)} onClick={() => { setError(null); setConfirming(true); }}>Review and save</button>
         </section>
       )}
 
