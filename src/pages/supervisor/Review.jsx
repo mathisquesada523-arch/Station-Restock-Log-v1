@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
@@ -70,6 +70,12 @@ export default function Review({ sampleEvents }) {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
 
+  useEffect(() => {
+    if (!message) return;
+    const timeout = setTimeout(() => setMessage(null), 6000);
+    return () => clearTimeout(timeout);
+  }, [message]);
+
   const doVoid = async () => {
     setBusy(true);
     setError(null);
@@ -98,7 +104,11 @@ export default function Review({ sampleEvents }) {
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
         {FILTERS.map(([v, l]) => (
-          <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'} onClick={() => setFilter(v)}>{l}</button>
+          <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'}
+            onClick={() => {
+              if (filter !== v) setMessage(null);
+              setFilter(v);
+            }}>{l}</button>
         ))}
       </div>
       <label className="field"><span>Filter loaded activity</span>
