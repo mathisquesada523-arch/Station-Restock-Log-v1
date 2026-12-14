@@ -67,3 +67,7 @@ The shared box modal now has Boxes, Units per box, and Items per unit only. Free
 ### Supervisor screen clarity
 
 Needs labels negative ledger totals as below-zero stock balances and shows the affected item and recorded amount. Freehold PAR shows the numeric sum of all active station targets, respecting station overrides including zero. Freehold's own override stays separate. Needs and PAR use more restrained headers, tables, and empty states. Build, lint, and 139 tests passed. Visual pass still pending.
+
+### App-wide visual refresh
+
+Restock now uses a dark slate header, restrained teal actions, grouped activity rows, consistent control surfaces, and wrapping staff navigation. Crew logging remains the primary entry point. Visually checked the local home and crew entry at 375 px, regional load and station drop-offs in the read-only sample, and sample Activity at 1280 px. Lint, build, and all 139 offline tests passed. Signed-in mobile navigation and PAR still need a walkthrough with the owner's session.

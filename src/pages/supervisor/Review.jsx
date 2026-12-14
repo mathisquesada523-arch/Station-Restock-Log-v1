@@ -91,7 +91,7 @@ export default function Review({ sampleEvents }) {
   const rows = recent.filter((e) => [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
     .some((value) => String(value ?? '').toLowerCase().includes(term)));
   return (
-    <div className="stack-lg">
+    <div className="stack-lg activity-page">
       <PageHeader title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
         <button type="button" className="btn" onClick={events.reload}>Refresh</button>
       </PageHeader>
