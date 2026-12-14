@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Search } from 'lucide-react';
+import { Pencil, Plus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
@@ -8,6 +8,8 @@ import { Badge, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
+// Named PAR templates: create from scratch (type down the item list) or from a station,
+// edit, delete, and use one on a station (fills its targets; review, then Save).
 // Blank = use the default rule (PAR per ambulance x ambulances, + buffer at a main).
 // 0 = this station does not keep the item.
 async function loadBase() {
@@ -102,6 +104,8 @@ export default function Par() {
     }
   };
 
+  // Use a template on the chosen station: its items get the template's targets, every
+  // other item keeps what the station has now. Nothing is saved until Save.
   const previewTemplate = () => {
     const template = templates.data?.find((entry) => entry.id === templateId);
     if (!template) return;
@@ -109,11 +113,33 @@ export default function Par() {
     setEditing(Object.fromEntries(items.map((item) => [
       item.id, String(targets.get(item.id) ?? saved[item.id] ?? ''),
     ])));
-    setMessage(`Review ${template.name} for ${loc.name}. Save to apply the changes.`);
+    setMessage(`"${template.name}" filled in ${template.lines.length} item${template.lines.length === 1 ? '' : 's'} for ${loc.name}. Change any number you want, then press Save.`);
     setError(null);
   };
 
-  const selectedTemplate = templates.data?.find((entry) => entry.id === templateId);
+  const openTemplate = (template) => {
+    setTemplateError(null);
+    setTemplateSearch('');
+    setMessage(null);
+    setTemplateDraft(template
+      ? { id: template.id, name: template.name, targets: Object.fromEntries(template.lines.map((line) => [line.item_id, String(line.par)])) }
+      : { id: null, name: '', targets: {} });
+  };
+
+  const deleteTemplate = async (template) => {
+    if (!window.confirm(`Delete the template "${template.name}"? Stations keep the targets they already have.`)) return;
+    setBusy(true);
+    setTemplateError(null);
+    try {
+      await rpc('admin_delete_par_template', { p_id: template.id });
+      if (templateId === template.id) setTemplateId('');
+      templates.reload();
+    } catch (err) {
+      setTemplateError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const editedTemplateLines = templateDraft ? Object.entries(templateDraft.targets).flatMap(([itemId, raw]) => {
     const value = parseParInput(raw);
     return value.value === null ? [] : [{ item_id: itemId, par: value.value }];
@@ -124,11 +150,15 @@ export default function Par() {
     setBusy(true);
     setTemplateError(null);
     try {
-      await rpc('admin_update_par_template', {
-        p_id: templateDraft.id,
-        p_name: templateDraft.name.trim(),
-        p_lines: editedTemplateLines,
-      });
+      if (templateDraft.id) {
+        await rpc('admin_update_par_template', {
+          p_id: templateDraft.id,
+          p_name: templateDraft.name.trim(),
+          p_lines: editedTemplateLines,
+        });
+      } else {
+        await rpc('admin_create_par_template', { p_name: templateDraft.name.trim(), p_lines: editedTemplateLines });
+      }
       setTemplateDraft(null);
       templates.reload();
     } catch (err) {
@@ -162,52 +192,61 @@ export default function Par() {
       {base.error && <Notice kind="error">{base.error}</Notice>}
 
       <section className="card stack-sm">
-        <h2>Saved PAR templates</h2>
+        <div className="card-head">
+          <h2>Saved PAR templates</h2>
+          {!templates.error && !templateDraft && (
+            <button type="button" className="btn btn-primary" disabled={busy || Boolean(editing) || templates.loading} onClick={() => openTemplate(null)}>
+              <Plus size={18} aria-hidden /> New template
+            </button>
+          )}
+        </div>
         {templates.loading && <Loading />}
         {templates.error && <p className="muted small">Shared templates are unavailable on this database. The PAR templates database update needs to be applied first.</p>}
-        {templates.data?.length === 0 && <p className="muted small">No saved templates. Choose a station below and save its targets as a template.</p>}
-        {templates.data?.length > 0 && <label className="field"><span>Template</span>
-          <select value={templateId} disabled={Boolean(templateDraft) || Boolean(editing)} onChange={(event) => setTemplateId(event.target.value)}>
-            <option value="">Select a template</option>
-            {templates.data.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-          </select>
-        </label>}
-        {selectedTemplate && !templateDraft && !editing && <div className="row-wrap">
-          <button type="button" className="btn" onClick={() => {
-            setTemplateError(null);
-            setTemplateSearch('');
-            setTemplateDraft({
-              id: selectedTemplate.id,
-              name: selectedTemplate.name,
-              targets: Object.fromEntries(selectedTemplate.lines.map((line) => [line.item_id, String(line.par)])),
-            });
-          }}>Edit name and targets</button>
-          <button type="button" className="btn btn-primary" disabled={!loc || !ready || busy} onClick={previewTemplate}>
-            {loc ? `Preview for ${loc.name}` : 'Choose a destination below'}
-          </button>
-        </div>}
+        {templates.data?.length === 0 && !templateDraft && <p className="muted small">No saved templates yet. Press New template, name it, and type PAR levels down the list.</p>}
+        {templates.data?.length > 0 && !templateDraft && (
+          <ul className="plain-list">
+            {templates.data.map((entry) => (
+              <li className="need-row" key={entry.id}>
+                <span><strong>{entry.name}</strong> <span className="muted small">{entry.lines.length} item{entry.lines.length === 1 ? '' : 's'}</span></span>
+                <span className="row-wrap">
+                  <button type="button" className="btn btn-sm" disabled={busy || Boolean(editing)} onClick={() => openTemplate(entry)}>Edit</button>
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={busy || Boolean(editing)} onClick={() => deleteTemplate(entry)}>Delete</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!templateDraft && templateError && <Notice kind="error">{templateError}</Notice>}
         {templateDraft && <>
           <label className="field"><span>Template name</span>
-            <input maxLength={60} value={templateDraft.name} onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
+            <input maxLength={60} value={templateDraft.name} placeholder="Any name, e.g. Main station, 2 rigs" autoFocus={!templateDraft.id}
+              onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
           </label>
-          <label className="field"><span>Find an item to edit or add</span>
-            <input type="search" value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} />
-          </label>
-          <p className="muted small">Blank leaves an item out of the template. Zero means the item is not kept.</p>
-          <ul className="plain-list">
-            {items.filter((item) => templateSearch ? matchesSearch(item, templateSearch) : item.id in templateDraft.targets)
-              .map((item) => <li className="need-row" key={item.id}>
-                <label htmlFor={`target-${item.id}`}>{item.name}</label>
-                <input id={`target-${item.id}`} className="par-input" inputMode="numeric" value={templateDraft.targets[item.id] ?? ''}
-                  onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
-              </li>)}
-          </ul>
+          <div className="search-row">
+            <Search size={20} aria-hidden className="search-icon" />
+            <input type="search" className="search" placeholder="Search items" value={templateSearch}
+              onChange={(event) => setTemplateSearch(event.target.value)} aria-label="Search template items" />
+          </div>
+          <p className="muted small">Type a PAR level next to each item you want in this template. Blank leaves the item out. 0 means the item is not kept. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
+          {[...groupBy(items.filter((item) => matchesSearch(item, templateSearch)), (item) => item.category).entries()].map(([cat, list]) => (
+            <section key={cat} className="stack-sm">
+              <h3 className="section-title">{cat}</h3>
+              <ul className="plain-list">
+                {list.map((item) => <li className="need-row" key={item.id}>
+                  <label htmlFor={`target-${item.id}`}>{item.name}{item.pack_note && <div className="muted small">{item.pack_note}</div>}</label>
+                  <input id={`target-${item.id}`} className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
+                    value={templateDraft.targets[item.id] ?? ''}
+                    onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
+                </li>)}
+              </ul>
+            </section>
+          ))}
           {invalidTemplate && <Notice kind="warn">Enter whole numbers from 0 to 100,000, or leave blank.</Notice>}
           {templateError && <Notice kind="error">{templateError}</Notice>}
           <div className="row-wrap">
             <button className="btn" type="button" disabled={busy} onClick={() => setTemplateDraft(null)}>Cancel</button>
             <button className="btn btn-primary" type="button" disabled={busy || invalidTemplate || !templateDraft.name.trim() || !editedTemplateLines.length}
-              onClick={updateTemplate}>{busy ? 'Saving…' : 'Save template changes'}</button>
+              onClick={updateTemplate}>{busy ? 'Saving…' : templateDraft.id ? 'Save template changes' : 'Save template'}</button>
           </div>
         </>}
       </section>
@@ -230,7 +269,7 @@ export default function Par() {
               {loc.type === 'hub' ? 'Freehold uses the total of all station targets unless you enter a separate Freehold target.' : `${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}${loc.type === 'main' ? ' · main station' : ''}. Blank uses the default. Enter 0 for an item this station does not keep.`}
             </span>
             {!editing ? (
-              <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready || Boolean(templateDraft) || busy}><Pencil size={18} aria-hidden /> Edit targets</button>
+              <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready || Boolean(templateDraft) || busy}><Pencil size={18} aria-hidden /> Edit PAR levels</button>
             ) : (
               <span className="row-wrap">
                 <button type="button" className="btn" onClick={() => { setEditing(null); setError(null); }} disabled={busy}>Cancel</button>
@@ -240,6 +279,17 @@ export default function Par() {
               </span>
             )}
           </div>
+          {!editing && !templateDraft && templates.data?.length > 0 && (
+            <div className="row-wrap">
+              <label className="field"><span>Or use a saved template on {loc.name}</span>
+                <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} disabled={busy}>
+                  <option value="">Pick a template…</option>
+                  {templates.data.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                </select>
+              </label>
+              <button type="button" className="btn" disabled={!templateId || !ready || busy} onClick={previewTemplate}>Use template</button>
+            </div>
+          )}
           {message && <Notice kind="ok">{message}</Notice>}
           {error && <Notice kind="error">{error}</Notice>}
           {invalid.length > 0 && <Notice kind="warn">PAR must be a whole number from 0 to 100000, or blank.</Notice>}
@@ -247,8 +297,8 @@ export default function Par() {
           {loc.type === 'hub' && hubDefaults.error && <Notice kind="error">Could not load the combined station targets. {hubDefaults.error}</Notice>}
           {loc.type !== 'hub' && !editing && !templateDraft && !templates.error && (
             <section className="card stack-sm">
-              <h2>Save a new template</h2>
-                <label className="field"><span>Save this station’s targets as</span>
+              <h2>Save this station as a template</h2>
+                <label className="field"><span>Template name</span>
                   <input maxLength={60} value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. 3 rigs" />
                 </label>
                 <button type="button" className="btn" disabled={!ready || busy || templates.loading || !templateName.trim()} onClick={saveTemplate}>Save template</button>
