@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -23,6 +23,7 @@ export default function Walkthrough() {
 }
 
 function CountWalkthrough({ id, draftKey }) {
+  const { state } = useLocation();
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const rows = useMemo(() => stock.data || [], [stock.data]);
   const isHub = rows[0]?.location_type === 'hub';
@@ -117,6 +118,7 @@ function CountWalkthrough({ id, draftKey }) {
           {done.replaced > 0 && ` ${done.replaced} older need${done.replaced === 1 ? ' was' : 's were'} replaced.`}
         </Notice>
         {!isHub && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
+        {state?.needsSearch && <Link to={{ pathname: '/needs', search: state.needsSearch }} className="btn btn-xl">Back to regional needs</Link>}
         <Link to={`/stations/${id}`} className="btn btn-xl">Back to {name}</Link>
         <button type="button" className="btn" onClick={() => setDone(null)}>Enter more</button>
       </div>

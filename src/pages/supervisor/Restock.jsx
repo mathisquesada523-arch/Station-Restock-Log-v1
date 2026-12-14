@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -19,6 +19,7 @@ export default function Restock() {
 }
 
 function RestockStation({ id, fromHub, onRestart }) {
+  const { state } = useLocation();
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const needs = useAsync(async () => {
     const [requests, stock] = await Promise.all([
@@ -97,7 +98,7 @@ function RestockStation({ id, fromHub, onRestart }) {
           </Notice>
         )}
         <Link to={`/stations/${id}`} className="btn btn-primary btn-xl">Back to {name}</Link>
-        <Link to="/needs" className="btn btn-xl">All needs</Link>
+        <Link to={{ pathname: '/needs', search: state?.needsSearch || '' }} className="btn btn-xl">{state?.needsSearch ? 'Back to regional needs' : 'All needs'}</Link>
         <button type="button" className="btn" onClick={onRestart}>Restock more</button>
       </div>
     );

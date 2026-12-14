@@ -358,6 +358,26 @@ describe('6. Hub delivery (cases × boxes × each)', () => {
 });
 
 describe('7. Corrections', () => {
+  test('Needs clears below-zero warnings after a reversal or actual restock', async () => {
+    const st = L.station[31];
+    const name = 'Adult NC';
+    const itemId = item[name];
+    const currentNeed = async () => (await needsRows()).find((row) => row.location_id === st && row.item_id === itemId);
+    expect((await walk(sup1, st, [[name, { count: 0 }]], true, sid())).ok).toBe(true);
+    expect((await use('70305', st, [[name, 3]])).ok).toBe(true);
+    expect(await currentNeed()).toMatchObject({ on_hand: -3, check_flag: true });
+    const { rows: [event] } = await db.query(
+      "select id from public.stock_events where event_type = 'usage' and location_id = $1 and item_id = $2 order by id desc limit 1",
+      [st, itemId],
+    );
+    expect((await call(db, sup1, 'void_event', [event.id, 'Accidental entry'])).ok).toBe(true);
+    expect((await currentNeed())?.check_flag ?? false).toBe(false);
+    expect((await use('70305', st, [[name, 3]])).ok).toBe(true);
+    expect(await currentNeed()).toMatchObject({ on_hand: -3, check_flag: true });
+    expect((await call(db, sup1, 'record_transfer', [L.hub, st, j([{ item_id: itemId, qty: 3 }]), sid(), null])).ok).toBe(true);
+    expect((await currentNeed())?.check_flag ?? false).toBe(false);
+  });
+
   test('void a wrong usage puts the stock back; voiding twice is refused', async () => {
     const st = L.station[34];
     const before = (await stock(sup1, st))['Saline Bottles 250ML'].on_hand;

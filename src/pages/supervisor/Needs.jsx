@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -15,6 +15,18 @@ export default function Needs({ sampleRows }) {
   const [checksOpen, setChecksOpen] = useState(false);
   const selected = params.get('region');
   const tab = params.get('view') === 'stops' ? 'stops' : 'load';
+  const { reload } = needs;
+  const returnState = { needsSearch: params.toString() };
+  useEffect(() => {
+    if (sampleRows) return;
+    const refreshWhenVisible = () => { if (!document.hidden) reload(); };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [reload, sampleRows]);
   const groups = rollupNeeds(needs.data);
   const region = groups.find((group) => group.name === selected);
   const regionNames = [...new Set([...REGIONS, ...groups.map((group) => group.name)])];
@@ -85,7 +97,7 @@ export default function Needs({ sampleRows }) {
         {tab === 'stops' && stationRows.map((station) => <section key={station.id} className="card stack-sm">
           <div className="card-head">
             <h2>{station.name}</h2>
-            {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
+            {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
           <ul className="plain-list">
             {station.items.filter((item) => item.needed > 0 || item.check_flag).map((item) => <li key={item.item_id} className="need-row">
@@ -109,8 +121,8 @@ export default function Needs({ sampleRows }) {
               </ul>
             </div>
             {can('walkthrough.write') && <div className="row-wrap">
-              <Link className="btn btn-sm" to={`/stations/${station.id}/walkthrough`}>Count stock</Link>
-              <Link className="btn btn-sm" to={`/stations/${station.id}/restock?source=hub`}>Record restock</Link>
+              <Link className="btn btn-sm" state={returnState} to={`/stations/${station.id}/walkthrough`}>Count stock</Link>
+              <Link className="btn btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record restock</Link>
             </div>}
           </div>)}
         </details>}
