@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 14, header tweaks (local commit, NOT pushed, migration NOT applied):** brand now reads only "EMS supply log" (the "Restock" word and divider are gone). The user chip under the name shows the roster position (e.g. "Supervisor") instead of the access role; it falls back to the role label when no position is set. New migration `20261214001200_v2_profile_position.sql` adds `position` to `my_profile()` (read-only function change). Lint clean, build OK, 147 tests pass. **Next:** owner yes to apply 1200 on `restock-v2` and push `rebuild-v2`. Until 1200 is live the chip still says "Admin".
+
 **Claude, Dec 14, design + cleanup PUSHED (owner yes):** `rebuild-v2` pushed with the calmer design, the placeholder cleanup, and (owner request) the fake preview data removed: `src/dev/mockSupabase.js` and the `?mock=` switch are gone, so the local preview now always uses the real test database. The unused `qrcode` package is removed too. 147 tests pass. **Next:** the owner checks the new look on https://restock-v2.netlify.app/.
 
 **Earlier, placeholder cleanup:** removed Codex's dev-only `sample-workspace.html` page and its sample props in Needs/Review, and the fake example values in empty boxes (badge 70###/70001, "e.g." names). Search hints and the PAR default-number hint stay on purpose. Crew flow re-walked on a phone (badge, station, item, submit, all against mock data). 147 tests pass.

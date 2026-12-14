@@ -11,6 +11,7 @@ import { navGroups } from '../lib/nav.js';
 
 const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'Admin', director: 'Director' };
 const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+const jobTitle = (p) => p.position || ROLE_LABEL[p.role] || p.role;
 
 const NAV_ICON = { '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/admin/people': Users, '/admin/supplies': Boxes, '/admin/par': Gauge };
 
@@ -38,11 +39,10 @@ export default function AppShell() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="Restock home">
+          <Link to="/" className="brand" aria-label="EMS supply log home">
             <span className="brand-mark" aria-hidden><Package size={19} strokeWidth={2.1} /></span>
             <span className="brand-text">
-              <span className="brand-name">Restock</span>
-              <span className="brand-sub">EMS supply log</span>
+              <span className="brand-name">EMS supply log</span>
             </span>
           </Link>
           <div className="topbar-actions">
@@ -61,11 +61,11 @@ export default function AppShell() {
               <ThemeIcon size={19} aria-hidden />
             </button>
             {signedIn && profile && (
-              <span className="user-chip" title={`${profile.display_name} · ${ROLE_LABEL[profile.role] ?? profile.role}`}>
+              <span className="user-chip" title={`${profile.display_name} · ${jobTitle(profile)}`}>
                 <span className="avatar" aria-hidden>{initials(profile.display_name)}</span>
                 <span className="user-meta">
                   <span className="user-name">{profile.display_name}</span>
-                  <span className="user-role">{ROLE_LABEL[profile.role] ?? profile.role}</span>
+                  <span className="user-role">{jobTitle(profile)}</span>
                 </span>
               </span>
             )}
