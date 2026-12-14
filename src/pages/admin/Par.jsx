@@ -3,7 +3,7 @@ import { Pencil, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
-import { defaultPar, parChanges, parseParInput } from '../../lib/par.js';
+import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
 import { Badge, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
@@ -48,10 +48,26 @@ export default function Par() {
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
   const items = useMemo(() => base.data?.items || [], [base.data]);
   const loc = locations.find((l) => l.id === locId);
+  const hubDefaults = useAsync(async () => {
+    if (loc?.type !== 'hub') return null;
+    const stationIds = locations.filter((location) => location.type !== 'hub').map((location) => location.id);
+    const rows = [];
+    if (stationIds.length === 0) return { location: locId, totals: combinedStationPar(items, locations, rows) };
+    for (let offset = 0; ; offset += 500) {
+      const page = await query((sb) => sb.from('par_overrides').select('location_id, item_id, par')
+        .in('location_id', stationIds).order('location_id').order('item_id').range(offset, offset + 499));
+      rows.push(...page);
+      if (page.length < 500) break;
+    }
+    return { location: locId, totals: combinedStationPar(items, locations, rows) };
+  }, loc?.type === 'hub' ? locId : null);
   const ready = overrides.data?.location === locId && !overrides.error;
   const saved = useMemo(() => Object.fromEntries((ready ? overrides.data.rows : []).map((o) => [o.item_id, o.par])), [ready, overrides.data]);
 
-  const effective = (i) => saved[i.id] ?? defaultPar(i, loc);
+  const fallback = (item) => loc?.type === 'hub'
+    ? (hubDefaults.data?.location === locId && !hubDefaults.error ? hubDefaults.data.totals[item.id] : null)
+    : defaultPar(item, loc);
+  const effective = (i) => saved[i.id] ?? fallback(i);
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
   const grouped = groupBy(shown, (i) => i.category);
@@ -141,8 +157,8 @@ export default function Par() {
   const byRegion = groupBy(locations, (l) => (l.type === 'hub' ? 'Hub' : l.region?.name || 'Other'));
 
   return (
-    <div className="stack-lg">
-      <PageHeader title="PAR levels" sub="The target stock for each item at each station. Needs = PAR minus what is on hand." />
+    <div className="stack-lg operations-page">
+      <PageHeader title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand." />
       {base.error && <Notice kind="error">{base.error}</Notice>}
 
       <section className="card stack-sm">
@@ -211,7 +227,7 @@ export default function Par() {
         <>
           <div className="card-head">
             <span className="muted small">
-              {loc.type === 'hub' ? 'Freehold has its own target. Enter a total or calculate it from boxes. Leave blank to use the combined station targets.' : `${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}${loc.type === 'main' ? ' · main station' : ''}. Blank = default. 0 = not kept here.`}
+              {loc.type === 'hub' ? 'Freehold uses the total of all station targets unless you enter a separate Freehold target.' : `${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}${loc.type === 'main' ? ' · main station' : ''}. Blank uses the default. Enter 0 for an item this station does not keep.`}
             </span>
             {!editing ? (
               <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready || Boolean(templateDraft) || busy}><Pencil size={18} aria-hidden /> Edit targets</button>
@@ -228,6 +244,7 @@ export default function Par() {
           {error && <Notice kind="error">{error}</Notice>}
           {invalid.length > 0 && <Notice kind="warn">PAR must be a whole number from 0 to 100000, or blank.</Notice>}
           {overrides.error && <Notice kind="error">{overrides.error}</Notice>}
+          {loc.type === 'hub' && hubDefaults.error && <Notice kind="error">Could not load the combined station targets. {hubDefaults.error}</Notice>}
           {loc.type !== 'hub' && !editing && !templateDraft && !templates.error && (
             <section className="card stack-sm">
               <h2>Save a new template</h2>
@@ -247,27 +264,27 @@ export default function Par() {
           {[...grouped.entries()].map(([cat, list]) => (
             <section key={cat} className="stack-sm">
               <h2 className="section-title">{cat}</h2>
-              <div className="table-wrap">
+              <div className="table-wrap target-table">
                 <table className="table">
-                  <thead><tr><th>Item</th><th className="num">Default</th><th className="num">PAR here</th></tr></thead>
+                  <thead><tr><th>Item</th><th className="num">{loc.type === 'hub' ? 'All stations' : 'Default target'}</th><th className="num">{loc.type === 'hub' ? 'Freehold target' : 'Station target'}</th></tr></thead>
                   <tbody>
                     {list.map((i) => {
-                      const def = defaultPar(i, loc);
+                      const def = fallback(i);
                       const bad = invalid.includes(i.id);
                       return (
                         <tr key={i.id}>
                           <td>{i.name}{i.pack_note && <div className="muted small">{i.pack_note}</div>}</td>
-                          <td className="num muted">{loc.type === 'hub' ? 'sum' : def || '—'}</td>
+                          <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
                           <td className="num">
                             {editing ? (
                               <><input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
-                                placeholder={loc.type === 'hub' ? 'sum' : String(def ?? '')}
+                                placeholder={String(def ?? '')}
                                 value={editing[i.id] ?? ''}
                                 onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
                               {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem(i)} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
                             ) : saved[i.id] !== undefined ? (
                               <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
-                            ) : def ? <span>{def}</span> : <span className="muted" title="PAR not set">—</span>}
+                            ) : def != null ? <span>{def.toLocaleString()}</span> : <span className="muted">—</span>}
                           </td>
                         </tr>
                       );

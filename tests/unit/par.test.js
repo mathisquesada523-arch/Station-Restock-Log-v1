@@ -1,7 +1,19 @@
 import { describe, expect, test } from 'vitest';
-import { defaultPar, parChanges, parseParInput } from '../../src/lib/par.js';
+import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../src/lib/par.js';
 
 describe('PAR editor', () => {
+  test('Freehold fallback adds station targets and respects explicit zero', () => {
+    const item = { id: 'gauze', par_per_ambulance: 4, main_station_buffer: 2 };
+    const locations = [
+      { id: 'main', type: 'main', ambulance_count: 2 },
+      { id: 'sub', type: 'sub', ambulance_count: 1 },
+      { id: 'hub', type: 'hub', ambulance_count: 0 },
+    ];
+    expect(combinedStationPar([item], locations, [
+      { location_id: 'sub', item_id: 'gauze', par: 0 },
+      { location_id: 'hub', item_id: 'gauze', par: 500 },
+    ])).toEqual({ gauze: 10 });
+  });
   test('default PAR follows the database rule', () => {
     const item = { par_per_ambulance: 1.5, main_station_buffer: 4 };
     expect(defaultPar(item, { type: 'sub', ambulance_count: 2 })).toBe(3);

@@ -422,3 +422,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .need-row { flex-wrap: wrap; }
 .need-row > .stock-explanation { flex-basis: 100%; }
 .par-box-action { display: block; margin: 6px 0 0 auto; }
+
+/* Supervisor workspace */
+.operations-page .page-header {
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+.operations-page h1 { font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.025em; }
+.operations-page .page-header .muted { font-size: .92rem; }
+.operations-page .segmented {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.operations-page .seg.on { color: var(--primary); background: var(--primary-soft); box-shadow: none; }
+.operations-page .empty {
+  align-items: flex-start;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 18px;
+}
+.operations-page details.card > summary { cursor: pointer; font-weight: 650; }
+.operations-page details.card > p { margin-top: 8px; }
+.target-table .table th { white-space: normal; }
+.target-table .table tbody tr:nth-child(even) { background: var(--bg); }
+.target-table .table td.num { font-variant-numeric: tabular-nums; }
+.target-table .par-box-action { text-underline-offset: 3px; }

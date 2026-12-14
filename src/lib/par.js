@@ -8,6 +8,15 @@ export function defaultPar(item, location) {
   return Math.ceil(base + buffer);
 }
 
+export function combinedStationPar(items, locations, overrides) {
+  const values = new Map(overrides.map((row) => [`${row.location_id}:${row.item_id}`, row.par]));
+  const stations = locations.filter((location) => location.type !== 'hub');
+  return Object.fromEntries(items.map((item) => [
+    item.id,
+    stations.reduce((total, station) => total + (values.get(`${station.id}:${item.id}`) ?? defaultPar(item, station)), 0),
+  ]));
+}
+
 // Parses what an admin typed. '' means "no override" (null); otherwise a whole number 0..100000.
 export function parseParInput(raw) {
   const s = String(raw ?? '').trim();

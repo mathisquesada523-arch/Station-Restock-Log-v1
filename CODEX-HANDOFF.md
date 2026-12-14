@@ -63,3 +63,7 @@ The Freehold count and PAR calculator now use sealed boxes × units per box × i
 ### Freehold upstairs/downstairs counting
 
 The shared box modal now has Boxes, Units per box, and Items per unit only. Freehold counts have a separate Add/Edit loose items action that keeps the boxed subtotal. The draft is saved on the browser/device under the signed-in account and location, and is removed after successful stock submission or Discard draft. The PAR modal sets the boxed subtotal as a target, which can then be adjusted in its direct total field. Build, lint, and 138 offline tests passed. Verify draft resume in a signed-in browser before pilot.
+
+### Supervisor screen clarity
+
+Needs labels negative ledger totals as below-zero stock balances and shows the affected item and recorded amount. Freehold PAR shows the numeric sum of all active station targets, respecting station overrides including zero. Freehold's own override stays separate. Needs and PAR use more restrained headers, tables, and empty states. Build, lint, and 139 tests passed. Visual pass still pending.

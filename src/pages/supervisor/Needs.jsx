@@ -23,7 +23,7 @@ export default function Needs({ sampleRows }) {
   const stops = (region?.stations ?? []).filter((station) => station.needed > 0);
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg operations-page">
       <PageHeader title={selected ? title(selected) : 'Restock needs'}
         sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
         <button type="button" className="btn" onClick={needs.reload}>Refresh</button>
@@ -89,10 +89,16 @@ export default function Needs({ sampleRows }) {
           </ul>
         </section>)}
         {hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
-          <summary>{region.checks} item{region.checks === 1 ? '' : 's'} with a count discrepancy</summary>
-          <p className="muted small">More stock was logged out than was recorded in. Count what is physically on the shelf. A negative balance can make a suggested restock quantity too high.</p>
+          <summary>{region.checks} below-zero stock balance{region.checks === 1 ? '' : 's'}</summary>
+          <p className="muted small">The log shows more items used or moved out than the recorded stock. Check the shelf count before using these balances to plan a restock.</p>
           {region.stations.filter((station) => station.checks > 0).map((station) => <div className="need-row" key={station.id}>
-            <span><strong>{station.name}</strong><div className="muted small">{station.items.filter((item) => item.check_flag).map((item) => item.item_name).join(', ')}</div></span>
+            <div>
+              <strong>{station.name}</strong>
+              <ul className="plain-list small">
+                {station.items.filter((item) => item.check_flag).map((item) =>
+                  <li className="muted" key={item.item_id}>{item.item_name} · Recorded balance {item.on_hand}</li>)}
+              </ul>
+            </div>
             {can('walkthrough.write') && <Link to={`/stations/${station.id}/walkthrough`}>Count shelves</Link>}
           </div>)}
         </details>}
