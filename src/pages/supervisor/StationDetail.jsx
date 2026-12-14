@@ -31,7 +31,7 @@ export default function StationDetail() {
       {can('walkthrough.write') && (
         <div className="action-grid">
           <Link to={`/stations/${id}/walkthrough`} className="btn btn-primary btn-xl">
-            <ClipboardList size={22} aria-hidden /> {loc?.type === 'hub' ? 'Hub count' : 'Walkthrough'}
+            <ClipboardList size={22} aria-hidden /> {loc?.type === 'hub' ? 'Hub count' : 'Count'}
           </Link>
           {loc?.type === 'hub' ? (
             <Link to={`/stations/${id}/receive`} className="btn btn-xl">

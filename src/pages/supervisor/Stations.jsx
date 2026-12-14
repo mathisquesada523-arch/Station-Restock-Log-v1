@@ -13,7 +13,7 @@ export default function Stations() {
 
   return (
     <div className="stack-lg">
-      <PageHeader title="Stations" sub="Tap a station for stock, a walkthrough or a restock.">
+      <PageHeader title="Stations" sub="Select a station to view stock, count supplies, or restock.">
         <button type="button" className="btn" onClick={summary.reload}>Refresh</button>
       </PageHeader>
       {summary.error && <Notice kind="error">{summary.error}</Notice>}

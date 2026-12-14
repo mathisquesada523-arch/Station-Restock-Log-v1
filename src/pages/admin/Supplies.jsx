@@ -113,7 +113,7 @@ export default function Supplies() {
 
   return (
     <div className="stack-lg">
-      <PageHeader title="Supplies" sub="Items and categories. Changes show on every screen (EMT log, walkthroughs, needs, stock).">
+      <PageHeader title="Supplies" sub="Items and categories. Changes show on every screen (EMT log, counts, needs, stock).">
         <button type="button" className="btn" onClick={() => { setError(null); setCatEdit({ id: null, name: '' }); }}><Plus size={18} aria-hidden /> Category</button>
         <button type="button" className="btn btn-primary" onClick={() => openItem(null)}><Plus size={18} aria-hidden /> Item</button>
       </PageHeader>
@@ -238,7 +238,7 @@ export default function Supplies() {
               <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
             </label>
             <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
-            <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and walkthroughs)</span></label>
+            <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and counts)</span></label>
             <p className="muted small">PAR per station is set on the PAR page. Remove only works for items that were never logged; otherwise deactivate.</p>
             {error && <Notice kind="error">{error}</Notice>}
           </div>

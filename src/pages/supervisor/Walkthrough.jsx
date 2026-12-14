@@ -112,8 +112,8 @@ function CountWalkthrough({ id, draftKey }) {
   if (done) {
     return (
       <div className="stack-lg narrow">
-        <Notice kind="ok" title="Walkthrough saved">
-          {done.duplicate ? 'This walkthrough was already saved.' : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
+        <Notice kind="ok" title="Count or needs saved">
+          {done.duplicate ? 'This entry was already saved.' : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
           {done.replaced > 0 && ` ${done.replaced} older need${done.replaced === 1 ? ' was' : 's were'} replaced.`}
         </Notice>
         {!isHub && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
@@ -131,7 +131,7 @@ function CountWalkthrough({ id, draftKey }) {
   return (
     <div className="stack walkthrough">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader title={isHub ? `Hub count` : `Walkthrough: ${name}`} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
+      <PageHeader title={isHub ? `Freehold count` : `Count: ${name}`} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
 
       {!isHub && <div className="segmented" role="radiogroup" aria-label="What are you entering?">
         <button type="button" role="radio" aria-checked={mode === 'count'} className={mode === 'count' ? 'seg on' : 'seg'} onClick={() => setMode('count')}>On-hand counts</button>
