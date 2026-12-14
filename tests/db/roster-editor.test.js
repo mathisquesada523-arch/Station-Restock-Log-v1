@@ -12,8 +12,10 @@ test('roster position is independent of access and editing requires admin permis
   expect((await call(db, ANON, 'admin_save_roster_person', args)).ok).toBe(false);
   expect((await call(db, supervisor, 'admin_save_roster_person', args)).ok).toBe(false);
   expect((await call(db, admin, 'admin_save_roster_person', args)).ok).toBe(true);
-  expect((await as(db, admin, 'select position, role from public.app_users where id = $1', [admin.userId])).rows)
-    .toEqual([{ position: 'Supervisor', role: 'admin' }]);
+  expect((await as(db, admin, 'select position, role, auth_user_id, email, badge from public.app_users where id = $1', [admin.userId])).rows)
+    .toEqual([{ position: 'Supervisor', role: 'admin', auth_user_id: admin.uid, email: '70019@test.local', badge: '70019' }]);
+  // Still signed in as an admin afterwards: an admin-only call keeps working.
+  expect((await call(db, admin, 'admin_save_roster_person', args)).ok).toBe(true);
   expect((await call(db, admin, 'admin_save_roster_person', [...args.slice(0, 4), 'supervisor', args[5]])).ok).toBe(false);
   const created = await call(db, admin, 'admin_save_roster_person', [null, 'New person', '70021', 'Crew', 'emt', null]);
   expect(created.ok).toBe(true);

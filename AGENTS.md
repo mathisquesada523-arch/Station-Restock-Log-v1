@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 14 (after Codex 507f9f1):** People path checked. Live DB has migrations up to 0700 only: **0800 (PAR templates) and 0900 (People) are both unapplied**, yet the live site (9569391) already calls `par_templates`, so named PAR templates likely fail live. The owner's live row is badge 70019, admin, with a linked sign-in. The test now proves that saving position "Supervisor" keeps role admin, `auth_user_id`, email and badge. 142 tests, lint and build pass. The owner's earlier roster list was not found in any local Claude Code or Codex transcript, so the owner will resend it. Next: owner approves applying 0800 + 0900 to `restock-v2`, then set the owner's position to Supervisor in Admin → People, then do a signed-in read-only check.
+
 **Back to Codex (Dec 14):** Claude made no code changes after Codex's `507f9f1`. Codex resumes from the Dec 14 Claude takeover checkpoint in CODEX-HANDOFF.md, which is still accurate. Latest live v2 commit is 9569391. The People editor and separate roster position are local and need migration 0900 approval. Retrieve the owner's roster before entering people.
 
 Codex checkpoint on rebuild-v2: read CODEX-HANDOFF.md. Next, reproduce the double-restock case with two supervisors offline before piloting. The signed-in phone walkthrough is also pending.
