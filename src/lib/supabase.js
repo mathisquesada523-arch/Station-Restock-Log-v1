@@ -5,7 +5,9 @@ import { createClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-export const configured = Boolean(url && key);
+const sampleWorkspace = import.meta.env.DEV && typeof window !== 'undefined'
+  && window.location.pathname === '/sample-workspace.html';
+export const configured = !sampleWorkspace && Boolean(url && key);
 
 // Sessions live in sessionStorage: a reload keeps you signed in, closing the tab or
 // app signs you out. Safer on shared station tablets than a long-lived login.
@@ -40,7 +42,7 @@ export async function rpc(fn, args = {}) {
   if (!supabase) throw new Error('The app is not connected to a database yet.');
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(friendlyError(error));
-  return data;
+  return displayLocations(data);
 }
 
 // Runs a table query built by `build(supabase)` and throws a plain-English Error.
@@ -48,5 +50,16 @@ export async function query(build) {
   if (!supabase) throw new Error('The app is not connected to a database yet.');
   const { data, error } = await build(supabase);
   if (error) throw new Error(friendlyError(error));
-  return data;
+  return displayLocations(data);
+}
+
+function displayLocations(data) {
+  if (Array.isArray(data)) return data.map(displayLocations);
+  if (!data || typeof data !== 'object') return data;
+  return Object.fromEntries(Object.entries(data).map(([field, value]) => {
+    if (['name', 'location_name', 'from_location_name'].includes(field) && value === 'Station 11 / Freehold') {
+      return [field, 'Freehold'];
+    }
+    return [field, displayLocations(value)];
+  }));
 }

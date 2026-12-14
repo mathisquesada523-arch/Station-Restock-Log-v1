@@ -36,3 +36,11 @@ Suggested workflow to discuss with the owner: truck readiness and quick usage, s
 - Show the total load for a region, then break down the same load by station so a supervisor can see what goes to each stop. Freehold is the hub and the only place with sealed-box counting.
 - Vendor reorder details are still open. Freehold shortages could produce a reviewable list once the agency confirms its ordering process. Expiration tracking is not a current priority.
 - The existing Needs view already has region totals and station details. Build on it when designing the regional pick list and tracking partial fills.
+
+### Supervisor UI pass
+
+- Display the existing hub name as Freehold. The database name and ID are unchanged.
+- Freehold PAR can be entered directly or calculated from sealed boxes, units per box, and loose units. Other locations use direct entry. Switching locations cannot reuse a prior location's loaded overrides for editing.
+- Restock Needs uses actionable language, expandable stock discrepancy explanations, and a region load list with quantities by station. Supply Activity opens on all recent entries with an on-page item/station/badge filter.
+- View the read-only sample at http://localhost:5173/sample-workspace.html with the dev server running. It disables the database client and uses example rows. HTTP 200 verified; automated browser rendering was blocked by the host.
+- Verified production build, lint, and 136 tests. Still to do: review the sample and signed-in UI visually, then tackle multi-supervisor restock coordination.

@@ -409,3 +409,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .main { padding: 24px 24px 48px; }
   .submit-bar { margin: 8px -24px -48px; padding-left: 24px; padding-right: 24px; }
 }
+
+/* Operations screens: flat surfaces and a clear active section. */
+:root { --radius: 6px; --shadow: none; }
+.brand-mark, .tab, .tabs-staff, .btn, .notice, .segmented, .seg, .search { border-radius: 6px; }
+.tabs-staff { border: 0; background: transparent; }
+.tab-staff.on { color: var(--primary); background: var(--primary-soft); }
+.tab-log.on { box-shadow: none; }
+.stock-explanation { margin-top: 6px; }
+.stock-explanation summary { color: var(--primary); cursor: pointer; }
+.stock-explanation p, .stock-explanation ul { margin-top: 6px; }
+.need-row { flex-wrap: wrap; }
+.need-row > .stock-explanation { flex-basis: 100%; }
+.par-box-action { display: block; margin: 6px 0 0 auto; }

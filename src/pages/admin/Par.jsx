@@ -5,6 +5,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { defaultPar, parChanges } from '../../lib/par.js';
 import { Badge, Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
 // Blank = use the default rule (PAR per ambulance x ambulances, + buffer at a main).
@@ -24,7 +25,10 @@ export default function Par() {
   const base = useAsync(loadBase, 'par-base');
   const [locId, setLocId] = useState('');
   const overrides = useAsync(
-    () => (locId ? query((sb) => sb.from('par_overrides').select('item_id, par').eq('location_id', locId)) : []),
+    async () => ({
+      location: locId,
+      rows: locId ? await query((sb) => sb.from('par_overrides').select('item_id, par').eq('location_id', locId)) : [],
+    }),
     `par-${locId}`,
   );
   const [editing, setEditing] = useState(null); // { itemId: string } while editing
@@ -33,11 +37,13 @@ export default function Par() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [boxItem, setBoxItem] = useState(null);
 
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
   const items = useMemo(() => base.data?.items || [], [base.data]);
   const loc = locations.find((l) => l.id === locId);
-  const saved = useMemo(() => Object.fromEntries((overrides.data || []).map((o) => [o.item_id, o.par])), [overrides.data]);
+  const ready = overrides.data?.location === locId && !overrides.error;
+  const saved = useMemo(() => Object.fromEntries((ready ? overrides.data.rows : []).map((o) => [o.item_id, o.par])), [ready, overrides.data]);
 
   const effective = (i) => saved[i.id] ?? defaultPar(i, loc);
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
@@ -81,7 +87,7 @@ export default function Par() {
       <PageHeader title="PAR levels" sub="The target stock for each item at each station. Needs = PAR minus what is on hand." />
       {base.error && <Notice kind="error">{base.error}</Notice>}
 
-      <label className="field"><span>Station</span>
+      <label className="field"><span>Stock location</span>
         <select value={locId} onChange={(e) => pick(e.target.value)} disabled={Boolean(editing)}>
           <option value="">Pick a station…</option>
           {[...byRegion.entries()].map(([region, list]) => (
@@ -96,10 +102,10 @@ export default function Par() {
         <>
           <div className="card-head">
             <span className="muted small">
-              {loc.type === 'hub' ? 'Hub: blank = the sum of every station\'s PAR.' : `${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}${loc.type === 'main' ? ' · main station' : ''}. Blank = default. 0 = not kept here.`}
+              {loc.type === 'hub' ? 'Freehold has its own target. Enter a total or calculate it from boxes. Leave blank to use the combined station targets.' : `${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}${loc.type === 'main' ? ' · main station' : ''}. Blank = default. 0 = not kept here.`}
             </span>
             {!editing ? (
-              <button type="button" className="btn btn-primary" onClick={startEdit} disabled={overrides.loading}><Pencil size={18} aria-hidden /> Edit</button>
+              <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready}><Pencil size={18} aria-hidden /> Edit targets</button>
             ) : (
               <span className="row-wrap">
                 <button type="button" className="btn" onClick={() => { setEditing(null); setError(null); }} disabled={busy}>Cancel</button>
@@ -136,10 +142,11 @@ export default function Par() {
                           <td className="num muted">{loc.type === 'hub' ? 'sum' : def || '—'}</td>
                           <td className="num">
                             {editing ? (
-                              <input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
+                              <><input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
                                 placeholder={loc.type === 'hub' ? 'sum' : String(def ?? '')}
                                 value={editing[i.id] ?? ''}
-                                onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value.replace(/[^0-9]/g, '') })} />
+                                onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
+                              {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem(i)} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
                             ) : saved[i.id] !== undefined ? (
                               <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
                             ) : def ? <span>{def}</span> : <span className="muted" title="PAR not set">—</span>}
@@ -154,6 +161,11 @@ export default function Par() {
           ))}
         </>
       )}
+      {boxItem && <BoxCount name={boxItem.name} packNote={boxItem.pack_note} purpose="target"
+        onClose={() => setBoxItem(null)} onApply={(total) => {
+          setEditing((draft) => ({ ...draft, [boxItem.id]: String(total) }));
+          setBoxItem(null);
+        }} />}
     </div>
   );
 }

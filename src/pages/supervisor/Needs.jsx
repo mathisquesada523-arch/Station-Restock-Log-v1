@@ -9,9 +9,9 @@ import { Badge, EmptyState, Loading, Notice, PageHeader } from '../../components
 
 // What each station needs: PAR minus on hand (EMT usage lowers on hand), or what a
 // walkthrough asked for, whichever is more. Grouped region -> station -> items.
-export default function Needs() {
+export default function Needs({ sampleRows }) {
   const { can } = useAuth();
-  const needs = useAsync(() => rpc('station_needs'), 'station-needs');
+  const needs = useAsync(() => sampleRows ?? rpc('station_needs'), sampleRows ?? 'station-needs');
   const regions = useMemo(() => rollupNeeds(needs.data), [needs.data]);
   const [regionFilter, setRegionFilter] = useState('all');
   const [showTotals, setShowTotals] = useState({});
@@ -22,23 +22,15 @@ export default function Needs() {
 
   return (
     <div className="stack-lg">
-      <PageHeader title="Needs" sub="What each station needs to get back to PAR, by region.">
+      <PageHeader title="Restock needs" sub="See what to load for each region and where to drop it off.">
         <button type="button" className="btn" onClick={needs.reload}>Refresh</button>
       </PageHeader>
       {needs.error && <Notice kind="error">{needs.error}</Notice>}
       {needs.loading && !needs.data && <Loading />}
 
-      {needs.data && (
-        <p className="muted small">
-          How it works: an EMT log lowers a station&apos;s on-hand count. Needed = PAR minus on hand.
-          A station needs a PAR and a first walkthrough count before the numbers are exact.
-        </p>
-      )}
-
       {totalChecks > 0 && (
-        <Notice kind="warn" title={`${totalChecks} item${totalChecks === 1 ? '' : 's'} used with no count or PAR yet`}>
-          These were logged at a station that was never counted, so on hand is below zero.
-          Do a walkthrough count there{can('admin.manage') ? <>, and <Link to="/admin/par">set PAR</Link> for the station</> : ''} so Needs can say how many to bring.
+        <Notice kind="warn" title={`${totalChecks} stock count${totalChecks === 1 ? ' needs' : 's need'} verification`}>
+          Open a flagged item below to see why its recorded stock is below zero.
         </Notice>
       )}
 
@@ -67,7 +59,7 @@ export default function Needs() {
             {region.totals.length > 0 && (
               <button type="button" className="btn btn-sm" aria-expanded={Boolean(showTotals[region.name])}
                 onClick={() => setShowTotals((t) => ({ ...t, [region.name]: !t[region.name] }))}>
-                {showTotals[region.name] ? 'Hide region total' : 'Region total'}
+                {showTotals[region.name] ? 'Hide load list' : 'View load list'}
               </button>
             )}
           </div>
@@ -80,6 +72,14 @@ export default function Needs() {
                   <li key={t.item_id} className="need-row">
                     <span>{t.item_name}<div className="muted small">{t.category}{t.pack_note ? ` · ${t.pack_note}` : ''} · {t.stations} station{t.stations === 1 ? '' : 's'}</div></span>
                     <span className="need-qty"><strong>{t.needed}</strong></span>
+                    <details className="stock-explanation small">
+                      <summary>Station quantities</summary>
+                      <ul className="plain-list">
+                        {region.stations.flatMap((station) => station.items
+                          .filter((row) => row.item_id === t.item_id && row.needed > 0)
+                          .map((row) => <li key={station.id}>{station.name}: {row.needed}</li>))}
+                      </ul>
+                    </details>
                   </li>
                 ))}
               </ul>
@@ -98,8 +98,8 @@ export default function Needs() {
                 </div>
                 {can('walkthrough.write') && (
                   <span className="row-wrap">
-                    <Link to={`/stations/${st.id}/walkthrough`} className="btn btn-sm">Count</Link>
-                    <Link to={`/stations/${st.id}/restock`} className="btn btn-sm btn-primary"><Truck size={16} aria-hidden /> Restock</Link>
+                    {st.checks > 0 && <Link to={`/stations/${st.id}/walkthrough`} className="btn btn-sm">Verify stock</Link>}
+                    {st.needed > 0 && <Link to={`/stations/${st.id}/restock`} className="btn btn-sm btn-primary"><Truck size={16} aria-hidden /> Record restock</Link>}
                   </span>
                 )}
               </div>
@@ -113,10 +113,17 @@ export default function Needs() {
                         {r.par_set ? `On hand ${r.on_hand} of PAR ${r.par}` : `On hand ${r.on_hand} · PAR not set`}
                         {r.requested > 0 && ` · ${r.requested} requested`}
                       </div>
+                      {r.check_flag && (
+                        <details className="stock-explanation small">
+                          <summary>Why verify stock?</summary>
+                          <p>Recorded usage or transfers exceed the stock recorded here. Count what is physically on the shelf before relying on this number.</p>
+                          {can('walkthrough.write') && <Link to={`/stations/${st.id}/walkthrough`}>Open station count</Link>}
+                          {!r.par_set && can('admin.manage') && <> · <Link to="/admin/par">Set a stock target</Link></>}
+                        </details>
+                      )}
                     </span>
                     <span className="need-qty">
-                      {r.needed > 0 ? <strong>{r.needed}</strong> : <span className="muted">—</span>}
-                      {r.check_flag && <Badge kind="danger" title="Used since the last count. Count this item.">check</Badge>}
+                      {r.needed > 0 && <strong>{r.needed} to bring</strong>}
                     </span>
                   </li>
                 ))}

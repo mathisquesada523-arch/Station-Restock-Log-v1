@@ -7,9 +7,10 @@ import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../com
 
 const DAYS = 14;
 const FILTERS = [
-  ['flagged', 'Flagged'],
-  ['usage', 'All usage'],
+  ['all', 'All activity'],
+  ['usage', 'Crew usage'],
   ['restock', 'Restocks & deliveries'],
+  ['flagged', 'Flagged'],
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
 
@@ -30,7 +31,8 @@ async function loadEvents(filter) {
       .limit(200);
     if (filter === 'flagged') q = q.eq('event_type', 'usage').eq('flagged', true);
     else if (filter === 'usage') q = q.eq('event_type', 'usage');
-    else q = q.in('event_type', ['transfer', 'delivery_received']);
+    else if (filter === 'restock') q = q.in('event_type', ['transfer', 'delivery_received']);
+    else q = q.in('event_type', ['usage', 'transfer', 'delivery_received']);
     return q;
   });
   const ids = events.map((e) => e.id);
@@ -46,10 +48,21 @@ async function loadEvents(filter) {
 }
 
 // Flagged EMT entries and recent activity, with one-tap voids for supervisors.
-export default function Review() {
+export default function Review({ sampleEvents }) {
   const { can } = useAuth();
-  const [filter, setFilter] = useState('flagged');
-  const events = useAsync(() => loadEvents(filter), filter);
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const events = useAsync(async () => ({
+    filter,
+    rows: sampleEvents
+      ? sampleEvents.filter((event) => (
+        filter === 'all' ||
+        (filter === 'usage' && event.event_type === 'usage') ||
+        (filter === 'flagged' && event.flagged) ||
+        (filter === 'restock' && event.event_type !== 'usage')
+      ))
+      : await loadEvents(filter),
+  }), filter);
   const [voiding, setVoiding] = useState(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,10 +85,14 @@ export default function Review() {
     }
   };
 
-  const rows = events.data || [];
+  const loaded = events.data?.filter === filter;
+  const recent = loaded ? events.data.rows : [];
+  const term = search.trim().toLowerCase();
+  const rows = recent.filter((e) => [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
+    .some((value) => String(value ?? '').toLowerCase().includes(term)));
   return (
     <div className="stack-lg">
-      <PageHeader title="Review" sub={`The last ${DAYS} days. A void writes a correction; nothing is deleted.`}>
+      <PageHeader title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
         <button type="button" className="btn" onClick={events.reload}>Refresh</button>
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
@@ -83,12 +100,15 @@ export default function Review() {
           <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'} onClick={() => setFilter(v)}>{l}</button>
         ))}
       </div>
+      <label className="field"><span>Filter loaded activity</span>
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Item, station, or badge" />
+      </label>
       {message && <Notice kind="ok">{message}</Notice>}
       {events.error && <Notice kind="error">{events.error}</Notice>}
-      {events.loading && !events.data && <Loading />}
-      {events.data && rows.length === 0 && (
-        <EmptyState title={filter === 'flagged' ? 'Nothing flagged' : 'Nothing yet'}>
-          {filter === 'flagged' ? 'High quantities from EMT entries show up here.' : 'Entries from the last two weeks show up here.'}
+      {!loaded && !events.error && <Loading />}
+      {loaded && rows.length === 0 && (
+        <EmptyState title={term ? 'No matching activity' : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
+          {term ? 'Try another item, station, or badge.' : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
         </EmptyState>
       )}
       <ul className="plain-list event-list">
