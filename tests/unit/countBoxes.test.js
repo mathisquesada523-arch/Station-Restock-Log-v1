@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { countBoxes } from '../../src/lib/countBoxes.js';
 
 describe('box counts', () => {
+  it('converts inner units to individual items and adds loose items', () => {
+    expect(countBoxes({ boxes: '2', unitsPerBox: '4', itemsPerUnit: '10', loose: '3' }))
+      .toEqual({ total: 83 });
+    expect(countBoxes({ boxes: '2', unitsPerBox: '4', itemsPerUnit: '0', loose: '3' }).error).toBeTruthy();
+  });
   it.each([
     ['3', '100', '12', 312],
     ['0', '100', '12', 12],

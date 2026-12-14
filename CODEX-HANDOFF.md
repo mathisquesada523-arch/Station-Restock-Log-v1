@@ -55,3 +55,7 @@ Suggested workflow to discuss with the owner: truck readiness and quick usage, s
 ### Saved PAR template management
 
 The top of PAR now lists shared saved templates before a stock location is selected. Admins can edit a template's name and item targets in place. Select a destination in Stock location, preview, then save to copy targets there. Editing a template does not change previously assigned targets. The connected preview requires local migration 0800 to be applied with owner approval. Lint, build, and 137 offline tests passed, including admin-only edit and assignment.
+
+### Freehold sealed packaging
+
+The Freehold count and PAR calculator now use sealed boxes × units per box × individual items per unit, plus loose individual items. Items per unit defaults to 1 for boxes that contain individual items directly. Build, lint, and 138 offline tests passed.
