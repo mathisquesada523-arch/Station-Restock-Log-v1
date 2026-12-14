@@ -68,7 +68,7 @@ export default function Restock() {
 
   const name = dest?.name || 'Station';
   if (dest?.type === 'hub') {
-    return <Notice kind="info" title="The hub is restocked by deliveries">Receiving deliveries comes in the next update.</Notice>;
+    return <Notice kind="info" title="The hub is restocked by deliveries"><Link to={`/stations/${id}/receive`}>Receive a delivery</Link> instead.</Notice>;
   }
 
   if (done) {

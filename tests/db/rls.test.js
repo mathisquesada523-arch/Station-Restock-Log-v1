@@ -14,6 +14,13 @@ const okValue = (r) => r.ok && r.rows[0] && Object.values(r.rows[0])[0] !== null
 const CHECKS = [
   ['regions: read', 'select * from public.regions', () => [], okRows(), ['fto', 'supervisor', 'admin', 'director']],
   ['locations: read (all columns)', 'select * from public.locations', () => [], okRows(), ['fto', 'supervisor', 'admin', 'director']],
+  ['locations: see the hub', `select * from public.locations where type = 'hub'`, () => [], okRows(), ['supervisor', 'admin', 'director']],
+  ['categories: read', 'select * from public.categories', () => [], okRows(), ['fto', 'supervisor', 'admin', 'director']],
+  ['categories: direct insert', `insert into public.categories (name) values ('Direct')`, () => [], okCall, []],
+  ['station_needs(): read', 'select * from public.station_needs()', () => [], okCall, ['supervisor', 'admin', 'director']],
+  ['admin_save_category()', `select public.admin_save_category(null, 'RLS cat ' || gen_random_uuid())`, () => [], okValue, ['admin']],
+  ['admin_save_item()', `select public.admin_save_item(jsonb_build_object('name', 'RLS item ' || gen_random_uuid(), 'category_id', (select id from public.categories where name = 'Airway')))`, () => [], okValue, ['admin']],
+  ['admin_set_par()', 'select public.admin_set_par($1, $2)', (l) => [l.station[32], JSON.stringify([{ item_id: l.items[6].id, par: 4 }])], okValue, ['admin']],
   ['items: read (all columns)', 'select * from public.items', () => [], okRows(), ['fto', 'supervisor', 'admin', 'director']],
   ['public_locations(): read', 'select * from public.public_locations()', () => [], okRows(), ROLES],
   ['public_items(): read', 'select * from public.public_items()', () => [], okRows(), ROLES],

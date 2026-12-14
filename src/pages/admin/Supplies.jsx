@@ -1,0 +1,249 @@
+import { useMemo, useState } from 'react';
+import { FolderInput, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync } from '../../lib/hooks.js';
+import { matchesSearch } from '../../lib/usage.js';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+
+// Admin: the supplies list. Every page (EMT log, walkthrough, needs, stock) reads it from
+// the database, so a change here shows everywhere on the next load.
+async function loadCatalog() {
+  const [categories, items] = await Promise.all([
+    query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
+    query((sb) => sb.from('items').select('id, name, category, pack_note, unit, tracks_expiry, active, sort_order, par_per_ambulance, main_station_buffer').order('sort_order').order('name')),
+  ]);
+  return { categories, items };
+}
+
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true };
+
+export default function Supplies() {
+  const catalog = useAsync(loadCatalog, 'catalog');
+  const [search, setSearch] = useState('');
+  const [showInactive, setShowInactive] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [moveTo, setMoveTo] = useState('');
+  const [catEdit, setCatEdit] = useState(null); // { id, name }
+  const [catDelete, setCatDelete] = useState(null); // { id, name, count, moveTo }
+  const [itemEdit, setItemEdit] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
+
+  const categories = useMemo(() => catalog.data?.categories || [], [catalog.data]);
+  const items = useMemo(() => catalog.data?.items || [], [catalog.data]);
+  const catByName = useMemo(() => new Map(categories.map((c) => [c.name, c])), [categories]);
+
+  const shown = items.filter((i) => (showInactive || i.active) && matchesSearch(i, search));
+  const searching = search.trim() !== '';
+
+  const run = async (fn, ok) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await fn();
+      setMessage(ok);
+      catalog.reload();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveCategory = async () => {
+    const name = catEdit.name.trim();
+    const done = await run(() => rpc('admin_save_category', { p_id: catEdit.id, p_name: name, p_sort_order: null }),
+      catEdit.id ? `Category renamed to ${name}.` : `Category ${name} added.`);
+    if (done) setCatEdit(null);
+  };
+
+  const deleteCategory = async () => {
+    const done = await run(() => rpc('admin_delete_category', { p_id: catDelete.id, p_move_to: catDelete.moveTo || null }),
+      `Category ${catDelete.name} deleted${catDelete.count ? ` and its ${catDelete.count} item${catDelete.count === 1 ? '' : 's'} moved` : ''}.`);
+    if (done) setCatDelete(null);
+  };
+
+  const saveItem = async () => {
+    const it = itemEdit;
+    const done = await run(() => rpc('admin_save_item', {
+      p_item: {
+        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+        tracks_expiry: it.tracks_expiry, active: it.active,
+      },
+    }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
+    if (done) setItemEdit(null);
+  };
+
+  const removeItem = async () => {
+    const it = itemEdit;
+    if (!window.confirm(`Remove ${it.name} for good? This only works if it was never logged.`)) return;
+    const done = await run(() => rpc('admin_delete_item', { p_id: it.id }), `${it.name} removed.`);
+    if (done) setItemEdit(null);
+  };
+
+  const setActive = (it, active) => run(() => rpc('admin_save_item', { p_item: { id: it.id, active } }),
+    `${it.name} ${active ? 'is active again' : 'is hidden from every list'}.`);
+
+  const moveSelected = async () => {
+    const target = categories.find((c) => c.id === moveTo);
+    const ids = [...selected];
+    const done = await run(() => rpc('admin_move_items', { p_item_ids: ids, p_category_id: moveTo }),
+      `Moved ${ids.length} item${ids.length === 1 ? '' : 's'} to ${target?.name}.`);
+    if (done) {
+      setSelected(new Set());
+      setMoveTo('');
+    }
+  };
+
+  const toggle = (id) => setSelected((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  const openItem = (it, catName) => { setError(null); setItemEdit(it
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active }
+    : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
+
+  if (catalog.loading && !catalog.data) return <Loading />;
+
+  return (
+    <div className="stack-lg">
+      <PageHeader title="Supplies" sub="Items and categories. Changes show on every screen (EMT log, walkthroughs, needs, stock).">
+        <button type="button" className="btn" onClick={() => { setError(null); setCatEdit({ id: null, name: '' }); }}><Plus size={18} aria-hidden /> Category</button>
+        <button type="button" className="btn btn-primary" onClick={() => openItem(null)}><Plus size={18} aria-hidden /> Item</button>
+      </PageHeader>
+
+      {catalog.error && <Notice kind="error">{catalog.error}</Notice>}
+      {message && <Notice kind="ok">{message}</Notice>}
+      {error && !itemEdit && !catEdit && !catDelete && <Notice kind="error">{error}</Notice>}
+
+      <div className="search-row">
+        <Search size={20} aria-hidden className="search-icon" />
+        <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
+      </div>
+      <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Show inactive items</span></label>
+
+      {selected.size > 0 && (
+        <div className="card row-wrap" role="region" aria-label="Move selected items">
+          <strong>{selected.size} selected</strong>
+          <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Move to category" className="select-sm">
+            <option value="">Move to…</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!moveTo || busy} onClick={moveSelected}><FolderInput size={16} aria-hidden /> Move</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
+      )}
+
+      {categories.map((c) => {
+        const all = items.filter((i) => i.category === c.name);
+        const list = shown.filter((i) => i.category === c.name);
+        if (searching && list.length === 0) return null;
+        return (
+          <section key={c.id} className="stack-sm">
+            <div className="card-head">
+              <h2 className="section-title">{c.name} <span className="muted">· {all.filter((i) => i.active).length} active{all.length > all.filter((i) => i.active).length ? `, ${all.length - all.filter((i) => i.active).length} inactive` : ''}</span></h2>
+              <span className="row-wrap">
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => openItem(null, c.name)}><Plus size={16} aria-hidden /> Item</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatEdit({ id: c.id, name: c.name }); }}><Pencil size={16} aria-hidden /> Rename</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatDelete({ id: c.id, name: c.name, count: all.length, moveTo: '' }); }}><Trash2 size={16} aria-hidden /> Delete</button>
+              </span>
+            </div>
+            {list.length === 0 ? (
+              <EmptyState title="No items here">{all.length ? 'Only inactive items. Tick "Show inactive items".' : 'Add one, or delete this category.'}</EmptyState>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th aria-label="Select"></th><th>Item</th><th></th></tr></thead>
+                  <tbody>
+                    {list.map((i) => (
+                      <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
+                        <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
+                        <td>
+                          {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}
+                          {i.pack_note && <div className="muted small">{i.pack_note}</div>}
+                        </td>
+                        <td className="actions">
+                          <button type="button" className="btn btn-sm" onClick={() => openItem(i)}>Edit</button>
+                          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setActive(i, !i.active)}>{i.active ? 'Deactivate' : 'Activate'}</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })}
+
+      <Modal open={Boolean(catEdit)} onClose={() => setCatEdit(null)} title={catEdit?.id ? 'Rename category' : 'Add category'}
+        actions={<>
+          <button type="button" className="btn" onClick={() => setCatEdit(null)}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !catEdit?.name.trim()} onClick={saveCategory}>Save</button>
+        </>}>
+        {catEdit && (
+          <div className="stack">
+            <label className="field"><span>Name</span>
+              <input value={catEdit.name} maxLength={60} autoFocus onChange={(e) => setCatEdit({ ...catEdit, name: e.target.value })} />
+            </label>
+            {catEdit.id && <p className="muted small">Every item in this category moves with it.</p>}
+            {error && <Notice kind="error">{error}</Notice>}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(catDelete)} onClose={() => setCatDelete(null)} title={`Delete ${catDelete?.name || 'category'}?`}
+        actions={<>
+          <button type="button" className="btn" onClick={() => setCatDelete(null)}>Cancel</button>
+          <button type="button" className="btn btn-danger" disabled={busy || (catDelete?.count > 0 && !catDelete?.moveTo)} onClick={deleteCategory}>Delete</button>
+        </>}>
+        {catDelete && (
+          <div className="stack">
+            {catDelete.count > 0 ? (
+              <label className="field"><span>Its {catDelete.count} item{catDelete.count === 1 ? '' : 's'} move to</span>
+                <select value={catDelete.moveTo} onChange={(e) => setCatDelete({ ...catDelete, moveTo: e.target.value })}>
+                  <option value="">Pick a category…</option>
+                  {categories.filter((c) => c.id !== catDelete.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+            ) : <p>This category is empty.</p>}
+            {error && <Notice kind="error">{error}</Notice>}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(itemEdit)} onClose={() => setItemEdit(null)} title={itemEdit?.id ? 'Edit item' : 'Add item'}
+        actions={<>
+          {itemEdit?.id && <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={removeItem}>Remove</button>}
+          <button type="button" className="btn" onClick={() => setItemEdit(null)}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !itemEdit?.name.trim() || !itemEdit?.category_id} onClick={saveItem}>Save</button>
+        </>}>
+        {itemEdit && (
+          <div className="stack">
+            <label className="field"><span>Name</span>
+              <input value={itemEdit.name} maxLength={120} autoFocus onChange={(e) => setItemEdit({ ...itemEdit, name: e.target.value })} />
+            </label>
+            <label className="field"><span>Category</span>
+              <select value={itemEdit.category_id} onChange={(e) => setItemEdit({ ...itemEdit, category_id: e.target.value })}>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
+              <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
+            </label>
+            <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
+            <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and walkthroughs)</span></label>
+            <p className="muted small">PAR per station is set on the PAR page. Remove only works for items that were never logged; otherwise deactivate.</p>
+            {error && <Notice kind="error">{error}</Notice>}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

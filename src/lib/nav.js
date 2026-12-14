@@ -1,11 +1,23 @@
 // Screens each permission unlocks. Showing a link is convenience only: the database
 // refuses anything the signed-in role may not do.
+// group 'crew' = what everyone uses (left of the bar); 'staff' = locked supervisor/admin
+// screens (right of the bar, behind the lock).
 export const NAV = [
-  { to: '/log', label: 'Log supplies', show: () => true },
-  { to: '/stock', label: 'My station', show: (can) => can('stock.read_home') && !can('stock.read_all') },
-  { to: '/stations', label: 'Stations', show: (can) => can('stock.read_all') },
-  { to: '/needs', label: 'Needs', show: (can) => can('walkthrough.write') || can('logs.read_all') },
-  { to: '/review', label: 'Review', show: (can) => can('logs.read_all') },
-  { to: '/admin/people', label: 'People', show: (can) => can('admin.manage') },
+  { to: '/log', label: 'Log supplies', group: 'crew', show: () => true },
+  { to: '/stock', label: 'My station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
+  { to: '/stations', label: 'Stations', group: 'staff', show: (can) => can('stock.read_all') },
+  { to: '/needs', label: 'Needs', group: 'staff', show: (can) => can('walkthrough.write') || can('logs.read_all') },
+  { to: '/review', label: 'Review', group: 'staff', show: (can) => can('logs.read_all') },
+  { to: '/admin/people', label: 'People', group: 'staff', show: (can) => can('admin.manage') },
+  { to: '/admin/supplies', label: 'Supplies', group: 'staff', show: (can) => can('admin.manage') },
+  { to: '/admin/par', label: 'PAR', group: 'staff', show: (can) => can('admin.manage') },
 ];
 
+// Splits NAV into the two sides of the bar for a signed-in (or signed-out) user.
+export function navGroups(can, signedIn) {
+  const allowed = NAV.filter((n) => n.to === '/log' || (signedIn && n.show(can)));
+  return {
+    crew: allowed.filter((n) => n.group === 'crew'),
+    staff: allowed.filter((n) => n.group === 'staff'),
+  };
+}

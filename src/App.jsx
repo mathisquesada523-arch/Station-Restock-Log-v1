@@ -18,7 +18,10 @@ const Walkthrough = lazy(() => import('./pages/supervisor/Walkthrough.jsx'));
 const Needs = lazy(() => import('./pages/supervisor/Needs.jsx'));
 const Restock = lazy(() => import('./pages/supervisor/Restock.jsx'));
 const Review = lazy(() => import('./pages/supervisor/Review.jsx'));
+const Receive = lazy(() => import('./pages/supervisor/Receive.jsx'));
 const People = lazy(() => import('./pages/admin/People.jsx'));
+const Supplies = lazy(() => import('./pages/admin/Supplies.jsx'));
+const Par = lazy(() => import('./pages/admin/Par.jsx'));
 
 const guard = (perm, el) => (
   <RequireAccess perm={perm}>
@@ -41,9 +44,12 @@ export default function App() {
             <Route path="stations/:id" element={guard('stock.read_all', <StationDetail />)} />
             <Route path="stations/:id/walkthrough" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/restock" element={guard('walkthrough.write', <Restock />)} />
+            <Route path="stations/:id/receive" element={guard('walkthrough.write', <Receive />)} />
             <Route path="needs" element={guard(['walkthrough.write', 'logs.read_all'], <Needs />)} />
             <Route path="review" element={guard('logs.read_all', <Review />)} />
             <Route path="admin/people" element={guard('admin.manage', <People />)} />
+            <Route path="admin/supplies" element={guard('admin.manage', <Supplies />)} />
+            <Route path="admin/par" element={guard('admin.manage', <Par />)} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

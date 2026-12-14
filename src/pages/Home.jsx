@@ -6,9 +6,11 @@ import { NAV } from '../lib/nav.js';
 const BLURB = {
   '/stock': 'On-hand stock at your home station',
   '/stations': 'Stock, walkthroughs and restocks by station',
-  '/needs': 'What each station needs, oldest first',
+  '/needs': 'What each station needs, by region',
   '/review': 'Flagged entries and voids',
   '/admin/people': 'Roster import, sign-ins and access',
+  '/admin/supplies': 'Add, rename and move items and categories',
+  '/admin/par': 'PAR for every item at each station',
 };
 
 export default function Home() {

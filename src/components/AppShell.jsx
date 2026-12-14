@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { LogIn, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { ClipboardList, Lock, LogIn, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import FeedbackButton from './FeedbackButton.jsx';
 import { ROLE_LABELS, useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
 import { configured } from '../lib/supabase.js';
 import { Notice } from './ui.jsx';
-import { NAV } from '../lib/nav.js';
+import { navGroups } from '../lib/nav.js';
 
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
@@ -17,7 +17,8 @@ export default function AppShell() {
   const [theme, setTheme] = useState(loadTheme);
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
-  const links = signedIn ? NAV.filter((n) => n.show(can)) : [];
+  const { crew, staff } = navGroups(can, signedIn);
+  const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
 
   return (
     <div className="shell">
@@ -42,32 +43,41 @@ export default function AppShell() {
           >
             <ThemeIcon size={22} aria-hidden />
           </button>
-          {signedIn ? (
+          {signedIn && (
             <button type="button" className="icon-btn" onClick={signOut} title="Sign out" aria-label="Sign out">
               <LogOut size={22} aria-hidden />
               <span className="icon-btn-label">Sign out</span>
             </button>
-          ) : (
-            <Link to="/signin" className="icon-btn" title="Staff sign in" aria-label="Staff sign in">
-              <LogIn size={22} aria-hidden />
-              <span className="icon-btn-label">Staff</span>
-            </Link>
           )}
         </div>
       </header>
 
-      {signedIn && (
-        <nav className="tabs" aria-label="Main">
-          {links.map((n) => (
-            <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? 'tab on' : 'tab')}>
+      <nav className="tabs" aria-label="Main">
+        <div className="tabs-crew">
+          {crew.map((n) => (
+            <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : 'tab')}>
+              {n.to === '/log' && <ClipboardList size={20} aria-hidden />}
               {n.label}
             </NavLink>
           ))}
-          <span className="tabs-who" title={profile?.display_name}>
-            {profile?.display_name} · {ROLE_LABELS[profile?.role] || profile?.role}
+        </div>
+        <div className="tabs-staff" role="group" aria-label="Supervisor and admin screens">
+          <span className="tabs-lock" title="Supervisors and admins only">
+            <Lock size={16} aria-hidden />
+            <span className="tabs-lock-label">{signedIn ? (ROLE_LABELS[profile?.role] || 'Staff') : 'Supervisor'}</span>
           </span>
-        </nav>
-      )}
+          {signedIn ? staff.map((n) => (
+            <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}>{n.label}</NavLink>
+          )) : (
+            <NavLink to="/signin" className={tabClass('tab tab-staff')}>
+              <LogIn size={16} aria-hidden /> Sign in
+            </NavLink>
+          )}
+          {signedIn && (
+            <span className="tabs-who" title={profile?.display_name}>{profile?.display_name}</span>
+          )}
+        </div>
+      </nav>
 
       <main id="main" className="main">
         {!configured && (

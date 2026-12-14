@@ -272,10 +272,10 @@ describe('PAR', () => {
   test('hub default is the sum of active station PARs; inactive stations do not count', async () => {
     const i = item();
     await db.query('update public.items set par_per_ambulance = 1, main_station_buffer = 2 where id = $1', [i]);
-    // 11 stations x 1 ambulance x 1, plus 4 mains x buffer 2 = 19
-    expect(await par(L.hub, i)).toBe(19);
-    await db.query('update public.locations set active = false where station_number = 42');
+    // 10 stations x 1 ambulance x 1, plus 4 mains x buffer 2 = 18 (Station 11 is the hub itself)
     expect(await par(L.hub, i)).toBe(18);
+    await db.query('update public.locations set active = false where station_number = 42');
+    expect(await par(L.hub, i)).toBe(17);
     await db.query('update public.locations set active = true where station_number = 42');
   });
 

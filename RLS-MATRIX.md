@@ -8,10 +8,12 @@ EMTs have no login, so the **EMT column is the `anon` role**. An FTO without a s
 |---|---|---|---|---|---|
 | `regions` | R | R | R | R W | R |
 | `public_locations` view (active, picker columns) | R | R | R | R | R |
-| `locations` (all columns, inactive too) | — | R | R | R W | R |
+| `locations` (all columns, inactive too) | — | R (no hub) | R | R W | R |
+| `categories` | — | R | R | R W (fn) | R |
 | `public_items` view (active, picker columns) | R | R | R | R | R |
 | `items` (all columns) | — | R | R | R W | R |
 | `par_overrides` | — | R home | R | R W | R |
+| `station_needs()` (PAR gap + open requests, by station) | — | — | R | R | R |
 | `app_settings` | — | R | R | R W | R |
 | `app_users` | — | R self | R self + names of all | R W (fn) | R |
 | `role_permissions` | — | R | R | R W | R |

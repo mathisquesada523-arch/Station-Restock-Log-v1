@@ -1,0 +1,31 @@
+import { describe, expect, test } from 'vitest';
+import { deliveryText, deliveryTotal } from '../../src/lib/delivery.js';
+
+describe('delivery case maths', () => {
+  test('cases x boxes x each', () => {
+    expect(deliveryTotal({ cases: 3, boxesPerCase: 4, eachPerBox: 50 })).toMatchObject({ total: 600, valid: true });
+  });
+  test('any level can be 1', () => {
+    expect(deliveryTotal({ cases: 5, boxesPerCase: 1, eachPerBox: 1 }).total).toBe(5);
+    expect(deliveryTotal({ cases: 1, boxesPerCase: 1, eachPerBox: 24 }).total).toBe(24);
+    expect(deliveryTotal({ cases: 1, boxesPerCase: 1, eachPerBox: 1 }).total).toBe(1);
+  });
+  test('typed strings work', () => {
+    expect(deliveryTotal({ cases: '2', boxesPerCase: '12', eachPerBox: '144' }).total).toBe(3456);
+  });
+  test('blank, zero, negative and fractions are refused', () => {
+    for (const bad of ['', 0, -1, 1.5, 'x', null]) {
+      expect(deliveryTotal({ cases: bad, boxesPerCase: 1, eachPerBox: 1 }).valid).toBe(false);
+    }
+  });
+  test('more than a million in one line is refused', () => {
+    const r = deliveryTotal({ cases: 1000, boxesPerCase: 100, eachPerBox: 100 });
+    expect(r.valid).toBe(false);
+    expect(r.error).toMatch(/most in one line/);
+  });
+  test('the maths text leaves out levels of 1', () => {
+    expect(deliveryText(3, 4, 50)).toBe('3 cases × 4 boxes/case × 50 each/box = 600');
+    expect(deliveryText(1, 1, 24)).toBe('1 case × 24 each/box = 24');
+    expect(deliveryText(6, 1, 1)).toBe('6 cases = 6');
+  });
+});

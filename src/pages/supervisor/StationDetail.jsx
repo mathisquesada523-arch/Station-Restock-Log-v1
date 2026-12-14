@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ClipboardList, Truck } from 'lucide-react';
+import { ClipboardList, PackagePlus, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
@@ -33,7 +33,11 @@ export default function StationDetail() {
           <Link to={`/stations/${id}/walkthrough`} className="btn btn-primary btn-xl">
             <ClipboardList size={22} aria-hidden /> {loc?.type === 'hub' ? 'Hub count' : 'Walkthrough'}
           </Link>
-          {loc?.type !== 'hub' && (
+          {loc?.type === 'hub' ? (
+            <Link to={`/stations/${id}/receive`} className="btn btn-xl">
+              <PackagePlus size={22} aria-hidden /> Receive delivery
+            </Link>
+          ) : (
             <Link to={`/stations/${id}/restock`} className="btn btn-xl">
               <Truck size={22} aria-hidden /> Restock
             </Link>

@@ -40,6 +40,9 @@ Every core table has `organization_id uuid not null`, defaulted to the one seede
 **`locations`**: the hub and the stations.
 - Columns: `id`, `organization_id`, `type` (`hub` | `main` | `sub`), `station_number` (int, nullable for the hub), `name` ("Station 32", "Hub"), `region_id` (null for the hub), `parent_location_id` (a sub's main), `ambulance_count` (int ≥ 0), `active`, `unconfirmed` (bool, which shows the UNCONFIRMED badge), `sort_order`.
 - **Rules:** a sub must have a main parent in the same region, and only one active main per region.
+- Dec 14, 2026 (owner): Station 11 IS the hub, named "Station 11 / Freehold" (`type = hub`, `station_number = 11`, no region). Station 12 is the West main. The hub is left out of `public_locations()` and hidden from FTOs by RLS.
+
+**`categories`** (added Dec 14, 2026): `id`, `organization_id`, `name` (unique per org, case-insensitive), `sort_order`. `items.category` is a foreign key to (`organization_id`, `name`) with `ON UPDATE CASCADE`, so renaming a category renames it on every item at once. Admins change it only through `admin_save_category` / `admin_delete_category` (which moves items first). Audited in `config_changes`.
 
 **`items`**:
 - Columns: `id`, `organization_id`, `name`, `category`, `unit` (default `each`), `pack_note` ("box of 50"), `tracks_expiry`, `par_per_ambulance` (numeric ≥ 0), `main_station_buffer` (numeric ≥ 0), `usage_flag_qty` (a line above this is flagged; nullable means the org default applies), `active`, `sort_order`, `legacy_names` (text[], for the import).
@@ -140,11 +143,13 @@ All of these run as `SECURITY DEFINER` with `search_path = ''`. Each one checks 
 | `record_walkthrough(location_id, lines[{item_id, count?, need?, expiry?}], confirm_recount bool)` | `walkthrough.write` | If the location was counted within `recount_warning_hours` and `confirm_recount` is false, it returns a "needs confirm" answer naming who counted and when, and writes nothing. |
 | `record_transfer(from_location_id, to_location_id, lines[{item_id, qty, need_id?}])` | `walkthrough.write` | From and to must differ and both be active, and qty > 0. The source can go negative, which is flagged rather than blocked (§4.11 of the spec). |
 | `record_hub_count(lines[{item_id, count, expiry?}], session_id?, confirm_recount)` | `walkthrough.write` | Same as the walkthrough count, for the hub, inside one session. |
-| `receive_delivery(lines[{item_id, qty, expiry?}], note)` | `walkthrough.write` | qty > 0. Adds to the hub. |
+| `receive_delivery(lines[{item_id, qty, expiry?, note?}], note)` | `walkthrough.write` | qty > 0. Adds to the hub. The app sends the cases × boxes × each maths as each line's note. |
 | `void_event(event_id, reason)` | `events.void` | Writes an `adjustment` that reverses a usage, transfer or delivery and points at it. An event can only be voided once. Counts aren't voided; the fix is a new count. |
 | `submit_feedback(message, category, page, device_info, badge?)` | anyone | Length limits and a rate limit. |
 | `import_roster(rows jsonb, mode)` | `admin.manage` | Upserts by badge, never deletes, reports a row-by-row result, and can deactivate anyone missing from the file if asked. |
 | `admin_*` (items, PAR, locations, users, settings, permissions) | `admin.manage` | Writes a `config_changes` row. |
+| `admin_save_category`, `admin_delete_category`, `admin_save_item`, `admin_move_items`, `admin_delete_item` | `admin.manage` | Names unique (case-insensitive), lengths, category exists. An item with stock history can't be removed, only deactivated. |
+| `admin_set_par(location_id, lines[{item_id, par}])` | `admin.manage` | Whole number 0–100000; `null` clears the override (back to the default). |
 
 ## 5. Read access (summary; the full matrix is in `RLS-MATRIX.md`)
 
