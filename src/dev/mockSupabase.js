@@ -168,17 +168,37 @@ const delay = (v) => new Promise((r) => setTimeout(() => r(v), 120));
 
 export function createMockClient(mode = 'admin') {
   const { RPC, TABLES } = makeWorld();
-  const session = mode === 'crew' ? null : { user: { id: 'mock-user' }, access_token: 'mock' };
+  const fake = { user: { id: 'mock-user' }, access_token: 'mock', refresh_token: 'mock' };
+  let session = mode === 'crew' ? null : fake;
+  const listeners = new Set();
+  const emit = (event) => listeners.forEach((fn) => fn(event, session));
+  // Preview sign-in: any badge + PIN signs in as the fake admin (no real check).
+  const signInAsAdmin = () => {
+    session = fake;
+    window.sessionStorage.setItem('restock.mock', 'admin');
+    setTimeout(() => emit('SIGNED_IN'), 0);
+    return Promise.resolve({ error: null });
+  };
   return {
     rpc: (fn, args = {}) => delay(RPC[fn] ? { data: RPC[fn](args), error: null } : { data: [], error: null }),
     from: (table) => builder(TABLES, table),
-    functions: { invoke: () => delay({ data: { ok: true }, error: null }) },
+    functions: {
+      invoke: (name) => delay({ data: name === 'pin-login' ? { access_token: 'mock', refresh_token: 'mock' } : { ok: true }, error: null }),
+    },
     auth: {
       getSession: () => Promise.resolve({ data: { session } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-      signOut: () => Promise.resolve({}),
-      signInWithPassword: () => Promise.resolve({}),
-      setSession: () => Promise.resolve({}),
+      onAuthStateChange: (fn) => {
+        listeners.add(fn);
+        return { data: { subscription: { unsubscribe() { listeners.delete(fn); } } } };
+      },
+      signOut: () => {
+        session = null;
+        window.sessionStorage.setItem('restock.mock', 'crew');
+        setTimeout(() => emit('SIGNED_OUT'), 0);
+        return Promise.resolve({ error: null });
+      },
+      signInWithPassword: signInAsAdmin,
+      setSession: signInAsAdmin,
     },
   };
 }
