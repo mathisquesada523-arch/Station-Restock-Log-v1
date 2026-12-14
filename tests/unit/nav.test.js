@@ -1,11 +1,18 @@
 import { expect, test } from 'vitest';
-import { navGroups } from '../../src/lib/nav.js';
+import { landingRoute, navGroups } from '../../src/lib/nav.js';
 
 const perms = (...p) => (x) => p.includes(x);
 const labels = (g) => ({ crew: g.crew.map((n) => n.label), staff: g.staff.map((n) => n.label) });
 
 test('signed out: only Log supplies', () => {
   expect(labels(navGroups(perms(), false))).toEqual({ crew: ['Log supplies'], staff: [] });
+});
+test('landing opens a working screen for the current permissions', () => {
+  expect(landingRoute(perms('stock.read_all'), false)).toBe('/log');
+  expect(landingRoute(perms('stock.read_home'), true)).toBe('/stock');
+  expect(landingRoute(perms('stock.read_all', 'walkthrough.write'), true)).toBe('/needs');
+  expect(landingRoute(perms('stock.read_all'), true)).toBe('/stations');
+  expect(landingRoute(perms(), true)).toBe('/log');
 });
 test('FTO: crew side only', () => {
   expect(labels(navGroups(perms('stock.read_home'), true))).toEqual({ crew: ['Log supplies', 'My station'], staff: [] });

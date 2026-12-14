@@ -21,3 +21,9 @@ export function navGroups(can, signedIn) {
     staff: allowed.filter((n) => n.group === 'staff'),
   };
 }
+
+export function landingRoute(can, signedIn) {
+  if (!signedIn) return '/log';
+  if (can('stock.read_all')) return can('walkthrough.write') || can('logs.read_all') ? '/needs' : '/stations';
+  return can('stock.read_home') ? '/stock' : '/log';
+}

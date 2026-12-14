@@ -1,52 +1,10 @@
-import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardList } from 'lucide-react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/context.js';
-import { PageHeader } from '../components/ui.jsx';
-import { NAV } from '../lib/nav.js';
-
-const BLURB = {
-  '/stock': 'On-hand stock at your home station',
-  '/stations': 'Stock, walkthroughs and restocks by station',
-  '/needs': 'Freehold load lists and station drop-offs',
-  '/review': 'Supply usage, restocks and deliveries',
-  '/admin/people': 'Roster import, sign-ins and access',
-  '/admin/supplies': 'Add, rename and move items and categories',
-  '/admin/par': 'PAR for every item at each station',
-};
+import { Loading } from '../components/ui.jsx';
+import { landingRoute } from '../lib/nav.js';
 
 export default function Home() {
   const { status, can } = useAuth();
-  const signedIn = status === 'signed_in';
-  const links = signedIn ? NAV.filter((n) => n.to !== '/log' && n.show(can)) : [];
-
-  return (
-    <div className="home stack-lg">
-      <PageHeader title="Supply operations" />
-      <Link to="/log" className="hero-action">
-        <ClipboardList size={24} aria-hidden />
-        <span>
-          <strong>Log supplies used</strong>
-          <span className="muted">Record supplies taken from a station.</span>
-        </span>
-        <ChevronRight size={28} aria-hidden />
-      </Link>
-
-      {links.length > 0 && (
-        <section className="stack">
-          <h2 className="section-title">Staff workspace</h2>
-          <div className="card-list">
-            {links.map((n) => (
-              <Link key={n.to} to={n.to} className="row-link">
-                <span>
-                  <strong>{n.label}</strong>
-                  <span className="muted small">{BLURB[n.to]}</span>
-                </span>
-                <ChevronRight size={22} aria-hidden />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
+  if (status === 'loading') return <Loading />;
+  return <Navigate replace to={landingRoute(can, status === 'signed_in')} />;
 }

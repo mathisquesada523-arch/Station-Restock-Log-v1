@@ -75,3 +75,7 @@ Restock now uses a dark slate header, restrained teal actions, grouped activity 
 ### Sign-in navigation
 
 Home and the staff tab strip no longer duplicate the sign-in link or show role labels. The right side of the top bar has a single Sign in action, with Sign out for active sessions. Staff navigation still uses the existing permissions. Build, lint, and 139 offline tests passed during the change.
+
+### App entry
+
+The root now opens the crew log for signed-out users, My station for FTOs, and Needs for supervisors/admins with stock and workflow access. The redundant home action card is removed. Build, lint, and 140 offline tests passed.
