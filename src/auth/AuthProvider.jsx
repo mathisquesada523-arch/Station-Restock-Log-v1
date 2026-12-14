@@ -58,6 +58,28 @@ export default function AuthProvider({ children }) {
     }
   }, []);
 
+  // Testing phase: badge + shared PIN, checked by the pin-login Edge Function, which
+  // returns a normal session for that badge's own account.
+  const signInWithBadge = useCallback(async (badge, pin) => {
+    if (!supabase) throw new Error('The app is not connected to a database yet.');
+    const { data, error } = await supabase.functions.invoke('pin-login', { body: { badge, pin } });
+    if (error) {
+      let msg = null;
+      try {
+        msg = (await error.context?.json())?.error;
+      } catch {
+        // not a JSON reply; fall through to the generic message
+      }
+      throw new Error(msg || friendlyError(error));
+    }
+    if (!data?.access_token || !data?.refresh_token) throw new Error('Could not sign in. Try again.');
+    const { error: setErr } = await supabase.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    });
+    if (setErr) throw new Error(friendlyError(setErr));
+  }, []);
+
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
     setSession(null);
@@ -74,11 +96,12 @@ export default function AuthProvider({ children }) {
       profile,
       status,
       signIn,
+      signInWithBadge,
       signOut,
       refreshProfile,
       can: (p) => perms.has(p),
     };
-  }, [session, profile, status, signIn, signOut, refreshProfile]);
+  }, [session, profile, status, signIn, signInWithBadge, signOut, refreshProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
