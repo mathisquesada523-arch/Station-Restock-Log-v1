@@ -4,7 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**NEXT JOB: BUILT on `rebuild-v2`, NOT live yet (Dec 14, 2026). Waiting on the owner's yes to (a) apply migration `20261214000700_v2_admin_catalog.sql` to live `restock-v2` and (b) push `rebuild-v2` (branch deploy only, `main` untouched).**
+**NEXT JOB: LIVE on the test site (Dec 14, 2026, owner yes). Migration 0700 applied to `restock-v2`; `rebuild-v2` pushed (`6a504ca`), branch deploy only, `main` untouched. Next: the owner clicks through Supplies, PAR, Needs and Receive delivery as badge 70019 and reports anything off.**
+Live checks after 0700: Station 11 = `Station 11 / Freehold` (hub), Station 12 = West main, 10 categories, 0 items without a category, `public_locations` 10, `public_items` 99, 37 public functions, 27 policies, anon cannot execute the new functions; security advisors show only the known expected items. The old Station 11 row had one empty walkthrough batch (no counts or needs, 06:26 UTC today), so it was kept inactive as "Station 11 (merged into hub)" instead of deleted; it shows nowhere.
 What was built (owner's six requests):
 1. **Stations:** migration 0700 makes Station 12 the West main and merges Station 11 into the hub (`Station 11 / Freehold`, `type = hub`, `station_number = 11`). Live had no history on Station 11 (checked read-only), so its old row is deleted. Hub stays out of `public_locations()`; new RLS hides the hub row from FTOs.
 2. **Admin → Supplies** (`src/pages/admin/Supplies.jsx`): add/rename/deactivate/remove items, add/rename/delete categories (delete moves items to a chosen category), select items and move them. New `categories` table; `items.category` FK with `ON UPDATE CASCADE`. Functions `admin_save_category`, `admin_delete_category`, `admin_save_item`, `admin_move_items`, `admin_delete_item` (only items never logged). Audited via `config_changes` triggers. The owner's "Oxygen Tools → Oxygen, with Portable tanks and Main tanks" is done in the app, not seeded.
@@ -13,7 +14,6 @@ What was built (owner's six requests):
 5. **Hub receiving** (`src/pages/supervisor/Receive.jsx`, route `/stations/:id/receive`, "Receive delivery" button on the hub): cases × boxes per case × each per box, shown before adding and in a review step, saved as `delivery_received` with the maths as each line's note (`receive_delivery` now takes a per-line `note`). Logic in `src/lib/delivery.js`.
 6. **Top bar** (`src/lib/nav.js` `navGroups`, `AppShell.jsx`): left = crew ("Log supplies", big, primary; "My station" for FTOs). Right = locked dashed group with a lock icon ("Supervisor · Sign in" when signed out; role label + Stations, Needs, Review, People, Supplies, PAR when signed in). Topbar "Staff" link moved into that group.
 Checks: lint clean, build OK, **84 tests pass** (new `tests/db/catalog.test.js` 18 tests, access matrix +7 rows, unit tests for delivery maths, PAR, needs rollup, nav). Local click-through as anon (desktop + 375 px phone): top bar, `/log` load from the live DB, no console errors. **Not checked:** signed-in pages in a browser (needs migration 0700 live and the owner's PIN sign-in).
-After the owner's yes: apply 0700 via Supabase `apply_migration`, re-run the fingerprint and security advisors, push `rebuild-v2`, then the owner clicks through Supplies, PAR, Needs, Receive as badge 70019.
 
 **v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Slices A, B and C built. Live database fully migrated and verified. `rebuild-v2` pushed and branch-deployed at https://rebuild-v2--stationrestocklogv1.netlify.app/. Resume at "Next, in order" step 3.**
 Owner approved everything at Gate 1: the new Supabase project, the npm packages, pushing `rebuild-v2`, and Netlify branch deploys. Pro vs free was not chosen, so the default is free plus a keep-alive (no money spent).
@@ -38,7 +38,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
-- Dec 14, 2026: built the owner's six requests on `rebuild-v2` (Station 11 = hub, Admin Supplies + categories table, Admin PAR, Needs by region, hub receive-delivery maths, crew/supervisor top bar). Migration 0700 written and tested offline; not applied live, not pushed.
+- Dec 14, 2026: built the owner's six requests on `rebuild-v2` (Station 11 = hub, Admin Supplies + categories table, Admin PAR, Needs by region, hub receive-delivery maths, crew/supervisor top bar). Migration 0700 written and tested offline, then (owner yes) applied live and `rebuild-v2` pushed.
 - Dec 14, 2026: testing-phase badge + PIN sign-in built and put live on the v2 test site (owner yes): migration 0600 `test_login`, Edge Function `pin-login`, owner badge 70019 as admin, `rebuild-v2` pushed.
 - Dec 14, 2026: added the keep-alive GitHub repo secrets (v2 URL and publishable key). Then pushed `keep-alive.yml` alone to `main` (`273b18f`, owner yes); a manual run passed.
 - Dec 14, 2026: pushed `rebuild-v2` (owner yes) and set the two v2 env vars on Netlify, branch-deploy context only. Then turned on the Netlify branch deploy for `rebuild-v2` only (production stays `main`).
