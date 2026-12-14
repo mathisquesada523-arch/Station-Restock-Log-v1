@@ -59,3 +59,7 @@ The top of PAR now lists shared saved templates before a stock location is selec
 ### Freehold sealed packaging
 
 The Freehold count and PAR calculator now use sealed boxes × units per box × individual items per unit, plus loose individual items. Items per unit defaults to 1 for boxes that contain individual items directly. Build, lint, and 138 offline tests passed.
+
+### Freehold upstairs/downstairs counting
+
+The shared box modal now has Boxes, Units per box, and Items per unit only. Freehold counts have a separate Add/Edit loose items action that keeps the boxed subtotal. The draft is saved on the browser/device under the signed-in account and location, and is removed after successful stock submission or Discard draft. The PAR modal sets the boxed subtotal as a target, which can then be adjusted in its direct total field. Build, lint, and 138 offline tests passed. Verify draft resume in a signed-in browser before pilot.

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
-import { newSubmissionId } from '../../lib/device.js';
+import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
+import { useAuth } from '../../auth/context.js';
+import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
@@ -15,21 +17,36 @@ import { Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui
 // Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
 export default function Walkthrough() {
   const { id } = useParams();
+  const { session } = useAuth();
+  const key = session?.user?.id ? `restock.count-draft.${session.user.id}.${id}` : null;
+  return <CountWalkthrough key={key ?? id} id={id} draftKey={key} />;
+}
+
+function CountWalkthrough({ id, draftKey }) {
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const rows = useMemo(() => stock.data || [], [stock.data]);
   const isHub = rows[0]?.location_type === 'hub';
 
   const [mode, setMode] = useState('count');
-  const [entries, setEntries] = useState({}); // itemId -> { count, need, expiry, source }
+  const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
+  const [entries, setEntries] = useState(savedDraft?.entries ?? {});
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
-  const [note, setNote] = useState('');
-  const [submissionId, setSubmissionId] = useState(null);
+  const [note, setNote] = useState(savedDraft?.note ?? '');
+  const [submissionId, setSubmissionId] = useState(savedDraft?.submissionId ?? null);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const [boxItem, setBoxItem] = useState(null);
+  const [looseItem, setLooseItem] = useState(null);
+  const [looseDraft, setLooseDraft] = useState('');
+
+  useEffect(() => {
+    if (isHub && draftKey) {
+      writeLocal(draftKey, Object.keys(entries).length || note ? { entries, note, submissionId } : null);
+    }
+  }, [isHub, draftKey, entries, note, submissionId]);
 
   const lines = walkthroughLines(entries);
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
@@ -76,6 +93,7 @@ export default function Walkthrough() {
         setConfirm(null);
         setDone(r);
         setEntries({});
+        setNote('');
         setSubmissionId(null);
         stock.reload();
       }
@@ -128,6 +146,19 @@ export default function Walkthrough() {
         {!isHub && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
       </div>
+      {isHub && draftKey && lines.length > 0 && (
+        <details className="card small">
+          <summary>Count draft saved on this device</summary>
+          <p>Return to Freehold’s count on this device and sign in with the same account to finish. Stock updates when you save the count.</p>
+          <button type="button" className="link-btn" disabled={busy} onClick={() => {
+            setEntries({});
+            setNote('');
+            setSubmissionId(null);
+            setConfirm(null);
+            setError(null);
+          }}>Discard draft</button>
+        </details>
+      )}
       <div className="search-row">
         <Search size={20} aria-hidden className="search-icon" />
         <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
@@ -155,12 +186,20 @@ export default function Walkthrough() {
                       </label>
                     )}
                     {isHub && mode === 'count' && (
-                      <button type="button" className="link-btn small" onClick={() => setBoxItem(r)}
-                        aria-label={`Count ${r.item_name} by box`}>Count by box</button>
+                      <div className="row-wrap">
+                        <button type="button" className="link-btn small" disabled={busy} onClick={() => setBoxItem(r)}
+                          aria-label={`Count ${r.item_name} by box`}>Use boxes</button>
+                        <button type="button" className="link-btn small" disabled={busy} onClick={() => {
+                          setLooseDraft(e.loose == null ? '' : String(e.loose));
+                          setLooseItem(r);
+                        }} aria-label={`Add loose items for ${r.item_name}`}>{e.loose == null ? 'Add loose items' : 'Edit loose items'}</button>
+                        {e.boxed != null && <span className="muted small">{e.boxed} boxed</span>}
+                        {e.loose != null && <span className="muted small">{e.loose} loose</span>}
+                      </div>
                     )}
                   </div>
                   <Stepper allowBlank value={val} label={`${mode} for ${r.item_name}`}
-                    onChange={(v) => edit(r.item_id, mode === 'count' ? { count: v } : { need: v, source: 'entered' })} />
+                    onChange={(v) => edit(r.item_id, mode === 'count' ? { count: v, boxed: undefined, loose: undefined } : { need: v, source: 'entered' })} />
                 </li>
               );
             })}
@@ -172,7 +211,7 @@ export default function Walkthrough() {
         {error && <Notice kind="error">{error}</Notice>}
         <label className="field small">
           <span>Note (optional)</span>
-          <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input value={note} maxLength={500} onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
         </label>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={() => send(false)}>
           {busy ? 'Saving…' : lines.length === 0 ? 'Enter a count or need' : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
@@ -181,12 +220,33 @@ export default function Walkthrough() {
 
       {boxItem && (
         <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note}
+          max={MAX_COUNT - (entries[boxItem.item_id]?.loose ?? 0)}
           onClose={() => setBoxItem(null)}
           onApply={(count) => {
-            edit(boxItem.item_id, { count });
+            edit(boxItem.item_id, { boxed: count, count: count + (entries[boxItem.item_id]?.loose ?? 0) });
             setBoxItem(null);
           }} />
       )}
+      {looseItem && (() => {
+        const entry = entries[looseItem.item_id] ?? {};
+        const base = entry.boxed ?? ((entry.count ?? 0) - (entry.loose ?? 0));
+        const loose = /^\d+$/.test(looseDraft) ? Number(looseDraft) : NaN;
+        const total = base + loose;
+        const valid = Number.isSafeInteger(total) && total <= MAX_COUNT;
+        return <Modal open title={`${looseItem.item_name}: loose items`} onClose={() => setLooseItem(null)}
+          actions={<>
+            <button type="button" className="btn" onClick={() => setLooseItem(null)}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={!valid} onClick={() => {
+              edit(looseItem.item_id, { loose, count: total });
+              setLooseItem(null);
+            }}>Use loose count</button>
+          </>}>
+          <label className="field"><span>Loose individual items</span>
+            <input inputMode="numeric" value={looseDraft} onChange={(event) => setLooseDraft(event.target.value)} />
+          </label>
+          <p aria-live="polite">{valid ? `Count total: ${total.toLocaleString()}` : `Enter a whole number from 0 to ${(MAX_COUNT - base).toLocaleString()}.`}</p>
+        </Modal>;
+      })()}
 
       <Modal open={Boolean(confirm)} onClose={() => setConfirm(null)} title="Count again?"
         actions={<>
