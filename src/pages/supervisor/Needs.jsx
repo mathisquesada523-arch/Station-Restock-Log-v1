@@ -90,7 +90,7 @@ export default function Needs({ sampleRows }) {
         </section>)}
         {hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
           <summary>{region.checks} below-zero stock balance{region.checks === 1 ? '' : 's'}</summary>
-          <p className="muted small">The log shows more items used or moved out than the recorded stock. Check the shelf count before using these balances to plan a restock.</p>
+          <p className="muted small">The log shows more items leaving than were recorded in stock. Count stock if the recorded balance is wrong, or record the actual quantity delivered if you restocked.</p>
           {region.stations.filter((station) => station.checks > 0).map((station) => <div className="need-row" key={station.id}>
             <div>
               <strong>{station.name}</strong>
@@ -99,7 +99,10 @@ export default function Needs({ sampleRows }) {
                   <li className="muted" key={item.item_id}>{item.item_name} · Recorded balance {item.on_hand}</li>)}
               </ul>
             </div>
-            {can('walkthrough.write') && <Link to={`/stations/${station.id}/walkthrough`}>Count shelves</Link>}
+            {can('walkthrough.write') && <div className="row-wrap">
+              <Link className="btn btn-sm" to={`/stations/${station.id}/walkthrough`}>Count stock</Link>
+              <Link className="btn btn-sm" to={`/stations/${station.id}/restock?source=hub`}>Record restock</Link>
+            </div>}
           </div>)}
         </details>}
       </>}
