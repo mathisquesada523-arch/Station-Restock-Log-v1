@@ -10,6 +10,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 3. **Admin: PAR levels per item per station.** Grid or per-station page: set PAR for every item, assign items to stations, Save. Later edits use a simple Edit → Save per station. Check existing `par_overrides` and item default PAR first; reuse them.
 4. **Needs view, made clear:** after EMTs log usage from a station, the Needs tab must show what each station needs (PAR minus current stock) and a per-region rollup. Owner logged some items but could not find where station needs show; check how usage feeds stock levels and make Needs obvious (region → station → items needed).
 5. **Hub receiving made easier:** besides hand counts, a "Receive delivery" flow: pick the item, enter cases × boxes per case × each per box (any levels can be 1), and it computes the total and adds it to the hub count as a `delivery_received` event. Show the math before Save.
+6. **Top bar split by who can use it:** left side = what everyone (crew) uses, mainly "Log supplies", big and obvious. Right side = locked supervisor/admin items (Stations, Needs, Review, People, Supplies, PAR, etc.), visually separate (e.g. a lock icon or "Supervisor" group) so crew are steered to logging and away from sup/admin controls. Check `src/lib/nav.js` and `AppShell.jsx`; keep it usable on phones.
 Then: lint, build, tests (add tests for the case math and new functions), local click-through, record in Completed fixes, commit, and ask the owner before live migrations and push.
 
 
