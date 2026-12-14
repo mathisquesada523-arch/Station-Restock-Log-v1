@@ -1,5 +1,5 @@
 {
-  "name": "station-restock-log-v1",
+  "name": "restock-v2",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:db": "vitest run tests/db",
-    "test:rls": "vitest run tests/db/rls.test.js"
+    "test:rls": "vitest run tests/db/rls.test.js",
+    "test:unit": "vitest run tests/unit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.0",

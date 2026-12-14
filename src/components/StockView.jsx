@@ -1,0 +1,75 @@
+import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
+import { groupBy } from '../lib/usage.js';
+import { matchesSearch } from '../lib/usage.js';
+import { formatAge, formatDateTime } from '../lib/time.js';
+import { Badge, EmptyState } from './ui.jsx';
+
+// Read-only stock table for one location (rows from stock_levels()).
+export default function StockView({ rows }) {
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+
+  const counts = useMemo(() => ({
+    short: rows.filter((r) => r.shortfall > 0).length,
+    check: rows.filter((r) => r.check_flag).length,
+  }), [rows]);
+
+  const shown = rows.filter((r) =>
+    matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
+    && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag)));
+  const grouped = groupBy(shown, (r) => r.category);
+
+  return (
+    <div className="stack">
+      <div className="search-row">
+        <Search size={20} aria-hidden className="search-icon" />
+        <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
+      </div>
+      <div className="segmented" role="radiogroup" aria-label="Show">
+        {[['all', `All (${rows.length})`], ['short', `Below PAR (${counts.short})`], ['check', `Check (${counts.check})`]].map(([v, l]) => (
+          <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'} onClick={() => setFilter(v)}>{l}</button>
+        ))}
+      </div>
+      {shown.length === 0 && <EmptyState title="Nothing to show">Try another filter.</EmptyState>}
+      {[...grouped.entries()].map(([cat, list]) => (
+        <section key={cat} className="stack-sm">
+          <h2 className="section-title">{cat}</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Item</th><th className="num">On hand</th><th className="num">PAR</th><th className="num">Short</th><th className="hide-sm">Last counted</th><th className="hide-sm">Last restocked</th></tr>
+              </thead>
+              <tbody>
+                {list.map((r) => (
+                  <tr key={r.item_id} className={r.check_flag ? 'row-check' : r.shortfall > 0 ? 'row-short' : ''}>
+                    <td>
+                      <div>{r.item_name}</div>
+                      {r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                      {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
+                    </td>
+                    <td className="num strong">{r.on_hand}</td>
+                    <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
+                    <td className="num">{r.par_set && r.shortfall > 0 ? <strong>{r.shortfall}</strong> : <span className="muted">0</span>}</td>
+                    <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>
+                    <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// "Last counted: Mon Dec 14, 11:40 PM by J. Smith (3 h ago)"
+export function LastCounted({ at, by, label = 'Last counted' }) {
+  if (!at) return <span className="muted">{label}: never</span>;
+  return (
+    <span>
+      {label}: <strong>{formatDateTime(at)}</strong>{by ? <> by {by}</> : null} <span className="muted">({formatAge(at)} ago)</span>
+    </span>
+  );
+}

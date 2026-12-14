@@ -1,0 +1,274 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CircleCheck, Plus, Search, X } from 'lucide-react';
+import { rpc } from '../../lib/supabase.js';
+import { useAsync } from '../../lib/hooks.js';
+import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
+import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents } from '../../lib/usage.js';
+import { formatTime } from '../../lib/time.js';
+import { Loading, Notice, Stepper } from '../../components/ui.jsx';
+
+const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
+const CATALOG_KEY = 'restock.catalog';
+
+async function loadCatalog() {
+  const [locations, items] = await Promise.all([rpc('public_locations'), rpc('public_items')]);
+  writeLocal(CATALOG_KEY, { locations, items, at: Date.now() });
+  return { locations, items };
+}
+
+export default function UsageLog() {
+  const cached = useMemo(() => readLocal(CATALOG_KEY, null), []);
+  const catalog = useAsync(loadCatalog, 'catalog');
+  const data = catalog.data || cached;
+
+  const [badge, setBadge] = useState(() => readLocal('restock.badge', ''));
+  const [badgeDraft, setBadgeDraft] = useState('');
+  const [editingBadge, setEditingBadge] = useState(() => !readLocal('restock.badge', ''));
+  const [stationId, setStationId] = useState(() => readLocal('restock.station', null));
+  const [pickingStation, setPickingStation] = useState(false);
+  const [cart, setCart] = useState({});
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [usedEarlier, setUsedEarlier] = useState(false);
+  const [submissionId, setSubmissionId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [recents, setRecents] = useState(loadRecents);
+
+  const stations = useMemo(() => data?.locations ?? [], [data]);
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const station = stations.find((s) => s.id === stationId) || null;
+  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const categories = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
+
+  const lines = cartLines(cart);
+  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+
+  // Any edit after a failed send starts a fresh submission id.
+  const touch = () => {
+    setSubmissionId(null);
+    setError(null);
+  };
+  const setQty = (id, q) => {
+    touch();
+    setCart((c) => ({ ...c, [id]: clampQty(q, HARD_MAX) }));
+  };
+
+  const saveBadge = (e) => {
+    e.preventDefault();
+    const b = badgeDraft.trim();
+    if (!b) return;
+    touch();
+    setBadge(b);
+    writeLocal('restock.badge', b);
+    setEditingBadge(false);
+    setBadgeDraft('');
+  };
+
+  const chooseStation = (id) => {
+    touch();
+    setStationId(id);
+    writeLocal('restock.station', id);
+    setPickingStation(false);
+  };
+
+  const submit = async () => {
+    if (!badge || !station || lines.length === 0) return;
+    const sid = submissionId || newSubmissionId();
+    setSubmissionId(sid);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await rpc('submit_usage', {
+        p_badge: badge,
+        p_location_id: station.id,
+        p_lines: lines,
+        p_client_submission_id: sid,
+        p_device_label: deviceLabel(),
+        p_used_earlier: usedEarlier,
+      });
+      const next = bumpRecents(recents, lines.map((l) => l.item_id));
+      saveRecents(next);
+      setRecents(next);
+      setReceipt({ ...r, station: station.name, lines: lines.map((l) => ({ ...l, name: itemById.get(l.item_id)?.name })) });
+      setCart({});
+      setSearch('');
+      setUsedEarlier(false);
+      setSubmissionId(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data && catalog.loading) return <Loading label="Loading stations and items…" />;
+  if (!data && catalog.error) {
+    return (
+      <Notice kind="error" title="Could not load the item list">
+        {catalog.error} <button type="button" className="link-btn" onClick={catalog.reload}>Try again</button>
+      </Notice>
+    );
+  }
+
+  if (receipt) {
+    return (
+      <div className="stack-lg narrow">
+        <div className="receipt" role="status">
+          <CircleCheck size={48} aria-hidden />
+          <h1>Saved</h1>
+          <p>
+            {receipt.lines.length} item{receipt.lines.length === 1 ? '' : 's'} for <strong>{receipt.station}</strong>
+            {receipt.name ? <> by <strong>{receipt.name}</strong></> : null} at {formatTime(receipt.recorded_at)}.
+          </p>
+          <ul className="receipt-lines">
+            {receipt.lines.map((l) => (
+              <li key={l.item_id}><span>{l.name}</span><strong>{l.qty}</strong></li>
+            ))}
+          </ul>
+          {receipt.flagged > 0 && (
+            <Notice kind="warn">
+              {receipt.flagged} line{receipt.flagged === 1 ? ' is' : 's are'} higher than usual, so a supervisor will double-check.
+            </Notice>
+          )}
+          {receipt.duplicate && <Notice kind="info">This entry was already saved, so it was not counted twice.</Notice>}
+        </div>
+        <button type="button" className="btn btn-primary btn-xl" onClick={() => setReceipt(null)}>Log more</button>
+        <Link to="/" className="btn btn-xl">Done</Link>
+        <p className="muted small center">Made a mistake? Tell a supervisor. They can void an entry.</p>
+      </div>
+    );
+  }
+
+  // ---- step 1: badge
+  if (editingBadge || !badge) {
+    return (
+      <form className="stack-lg narrow" onSubmit={saveBadge}>
+        <h1>Log supplies used</h1>
+        <label className="field">
+          <span>Your badge number</span>
+          <input className="input-xl" inputMode="numeric" autoComplete="off" autoFocus maxLength={20}
+            value={badgeDraft} onChange={(e) => setBadgeDraft(e.target.value.replace(/\s/g, ''))} placeholder="70001" />
+        </label>
+        <button className="btn btn-primary btn-xl" disabled={!badgeDraft.trim()}>Continue</button>
+        {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
+      </form>
+    );
+  }
+
+  // ---- step 2: station
+  if (!station || pickingStation) {
+    const byRegion = groupBy(stations, (s) => s.region_name || 'Other');
+    return (
+      <div className="stack-lg">
+        <WhoBar badge={badge} onChange={() => setEditingBadge(true)} />
+        <h1>Which station did you take from?</h1>
+        {[...byRegion.entries()].map(([region, list]) => (
+          <section key={region} className="stack">
+            <h2 className="section-title">{region}</h2>
+            <div className="station-grid">
+              {list.map((s) => (
+                <button key={s.id} type="button" className={s.id === stationId ? 'station-btn on' : 'station-btn'} onClick={() => chooseStation(s.id)}>
+                  {s.station_number ?? s.name}
+                  <span className="small">{s.type === 'main' ? 'Main' : 'Sub'}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+        {station && <button type="button" className="btn" onClick={() => setPickingStation(false)}>Keep {station.name}</button>}
+      </div>
+    );
+  }
+
+  // ---- step 3: items
+  const visible = items.filter((i) => matchesSearch(i, search) && (!category || i.category === category));
+  const { recent, rest } = orderItems(visible, search || category ? [] : recents);
+  const grouped = groupBy(rest, (i) => i.category);
+
+  return (
+    <div className="usage stack">
+      <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
+        <button type="button" className="chip-btn" onClick={() => setPickingStation(true)}>
+          {station.name} <span className="muted">change</span>
+        </button>
+      </WhoBar>
+
+      <div className="search-row">
+        <Search size={20} aria-hidden className="search-icon" />
+        <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
+        {search && (
+          <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setSearch('')}><X size={20} aria-hidden /></button>
+        )}
+      </div>
+      <div className="chips" role="group" aria-label="Category">
+        <button type="button" className={!category ? 'chip on' : 'chip'} onClick={() => setCategory('')}>All</button>
+        {categories.map((c) => (
+          <button key={c} type="button" className={category === c ? 'chip on' : 'chip'} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>
+        ))}
+      </div>
+
+      {recent.length > 0 && (
+        <section className="stack-sm">
+          <h2 className="section-title">Your usual items</h2>
+          <ItemList items={recent} cart={cart} setQty={setQty} />
+        </section>
+      )}
+      {[...grouped.entries()].map(([cat, list]) => (
+        <section key={cat} className="stack-sm">
+          <h2 className="section-title">{cat}</h2>
+          <ItemList items={list} cart={cart} setQty={setQty} />
+        </section>
+      ))}
+      {visible.length === 0 && <p className="muted center">No items match “{search}”.</p>}
+
+      <div className="submit-bar">
+        {error && <Notice kind="error">{error}</Notice>}
+        <label className="check">
+          <input type="checkbox" checked={usedEarlier} onChange={(e) => { touch(); setUsedEarlier(e.target.checked); }} />
+          <span>Used earlier this shift (logging at end of shift)</span>
+        </label>
+        <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={submit}>
+          {busy ? 'Saving…' : lines.length === 0 ? 'Tap items to add them' : `Submit ${lines.length} item${lines.length === 1 ? '' : 's'} (${totalQty} total)`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function WhoBar({ badge, onChange, children }) {
+  return (
+    <div className="who-bar">
+      <span>Logging as <strong className="who-badge">{badge}</strong></span>
+      <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
+      {children}
+    </div>
+  );
+}
+
+function ItemList({ items, cart, setQty }) {
+  return (
+    <ul className="item-list">
+      {items.map((i) => {
+        const q = cart[i.id] || 0;
+        return (
+          <li key={i.id} className={q > 0 ? 'item-row on' : 'item-row'}>
+            <button type="button" className="item-name" onClick={() => setQty(i.id, q + 1)} aria-label={`Add one ${i.name}`}>
+              <span>{i.name}</span>
+              {i.pack_note && <span className="muted small">{i.pack_note}</span>}
+            </button>
+            {q > 0 ? (
+              <Stepper value={q} onChange={(v) => setQty(i.id, v)} max={HARD_MAX} label={i.name} />
+            ) : (
+              <button type="button" className="add-btn" onClick={() => setQty(i.id, 1)} aria-label={`Add ${i.name}`}>
+                <Plus size={24} aria-hidden />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

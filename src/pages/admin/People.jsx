@@ -1,0 +1,216 @@
+import { useMemo, useState } from 'react';
+import { Download, KeyRound, Search, Upload } from 'lucide-react';
+import { friendlyError, query, rpc, supabase } from '../../lib/supabase.js';
+import { useAsync } from '../../lib/hooks.js';
+import { useAuth, ROLE_LABELS } from '../../auth/context.js';
+import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
+import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+
+async function loadPeople() {
+  return query((sb) => sb
+    .from('app_users')
+    .select('id, badge, display_name, role, email, active, auth_user_id, must_change_password, home:locations!app_users_home_location_id_fkey(name)')
+    .order('active', { ascending: false })
+    .order('role')
+    .order('badge'));
+}
+
+async function callCreateUser(appUserId, action) {
+  const { data, error } = await supabase.functions.invoke('admin-create-user', { body: { app_user_id: appUserId, action } });
+  if (error) {
+    // The function returns { error: "plain English" } with a 4xx; surface that text.
+    let msg = error.message;
+    try {
+      const body = await error.context?.json?.();
+      if (body?.error) msg = body.error;
+    } catch { /* keep the generic message */ }
+    throw new Error(friendlyError({ message: msg }));
+  }
+  return data;
+}
+
+export default function People() {
+  const { profile } = useAuth();
+  const people = useAsync(loadPeople, 'people');
+  const [search, setSearch] = useState('');
+  const [showInactive, setShowInactive] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [error, setError] = useState(null);
+  const [tempPw, setTempPw] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const rows = useMemo(() => (people.data || []).filter((p) =>
+    (showInactive || p.active)
+    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.role}`.toLowerCase().includes(search.trim().toLowerCase())), [people.data, search, showInactive]);
+
+  const act = async (p, fn) => {
+    setBusyId(p.id);
+    setError(null);
+    setMessage(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const login = (p, action) => act(p, async () => {
+    const r = await callCreateUser(p.id, action);
+    setTempPw({ name: p.display_name, email: p.email, password: r.temp_password });
+    people.reload();
+  });
+
+  const setActive = (p, active) => act(p, async () => {
+    await rpc('admin_set_user_active', { p_user_id: p.id, p_active: active });
+    setMessage(`${p.display_name} is now ${active ? 'active' : 'deactivated'}.`);
+    people.reload();
+  });
+
+  return (
+    <div className="stack-lg">
+      <PageHeader title="People" sub="The roster. People are deactivated, never deleted." />
+      <RosterImport onDone={(r) => { setMessage(r); people.reload(); }} />
+
+      <section className="stack">
+        <h2 className="section-title">Roster ({(people.data || []).filter((p) => p.active).length} active)</h2>
+        <div className="search-row">
+          <Search size={20} aria-hidden className="search-icon" />
+          <input type="search" className="search" placeholder="Search badge, name, email or role" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search people" />
+        </div>
+        <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Show deactivated</span></label>
+        {message && <Notice kind="ok">{message}</Notice>}
+        {error && <Notice kind="error">{error}</Notice>}
+        {people.error && <Notice kind="error">{people.error}</Notice>}
+        {people.loading && !people.data && <Loading />}
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Badge</th><th>Name</th><th>Role</th><th className="hide-sm">Email</th><th className="hide-sm">Home</th><th>Sign-in</th><th></th></tr></thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id} className={p.active ? '' : 'row-inactive'}>
+                  <td className="mono">{p.badge}</td>
+                  <td>{p.display_name}{!p.active && <> <Badge>inactive</Badge></>}</td>
+                  <td>{ROLE_LABELS[p.role]}</td>
+                  <td className="hide-sm small">{p.email || <span className="muted">—</span>}</td>
+                  <td className="hide-sm small">{p.home?.name || <span className="muted">—</span>}</td>
+                  <td className="small">
+                    {!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? <span className="muted">Badge only</span>
+                      : p.auth_user_id ? (p.must_change_password ? <Badge kind="warn">Temp password</Badge> : <Badge kind="ok">Yes</Badge>)
+                        : p.email ? <span className="muted">Not set up</span> : <span className="muted">Needs email</span>}
+                  </td>
+                  <td className="actions">
+                    {p.active && p.email && p.role !== 'emt' && !p.auth_user_id && (
+                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>
+                    )}
+                    {p.active && p.auth_user_id && (
+                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'reset')}>Reset password</button>
+                    )}
+                    {p.id !== profile?.id && (
+                      <button type="button" className="btn btn-sm btn-ghost" disabled={busyId === p.id} onClick={() => setActive(p, !p.active)}>
+                        {p.active ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal open={Boolean(tempPw)} onClose={() => setTempPw(null)} title="Temporary password"
+        actions={<button type="button" className="btn btn-primary" onClick={() => setTempPw(null)}>I've handed it over</button>}>
+        {tempPw && (
+          <div className="stack">
+            <p>Give this to <strong>{tempPw.name}</strong> in person. It is shown only once. They sign in with <strong>{tempPw.email}</strong> and must set their own password.</p>
+            <p className="temp-pw mono" aria-label="Temporary password">{tempPw.password}</p>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function RosterImport({ onDone }) {
+  const [parsed, setParsed] = useState(null);
+  const [fileName, setFileName] = useState('');
+  const [deactivateMissing, setDeactivateMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [serverErrors, setServerErrors] = useState(null);
+  const [error, setError] = useState(null);
+
+  const readFile = async (file) => {
+    setServerErrors(null);
+    setError(null);
+    if (!file) return;
+    if (file.size > 2_000_000) return setError('That file is too big for a roster (2 MB max).');
+    setFileName(file.name);
+    setParsed(parseRosterCsv(await file.text()));
+  };
+
+  const doImport = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await rpc('import_roster', { p_rows: toImportRows(parsed.rows), p_deactivate_missing: deactivateMissing });
+      if (!r.ok) {
+        setServerErrors(r.errors);
+      } else {
+        setParsed(null);
+        setFileName('');
+        onDone(`Roster imported: ${r.inserted} added, ${r.updated} updated${r.deactivated ? `, ${r.deactivated} deactivated` : ''}.`);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(ROSTER_TEMPLATE)}`;
+  const bad = parsed ? parsed.rows.filter((r) => r.problems.length) : [];
+
+  return (
+    <section className="card stack">
+      <div className="card-head">
+        <div>
+          <h2>Import roster (CSV)</h2>
+          <span className="muted small">Columns: badge, name, role, email, home_station. Email is required for supervisors, admins and directors.</span>
+        </div>
+        <a className="btn btn-sm" href={template} download="roster-template.csv"><Download size={16} aria-hidden /> Template</a>
+      </div>
+      <label className="file-drop">
+        <Upload size={22} aria-hidden />
+        <span>{fileName || 'Choose a .csv file'}</span>
+        <input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} />
+      </label>
+      {error && <Notice kind="error">{error}</Notice>}
+      {parsed && (
+        <div className="stack">
+          {parsed.fileErrors.map((m) => <Notice key={m} kind="error">{m}</Notice>)}
+          <p><strong>{parsed.rows.length}</strong> rows read. {bad.length ? <span className="text-danger">{bad.length} need fixing.</span> : 'No problems found.'}</p>
+          {bad.length > 0 && (
+            <ul className="plain-list small">
+              {bad.slice(0, 50).map((r) => <li key={r.row}>Row {r.row} ({r.badge || 'no badge'}): {r.problems.join('; ')}</li>)}
+            </ul>
+          )}
+          {serverErrors && (
+            <Notice kind="error" title="Nothing was imported. Fix these rows and try again:">
+              <ul className="plain-list">{serverErrors.slice(0, 50).map((e, i) => <li key={i}>Row {e.row}: {e.message}</li>)}</ul>
+            </Notice>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={deactivateMissing} onChange={(e) => setDeactivateMissing(e.target.checked)} />
+            <span>Deactivate anyone who is not in this file (you stay active)</span>
+          </label>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-primary" disabled={busy || !parsed.ok} onClick={doImport}>{busy ? 'Importing…' : `Import ${parsed.rows.length} rows`}</button>
+            <button type="button" className="btn" onClick={() => { setParsed(null); setFileName(''); setServerErrors(null); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

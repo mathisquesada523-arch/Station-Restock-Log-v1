@@ -1,0 +1,5 @@
+# Only the settings this repo needs. The project itself is managed in the Supabase dashboard.
+[functions.admin-create-user]
+# The function checks the caller's session and admin.manage itself (works with the new
+# publishable/secret API keys, where gateway JWT checks can reject valid sessions).
+verify_jwt = false

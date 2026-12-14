@@ -1,0 +1,196 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Plus, Search, X } from 'lucide-react';
+import { rpc } from '../../lib/supabase.js';
+import { useAsync } from '../../lib/hooks.js';
+import { newSubmissionId } from '../../lib/device.js';
+import { matchesSearch } from '../../lib/usage.js';
+import { formatAge } from '../../lib/time.js';
+import { defaultSource, transferLines } from '../../lib/walkthrough.js';
+import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+
+// Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
+export default function Restock() {
+  const { id } = useParams();
+  const summary = useAsync(() => rpc('location_summary'), 'summary');
+  const needs = useAsync(() => rpc('open_needs', { p_location: id }), id);
+  const catalog = useAsync(() => rpc('public_items'), 'items');
+
+  const locations = useMemo(() => summary.data || [], [summary.data]);
+  const dest = locations.find((l) => l.location_id === id);
+  const [sourceChoice, setSourceChoice] = useState(null);
+  const source = sourceChoice ?? defaultSource(dest, locations);
+
+  const [qty, setQty] = useState({}); // need_id -> qty (default: remaining)
+  const [extras, setExtras] = useState([]); // { key, item_id, name, qty }
+  const [picking, setPicking] = useState(false);
+  const [note, setNote] = useState('');
+  const [submissionId, setSubmissionId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+
+  const needRows = (needs.data || []).map((n) => ({ ...n, qty: qty[n.need_id] ?? n.remaining }));
+  const rows = [...needRows.map((n) => ({ item_id: n.item_id, qty: n.qty, need_id: n.need_id })), ...extras];
+  const lines = transferLines(rows);
+  const touch = () => { setSubmissionId(null); setError(null); };
+
+  const send = async () => {
+    const sid = submissionId || newSubmissionId();
+    setSubmissionId(sid);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await rpc('record_transfer', {
+        p_from_location_id: source,
+        p_to_location_id: id,
+        p_lines: lines,
+        p_client_submission_id: sid,
+        p_note: note.trim() || null,
+      });
+      const left = needRows.filter((n) => n.remaining - (n.qty || 0) > 0).length;
+      setDone({ ...r, left, from: locations.find((l) => l.location_id === source)?.name });
+      setQty({});
+      setExtras([]);
+      setSubmissionId(null);
+      needs.reload();
+      summary.reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if ((summary.loading && !summary.data) || (needs.loading && !needs.data)) return <Loading />;
+  const loadError = summary.error || needs.error;
+  if (loadError && !needs.data) return <Notice kind="error">{loadError}</Notice>;
+
+  const name = dest?.name || 'Station';
+  if (dest?.type === 'hub') {
+    return <Notice kind="info" title="The hub is restocked by deliveries">Receiving deliveries comes in the next update.</Notice>;
+  }
+
+  if (done) {
+    return (
+      <div className="stack-lg narrow">
+        <Notice kind="ok" title="Restock saved">
+          {done.duplicate ? 'This restock was already saved.' : `${done.lines} line${done.lines === 1 ? '' : 's'} moved from ${done.from} to ${name}.`}
+          {done.left > 0 && ` ${done.left} need${done.left === 1 ? ' is' : 's are'} still partly open.`}
+        </Notice>
+        {done.source_negative?.length > 0 && (
+          <Notice kind="warn" title={`${done.from} now shows below zero`}>
+            {done.source_negative.map((n) => `${n.name} (${n.on_hand})`).join(', ')}. Nothing was blocked: count these at {done.from} when you can.
+          </Notice>
+        )}
+        <Link to={`/stations/${id}`} className="btn btn-primary btn-xl">Back to {name}</Link>
+        <Link to="/needs" className="btn btn-xl">All needs</Link>
+        <button type="button" className="btn" onClick={() => setDone(null)}>Restock more</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack restock">
+      <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
+      <PageHeader title={`Restock ${name}`} sub="Enter what you actually brought. Anything less stays open on the Needs list." />
+
+      <label className="field">
+        <span>Taking stock from</span>
+        <select value={source || ''} onChange={(e) => { touch(); setSourceChoice(e.target.value || null); }}>
+          <option value="">Pick a location…</option>
+          {locations.filter((l) => l.location_id !== id).map((l) => (
+            <option key={l.location_id} value={l.location_id}>{l.name}{l.type === 'hub' ? '' : ` (${l.type})`}</option>
+          ))}
+        </select>
+      </label>
+
+      {needRows.length === 0 && extras.length === 0 && (
+        <EmptyState title={`No open needs at ${name}`}>Do a walkthrough first, or add items below.</EmptyState>
+      )}
+
+      {needRows.length > 0 && (
+        <>
+          <div className="row-wrap">
+            <button type="button" className="btn" onClick={() => { touch(); setQty({}); }}>Fill all</button>
+            <button type="button" className="btn" onClick={() => { touch(); setQty(Object.fromEntries(needRows.map((n) => [n.need_id, 0]))); }}>Clear all</button>
+          </div>
+          <ul className="item-list">
+            {needRows.map((n) => (
+              <li key={n.need_id} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
+                <div className="item-name static">
+                  <span>{n.item_name}</span>
+                  <span className="muted small">
+                    Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''} · asked {formatAge(n.created_at)} ago
+                    {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
+                  </span>
+                </div>
+                <Stepper value={n.qty} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.need_id]: v })); }} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {extras.length > 0 && (
+        <section className="stack-sm">
+          <h2 className="section-title">Extra items (no need entered)</h2>
+          <ul className="item-list">
+            {extras.map((x) => (
+              <li key={x.key} className="item-row on">
+                <div className="item-name static">
+                  <span>{x.name}</span>
+                  <button type="button" className="link-btn small" onClick={() => { touch(); setExtras((e) => e.filter((y) => y.key !== x.key)); }}>Remove</button>
+                </div>
+                <Stepper value={x.qty} label={`quantity of ${x.name}`} onChange={(v) => { touch(); setExtras((e) => e.map((y) => (y.key === x.key ? { ...y, qty: v } : y))); }} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <button type="button" className="btn" onClick={() => setPicking(true)}><Plus size={20} aria-hidden /> Add an item</button>
+
+      <div className="submit-bar">
+        {error && <Notice kind="error">{error}</Notice>}
+        <label className="field small">
+          <span>Note (optional)</span>
+          <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-primary btn-xl" disabled={busy || !source || lines.length === 0} onClick={send}>
+          {busy ? 'Saving…' : !source ? 'Pick where the stock comes from' : lines.length === 0 ? 'Nothing to restock' : `Restock ${lines.length} item${lines.length === 1 ? '' : 's'}`}
+        </button>
+      </div>
+
+      <ItemPicker open={picking} items={catalog.data || []} onClose={() => setPicking(false)}
+        onPick={(item) => {
+          touch();
+          setExtras((e) => [...e, { key: `${item.id}-${Date.now()}`, item_id: item.id, name: item.name, qty: 1 }]);
+          setPicking(false);
+        }} />
+    </div>
+  );
+}
+
+function ItemPicker({ open, items, onClose, onPick }) {
+  const [q, setQ] = useState('');
+  const shown = items.filter((i) => matchesSearch(i, q)).slice(0, 40);
+  return (
+    <Modal open={open} onClose={onClose} title="Add an item"
+      actions={<button type="button" className="btn" onClick={onClose}><X size={18} aria-hidden /> Close</button>}>
+      <div className="search-row">
+        <Search size={20} aria-hidden className="search-icon" />
+        <input type="search" className="search" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+      </div>
+      <ul className="plain-list picker-list">
+        {shown.map((i) => (
+          <li key={i.id}>
+            <button type="button" className="row-link" onClick={() => onPick(i)}>
+              <span>{i.name} <span className="muted small">· {i.category}</span></span>
+              <Plus size={20} aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}

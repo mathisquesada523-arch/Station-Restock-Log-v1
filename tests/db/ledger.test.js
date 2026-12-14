@@ -75,7 +75,6 @@ describe('on-hand from the ledger', () => {
   test('partial restock leaves the remainder open, the second fill closes it', async () => {
     const i = item();
     await walk(L.station[32], [{ item_id: i, need: 10 }]);
-    let needs = (await call(db, sup, 'open_needs', [L.station[32]])).value;
     const n = (await as(db, sup, 'select * from public.open_needs($1) where item_id = $2', [L.station[32], i])).rows[0];
     expect(n.remaining).toBe(10);
     await transfer(L.station[31], L.station[32], [{ item_id: i, qty: 6, need_id: n.need_id }]);
@@ -85,7 +84,6 @@ describe('on-hand from the ledger', () => {
     await transfer(L.station[31], L.station[32], [{ item_id: i, qty: 4, need_id: n.need_id }]);
     after = (await as(db, sup, 'select * from public.open_needs($1) where item_id = $2', [L.station[32], i])).rows;
     expect(after).toHaveLength(0);
-    needs = null;
   });
 
   test('over-filling a need closes it without error and stock still lands', async () => {

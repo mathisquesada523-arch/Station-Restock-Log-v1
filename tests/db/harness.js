@@ -26,7 +26,7 @@ export async function freshDb() {
     try {
       await db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
     } catch (error) {
-      throw new Error(`Migration ${file} failed: ${error.message}`);
+      throw new Error(`Migration ${file} failed: ${error.message}`, { cause: error });
     }
   }
   return db;

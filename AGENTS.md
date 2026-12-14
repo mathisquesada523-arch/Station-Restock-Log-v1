@@ -4,25 +4,28 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Building Slices A, B and C. Mid Slice A.**
+**v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Slices A, B and C front end built and committed. Live database half-migrated: resume at step 1 below.**
 Owner approved everything at Gate 1: the new Supabase project, the npm packages, pushing `rebuild-v2`, and Netlify branch deploys. Pro vs free was not chosen, so the default is free plus a keep-alive (no money spent).
-- **Done:**
-  - New Supabase project **`restock-v2`**, id `jkyelquzbxkfhxqqwnpy`. Free, us-east-1, empty: no migrations applied yet.
-  - Installed `react-router-dom`, `papaparse`, `qrcode`, `vitest` and `@electric-sql/pglite`. Removed `framer-motion`.
-  - Migrations in `supabase/migrations/2026121400{0100..0500}`: schema, functions, RLS, seed base, and the item seed from `scripts/generate-seed-items.mjs`.
-  - Tests: `npm run test:db` passes 28 ledger, PAR and EMT tests, plus the 180-cell access matrix. The harness is in `tests/db/harness.js`.
+- **Done (all local, nothing pushed):**
+  - Supabase project **`restock-v2`**, id `jkyelquzbxkfhxqqwnpy` (free, us-east-1).
+  - **Live migrations applied so far:** `v2_schema`, `v2_functions`, `v2_rls` (files 0100, 0200, 0300). **NOT yet applied: 0400 seed base, 0500 seed items.** The live DB has tables, functions and RLS but no org, regions, stations, items or settings yet.
+  - Front end for Slices A, B and C (`src/`): router (`src/App.jsx`), auth with forced password change, role routing by permission (`src/lib/nav.js`, `RequireAccess`), dark mode, feedback button in the header, roster CSV import + People screen, EMT usage log (`/log`), FTO My station (`/stock`), Stations, station stock, Walkthrough (counts/needs, recount confirm), Needs, Restock (full/partial), Review (flagged list + voids).
+  - Edge Function `supabase/functions/admin-create-user` (create/reset sign-in, temp password; `verify_jwt = false`, checks the caller itself). Not deployed yet.
+  - Keep-alive `.github/workflows/keep-alive.yml` (needs repo secrets `RESTOCK_SUPABASE_URL`, `RESTOCK_SUPABASE_PUBLISHABLE_KEY`), `netlify.toml`, `public/_redirects`, PWA manifest, `.env.example`.
+  - Checks: `npm run lint` clean, `npm run build` OK, `npm test` 49 passed (DB + unit tests in `tests/unit`).
 - **Next, in order:**
-  1. Slice A front end: app shell, router, auth (sign-in, forced password change), role routing, dark mode, the feedback button, and roster CSV import. Remove the legacy `src/App.jsx` UI. Supabase config comes from `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-  2. Edge Function `admin-create-user` (OQ-11), plus a keep-alive GitHub Action (OQ-10).
-  3. Run lint, build and test, commit Slice A, update `PROGRESS.md`.
-  4. Slice B: the EMT usage log. Slice C: walkthrough, Needs, restock (full and partial), and the review/void list. Commit after each.
-  5. Apply the migrations to `jkyelquzbxkfhxqqwnpy` and run the live RLS check. Push `rebuild-v2`, set up the Netlify branch deploy and env vars. Then stop at Gate 2 with the report.
+  1. Apply `supabase/migrations/20261214000400_v2_seed_base.sql` then `...0500_v2_seed_items.sql` to `jkyelquzbxkfhxqqwnpy` (Supabase connector `apply_migration`, names `v2_seed_base`, `v2_seed_items`, paste the file text exactly).
+  2. Verify live = local: compare `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace order by 1` and item count (140, 99 active? check) against PGlite. Run `get_advisors` (security).
+  3. Deploy the Edge Function `admin-create-user` with `verify_jwt: false`. Confirm `SUPABASE_ANON_KEY` is set in its env.
+  4. Create `.env.local` with the v2 URL and publishable key (`get_publishable_keys`), run the dev server, click through as anon (EMT log). Signed-in checks need the owner's bootstrap admin (below).
+  5. Run the live RLS check (TEST-PLAN §2 live), push `rebuild-v2`, set up the Netlify branch deploy + env vars. Update `PROGRESS.md`, then stop at Gate 2 with the report.
 - **Owner bootstrap, later:** create your own login in Supabase Authentication, then run `select public.bootstrap_first_admin('<your email>', '<your name>');` in the SQL editor. Turn off public sign-ups.
 
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
 
+- Dec 14, 2026: v2 Slices A, B and C front end built (one commit), lint/build/49 tests green. Live migrations 0100 to 0300 applied to `restock-v2`; seeds 0400 and 0500 still to apply. Legacy `src/App.jsx` UI removed from this branch.
 - Dec 14, 2026: v2 Gate 1 approved.
   - Created the Supabase project `restock-v2` and installed the packages.
   - Wrote the v2 migrations (ledger, PAR, validated write functions, RLS, and seed data: 140 items, 41 of them durable and inactive).

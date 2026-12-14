@@ -2,9 +2,9 @@
 
 Last updated: Dec 14, 2026. Branch: `rebuild-v2`. The legacy app is tagged `legacy-v1`, and `main` still runs the live legacy site.
 
-## Status: Gate 1 APPROVED. Building Slice A (database done and tested; front end next)
+## Status: Gate 1 APPROVED. Slices A, B, C front end built locally; live DB partly migrated (seeds pending)
 
-See **Next step** in `AGENTS.md` for the exact plan. To test: `npm.cmd run test:db`.
+See **Next step** in `AGENTS.md` for the exact plan. To test: `npm.cmd test` (DB + unit), `npm.cmd run lint`, `npm.cmd run build`. To run v2 locally: copy `.env.example` to `.env.local`, fill in the v2 URL and publishable key, then `npm.cmd run dev`.
 
 ## Gate 1 record
 

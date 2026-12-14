@@ -1,0 +1,12 @@
+{
+  "name": "Restock",
+  "short_name": "Restock",
+  "description": "Log supplies used and keep stations stocked.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0b5cad",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

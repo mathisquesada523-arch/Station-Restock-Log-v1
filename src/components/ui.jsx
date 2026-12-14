@@ -1,0 +1,119 @@
+import { useEffect, useRef } from 'react';
+import { Minus, Plus, TriangleAlert, CircleCheck } from 'lucide-react';
+
+export function Notice({ kind = 'info', children, title }) {
+  if (!children && !title) return null;
+  const Icon = kind === 'ok' ? CircleCheck : kind === 'info' ? null : TriangleAlert;
+  return (
+    <div className={`notice notice-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
+      {Icon && <Icon aria-hidden size={20} />}
+      <div>
+        {title && <strong className="notice-title">{title}</strong>}
+        {children && <div>{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Loading({ label = 'Loading…' }) {
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden /> {label}
+    </div>
+  );
+}
+
+export function PageHeader({ title, sub, children }) {
+  return (
+    <div className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="muted">{sub}</p>}
+      </div>
+      {children && <div className="page-header-actions">{children}</div>}
+    </div>
+  );
+}
+
+// Big −/+ stepper with a typed value in the middle. `value` null means "blank".
+export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBlank = false, size = 'lg' }) {
+  const v = value ?? (allowBlank ? null : 0);
+  const set = (n) => {
+    if (n === null) return onChange(null);
+    onChange(Math.max(min, Math.min(max, n)));
+  };
+  return (
+    <div className={`stepper stepper-${size}`}>
+      <button type="button" className="step-btn" aria-label={`Less ${label}`}
+        onClick={() => set(v === null ? min : Math.max(min, v - 1))} disabled={v === null ? false : v <= min}>
+        <Minus size={22} aria-hidden />
+      </button>
+      <input
+        className="step-input"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        aria-label={label}
+        value={v === null ? '' : String(v)}
+        placeholder={allowBlank ? '–' : '0'}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const raw = e.target.value.replace(/[^0-9]/g, '');
+          if (raw === '') return set(allowBlank ? null : 0);
+          set(parseInt(raw, 10));
+        }}
+      />
+      <button type="button" className="step-btn" aria-label={`More ${label}`}
+        onClick={() => set(v === null ? 1 : v + 1)} disabled={v !== null && v >= max}>
+        <Plus size={22} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+// Native <dialog> as a modal. `open` controls it; Escape/backdrop call onClose.
+export function Modal({ open, onClose, title, children, actions }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className="modal"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose?.();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose?.();
+      }}
+      aria-labelledby="modal-title"
+    >
+      <div className="modal-body">
+        {title && <h2 id="modal-title">{title}</h2>}
+        {children}
+        {actions && <div className="modal-actions">{actions}</div>}
+      </div>
+    </dialog>
+  );
+}
+
+export function Badge({ kind = 'neutral', children, title }) {
+  return (
+    <span className={`badge badge-${kind}`} title={title}>
+      {children}
+    </span>
+  );
+}
+
+export function EmptyState({ title, children }) {
+  return (
+    <div className="empty">
+      <strong>{title}</strong>
+      {children && <div className="muted">{children}</div>}
+    </div>
+  );
+}
