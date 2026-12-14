@@ -5,7 +5,8 @@
 //   ("Badge 70123") so every action is still recorded under the badge that did it.
 // Replace this with individual email + password sign-ins before real use.
 //
-// The PIN is read from the function secret TEST_PIN, never from Git or the browser.
+// Only a SHA-256 hash of the PIN is stored, in the locked table public.test_login
+// (no policies, no grants; only this function's service key reads it). Never in Git.
 // Each sign-in sets a fresh random password on that badge's own sign-in account and
 // returns a normal Supabase session, so RLS and permissions work exactly as usual.
 //
@@ -30,6 +31,11 @@ function randomPassword(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Constant-time string compare, so the PIN can't be guessed by timing.
 function sameText(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a);
@@ -46,8 +52,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const testPin = Deno.env.get('TEST_PIN');
-  if (!url || !anonKey || !serviceKey || !testPin) return reply(500, { error: 'The server is missing its settings.' });
+  if (!url || !anonKey || !serviceKey) return reply(500, { error: 'The server is missing its settings.' });
 
   let body: { badge?: unknown; pin?: unknown };
   try {
@@ -58,9 +63,11 @@ Deno.serve(async (req) => {
   const badge = String(body.badge ?? '').trim();
   const pin = String(body.pin ?? '').trim();
   if (!BADGE.test(badge)) return reply(400, { error: 'Enter your 5-digit badge number (70001 to 70999).' });
-  if (!sameText(pin, testPin)) return reply(401, { error: 'Wrong PIN.' });
-
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const { data: setting } = await admin.from('test_login').select('pin_sha256').maybeSingle();
+  if (!setting?.pin_sha256) return reply(503, { error: 'Badge sign-in is turned off.' });
+  if (!sameText(await sha256Hex(pin), setting.pin_sha256)) return reply(401, { error: 'Wrong PIN.' });
 
   // 1. Find or add the roster row for this badge.
   const { data: found, error: findErr } = await admin

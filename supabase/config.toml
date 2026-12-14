@@ -6,5 +6,5 @@ verify_jwt = false
 
 [functions.pin-login]
 # Testing-phase badge + PIN sign-in. Callers are signed out by definition, so no JWT check;
-# the function checks the badge format and the shared PIN (secret TEST_PIN) itself.
+# the function checks the badge format and the shared PIN (hash in public.test_login) itself.
 verify_jwt = false
