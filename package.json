@@ -17,7 +17,6 @@
     "@supabase/supabase-js": "^2.106.0",
     "lucide-react": "^1.16.0",
     "papaparse": "^5.7.1",
-    "qrcode": "^1.5.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.18.7"

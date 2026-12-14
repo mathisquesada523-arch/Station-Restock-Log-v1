@@ -1,26 +1,15 @@
 // The one Supabase client. Config comes from env vars only; the publishable key is
 // public by design (RLS protects the data). No service keys ever live in the client.
 import { createClient } from '@supabase/supabase-js';
-import { createMockClient } from '../dev/mockSupabase.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-// DEV ONLY preview data: ?mock=admin (signed in) or ?mock=crew (signed out); ?mock=0 turns it off.
-const mockMode = (() => {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return null;
-  const asked = new URLSearchParams(window.location.search).get('mock');
-  if (asked === '0') window.sessionStorage.removeItem('restock.mock');
-  else if (asked) window.sessionStorage.setItem('restock.mock', asked === '1' ? 'admin' : asked);
-  return window.sessionStorage.getItem('restock.mock');
-})();
-export const configured = Boolean(mockMode) || Boolean(url && key);
+export const configured = Boolean(url && key);
 
 // Sessions live in sessionStorage: a reload keeps you signed in, closing the tab or
 // app signs you out. Safer on shared station tablets than a long-lived login.
-export const supabase = import.meta.env.DEV && mockMode
-  ? createMockClient(mockMode)
-  : configured
+export const supabase = configured
   ? createClient(url, key, {
       auth: {
         storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
