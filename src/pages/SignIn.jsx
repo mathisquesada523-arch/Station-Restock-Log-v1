@@ -52,7 +52,7 @@ export default function SignIn() {
 
   return (
     <div className="narrow stack-lg">
-      <PageHeader title="Staff sign in" sub="EMTs don't need to sign in to log supplies." />
+      <PageHeader title="Sign in" sub="You can log supplies without signing in." />
       {status === 'not_rostered' && (
         <Notice kind="error" title="This sign-in is not on the roster">Ask an admin to add you.</Notice>
       )}

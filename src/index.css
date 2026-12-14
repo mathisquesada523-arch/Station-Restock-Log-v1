@@ -123,6 +123,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn:hover { background: var(--surface-2); }
 .topbar .icon-btn { color: #e3eef1; }
 .topbar .icon-btn:hover { background: #254651; color: #fff; }
+.topbar .topbar-signin { border: 1px solid #63808a; border-radius: 6px; font-weight: 600; white-space: nowrap; }
 .icon-btn-label { display: none; }
 @media (min-width: 640px) { .icon-btn-label { display: inline; } }
 
@@ -144,7 +145,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab-log:hover { color: var(--primary-ink); background: var(--primary-hover); }
 .tab-log.on { box-shadow: 0 0 0 3px var(--primary-soft); }
 .tabs-staff { display: flex; flex-wrap: wrap; gap: 0 2px; align-items: center; min-width: 0; }
-.tabs-lock { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding-right: 4px; white-space: nowrap; }
 .tab-staff { min-height: 44px; padding: 0 10px; font-size: 0.9rem; gap: 6px; }
 .tabs-who { padding: 0 8px; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
 @media (max-width: 639px) {
@@ -152,7 +152,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .tabs-inner:has(.tabs-staff .tab-staff:nth-of-type(3)) .tabs-staff {
     flex-basis: 100%; border-top: 1px solid var(--border);
   }
-  .tabs-staff .tabs-lock { padding-inline: 4px; }
   .tab-staff { padding-inline: 8px; }
 }
 

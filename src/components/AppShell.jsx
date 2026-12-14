@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { ClipboardList, Lock, LogIn, LogOut, Monitor, Moon, Package, Sun } from 'lucide-react';
+import { ClipboardList, LogIn, LogOut, Monitor, Moon, Package, Sun } from 'lucide-react';
 import FeedbackButton from './FeedbackButton.jsx';
-import { ROLE_LABELS, useAuth } from '../auth/context.js';
+import { useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
 import { configured } from '../lib/supabase.js';
 import { Notice } from './ui.jsx';
@@ -44,11 +44,16 @@ export default function AppShell() {
             >
               <ThemeIcon size={22} aria-hidden />
             </button>
-            {signedIn && (
+            {signedIn || status === 'not_rostered' ? (
               <button type="button" className="icon-btn" onClick={signOut} title="Sign out" aria-label="Sign out">
                 <LogOut size={22} aria-hidden />
                 <span className="icon-btn-label">Sign out</span>
               </button>
+            ) : status === 'signed_out' && (
+              <NavLink to="/signin" className="icon-btn topbar-signin">
+                <LogIn size={18} aria-hidden />
+                Sign in
+              </NavLink>
             )}
           </div>
         </div>
@@ -64,22 +69,12 @@ export default function AppShell() {
               </NavLink>
             ))}
           </div>
-          <div className="tabs-staff" role="group" aria-label="Supervisor and admin screens">
-            <span className="tabs-lock" title="Supervisors and admins only">
-              <Lock size={16} aria-hidden />
-              <span className="tabs-lock-label">{signedIn ? (ROLE_LABELS[profile?.role] || 'Staff') : 'Supervisor'}</span>
-            </span>
-            {signedIn ? staff.map((n) => (
+          {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Staff navigation">
+            {staff.map((n) => (
               <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}>{n.label}</NavLink>
-            )) : (
-              <NavLink to="/signin" className={tabClass('tab tab-staff')}>
-                <LogIn size={16} aria-hidden /> Sign in
-              </NavLink>
-            )}
-            {signedIn && (
-              <span className="tabs-who" title={profile?.display_name}>{profile?.display_name}</span>
-            )}
-          </div>
+            ))}
+            <span className="tabs-who" title={profile?.display_name}>{profile?.display_name}</span>
+          </div>}
         </div>
       </nav>
 

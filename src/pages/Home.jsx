@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardList, LogIn } from 'lucide-react';
+import { ChevronRight, ClipboardList } from 'lucide-react';
 import { useAuth } from '../auth/context.js';
 import { PageHeader } from '../components/ui.jsx';
 import { NAV } from '../lib/nav.js';
@@ -31,7 +31,7 @@ export default function Home() {
         <ChevronRight size={28} aria-hidden />
       </Link>
 
-      {signedIn ? (
+      {links.length > 0 && (
         <section className="stack">
           <h2 className="section-title">Staff workspace</h2>
           <div className="card-list">
@@ -46,14 +46,6 @@ export default function Home() {
             ))}
           </div>
         </section>
-      ) : (
-        <Link to="/signin" className="row-link">
-          <span>
-            <strong>Staff sign in</strong>
-            <span className="muted small">FTOs, supervisors, admins and directors</span>
-          </span>
-          <LogIn size={22} aria-hidden />
-        </Link>
       )}
     </div>
   );

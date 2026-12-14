@@ -71,3 +71,7 @@ Needs labels negative ledger totals as below-zero stock balances and shows the a
 ### App-wide visual refresh
 
 Restock now uses a dark slate header, restrained teal actions, grouped activity rows, consistent control surfaces, and wrapping staff navigation. Crew logging remains the primary entry point. Visually checked the local home and crew entry at 375 px, regional load and station drop-offs in the read-only sample, and sample Activity at 1280 px. Lint, build, and all 139 offline tests passed. Signed-in mobile navigation and PAR still need a walkthrough with the owner's session.
+
+### Sign-in navigation
+
+Home and the staff tab strip no longer duplicate the sign-in link or show role labels. The right side of the top bar has a single Sign in action, with Sign out for active sessions. Staff navigation still uses the existing permissions. Build, lint, and 139 offline tests passed during the change.
