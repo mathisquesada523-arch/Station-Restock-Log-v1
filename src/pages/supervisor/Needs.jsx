@@ -1,137 +1,102 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Truck } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
-import { Badge, EmptyState, Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { EmptyState, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 
-// What each station needs: PAR minus on hand (EMT usage lowers on hand), or what a
-// walkthrough asked for, whichever is more. Grouped region -> station -> items.
+const REGIONS = ['West', 'South', 'Central', 'Bayshore'];
+
 export default function Needs({ sampleRows }) {
   const { can } = useAuth();
   const needs = useAsync(() => sampleRows ?? rpc('station_needs'), sampleRows ?? 'station-needs');
-  const regions = useMemo(() => rollupNeeds(needs.data), [needs.data]);
-  const [regionFilter, setRegionFilter] = useState('all');
-  const [showTotals, setShowTotals] = useState({});
-
-  const shown = regions.filter((r) => regionFilter === 'all' || r.name === regionFilter);
-  const totalNeeded = regions.reduce((s, r) => s + r.needed, 0);
-  const totalChecks = regions.reduce((s, r) => s + r.checks, 0);
+  const [params, setParams] = useSearchParams();
+  const [checksOpen, setChecksOpen] = useState(false);
+  const selected = params.get('region');
+  const tab = params.get('view') === 'stops' ? 'stops' : 'load';
+  const groups = rollupNeeds(needs.data);
+  const region = groups.find((group) => group.name === selected);
+  const regionNames = [...new Set([...REGIONS, ...groups.map((group) => group.name)])];
+  const title = (name) => REGIONS.includes(name) ? `Region ${REGIONS.indexOf(name) + 1} · ${name}` : name;
+  const hasChecks = Boolean(region?.checks);
+  const stops = (region?.stations ?? []).filter((station) => station.needed > 0);
 
   return (
     <div className="stack-lg">
-      <PageHeader title="Restock needs" sub="See what to load for each region and where to drop it off.">
+      <PageHeader title={selected ? title(selected) : 'Restock needs'}
+        sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
         <button type="button" className="btn" onClick={needs.reload}>Refresh</button>
       </PageHeader>
       {needs.error && <Notice kind="error">{needs.error}</Notice>}
-      {needs.loading && !needs.data && <Loading />}
-
-      {totalChecks > 0 && (
-        <Notice kind="warn" title={`${totalChecks} stock count${totalChecks === 1 ? ' needs' : 's need'} verification`}>
-          Open a flagged item below to see why its recorded stock is below zero.
-        </Notice>
-      )}
-
-      {needs.data && regions.length === 0 && (
-        <EmptyState title="Nothing needed right now">Every station is at PAR, or no PAR is set yet.{can('admin.manage') && <> <Link to="/admin/par">Set PAR levels</Link>.</>}</EmptyState>
-      )}
-
-      {regions.length > 1 && (
-        <div className="chips" role="radiogroup" aria-label="Region">
-          {[['all', `All (${totalNeeded})`], ...regions.map((r) => [r.name, `${r.name} (${r.needed})`])].map(([v, l]) => (
-            <button key={v} type="button" role="radio" aria-checked={regionFilter === v} className={regionFilter === v ? 'chip on' : 'chip'} onClick={() => setRegionFilter(v)}>{l}</button>
-          ))}
+      {!needs.data && !needs.error && <Loading />}
+      {needs.data && !selected && (
+        <div className="card-list">
+          {regionNames.map((name) => {
+            const group = groups.find((entry) => entry.name === name);
+            const stationCount = group?.stations.filter((station) => station.needed > 0).length ?? 0;
+            return <Link className="row-link" key={name} to={`?region=${encodeURIComponent(name)}`}>
+              <span className="stack-xs">
+                <strong>{title(name)}</strong>
+                <span className="muted small">
+                  {stationCount ? `${group.totals.length} supply lines · ${stationCount} stop${stationCount === 1 ? '' : 's'}` : 'No quantities calculated'}
+                  {group?.checks > 0 && ` · ${group.checks} count discrepancies`}
+                </span>
+              </span>
+              <span aria-hidden>›</span>
+            </Link>;
+          })}
         </div>
       )}
-
-      {shown.map((region) => (
-        <section key={region.name} className="stack" aria-label={`${region.name} region`}>
+      {needs.data && selected && <>
+        <Link className="back-link" to="/needs">← All regions</Link>
+        <div className="segmented" role="group" aria-label="Regional restock view">
+          {[['load', 'Freehold load list'], ['stops', 'Station drop-offs']].map(([value, label]) =>
+            <button className={tab === value ? 'seg on' : 'seg'} type="button" key={value}
+              aria-pressed={tab === value} onClick={() => setParams({ region: selected, view: value })}>{label}</button>)}
+        </div>
+        {stops.length === 0 && <EmptyState title="No quantities calculated for this region">
+          Supplies appear when a station has an open request or falls below a stock target.
+        </EmptyState>}
+        {tab === 'load' && stops.length > 0 && (
+          <section className="card stack-sm" aria-label="Freehold load list">
+            <h2>Load at Freehold</h2>
+            <ul className="plain-list">
+              {region.totals.map((item) => <li key={item.item_id} className="need-row">
+                <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
+                <strong>{item.needed}</strong>
+                <details className="stock-explanation small">
+                  <summary>Station quantities</summary>
+                  <ul className="plain-list">
+                    {stops.flatMap((station) => station.items
+                      .filter((row) => row.item_id === item.item_id && row.needed > 0)
+                      .map((row) => <li key={station.id}>{station.name}: {row.needed}</li>))}
+                  </ul>
+                </details>
+              </li>)}
+            </ul>
+          </section>
+        )}
+        {tab === 'stops' && stops.map((station) => <section key={station.id} className="card stack-sm">
           <div className="card-head">
-            <div>
-              <h2>{region.name}</h2>
-              <span className="muted small">
-                {region.needed} to bring · {region.stations.filter((s) => s.needed > 0).length} station{region.stations.filter((s) => s.needed > 0).length === 1 ? '' : 's'}
-                {region.checks > 0 && ` · ${region.checks} to check`}
-              </span>
-            </div>
-            {region.totals.length > 0 && (
-              <button type="button" className="btn btn-sm" aria-expanded={Boolean(showTotals[region.name])}
-                onClick={() => setShowTotals((t) => ({ ...t, [region.name]: !t[region.name] }))}>
-                {showTotals[region.name] ? 'Hide load list' : 'View load list'}
-              </button>
-            )}
+            <h2>{station.name}</h2>
+            {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
-
-          {showTotals[region.name] && (
-            <div className="card stack-sm">
-              <strong>{region.name}: total to load</strong>
-              <ul className="plain-list">
-                {region.totals.map((t) => (
-                  <li key={t.item_id} className="need-row">
-                    <span>{t.item_name}<div className="muted small">{t.category}{t.pack_note ? ` · ${t.pack_note}` : ''} · {t.stations} station{t.stations === 1 ? '' : 's'}</div></span>
-                    <span className="need-qty"><strong>{t.needed}</strong></span>
-                    <details className="stock-explanation small">
-                      <summary>Station quantities</summary>
-                      <ul className="plain-list">
-                        {region.stations.flatMap((station) => station.items
-                          .filter((row) => row.item_id === t.item_id && row.needed > 0)
-                          .map((row) => <li key={station.id}>{station.name}: {row.needed}</li>))}
-                      </ul>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {region.stations.map((st) => (
-            <div key={st.id} className="card stack-sm">
-              <div className="card-head">
-                <div>
-                  <h3>{st.name} {st.type === 'main' && <Badge>Main</Badge>}</h3>
-                  <span className="muted small">
-                    {st.needed > 0 ? `${st.items.filter((i) => i.needed > 0).length} item${st.items.filter((i) => i.needed > 0).length === 1 ? '' : 's'} · ${st.needed} to bring` : 'Nothing to bring'}
-                    {st.checks > 0 && ` · ${st.checks} to check`}
-                  </span>
-                </div>
-                {can('walkthrough.write') && (
-                  <span className="row-wrap">
-                    {st.checks > 0 && <Link to={`/stations/${st.id}/walkthrough`} className="btn btn-sm">Verify stock</Link>}
-                    {st.needed > 0 && <Link to={`/stations/${st.id}/restock`} className="btn btn-sm btn-primary"><Truck size={16} aria-hidden /> Record restock</Link>}
-                  </span>
-                )}
-              </div>
-              <ul className="plain-list">
-                {st.items.map((r) => (
-                  <li key={r.item_id} className="need-row">
-                    <span>
-                      <strong>{r.item_name}</strong>
-                      {r.pack_note && <span className="muted small"> · {r.pack_note}</span>}
-                      <div className="muted small">
-                        {r.par_set ? `On hand ${r.on_hand} of PAR ${r.par}` : `On hand ${r.on_hand} · PAR not set`}
-                        {r.requested > 0 && ` · ${r.requested} requested`}
-                      </div>
-                      {r.check_flag && (
-                        <details className="stock-explanation small">
-                          <summary>Why verify stock?</summary>
-                          <p>Recorded usage or transfers exceed the stock recorded here. Count what is physically on the shelf before relying on this number.</p>
-                          {can('walkthrough.write') && <Link to={`/stations/${st.id}/walkthrough`}>Open station count</Link>}
-                          {!r.par_set && can('admin.manage') && <> · <Link to="/admin/par">Set a stock target</Link></>}
-                        </details>
-                      )}
-                    </span>
-                    <span className="need-qty">
-                      {r.needed > 0 && <strong>{r.needed} to bring</strong>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ))}
+          <ul className="plain-list">
+            {station.items.filter((item) => item.needed > 0).map((item) => <li key={item.item_id} className="need-row">
+              <span>{item.item_name}</span><strong>{item.needed}</strong>
+            </li>)}
+          </ul>
+        </section>)}
+        {hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
+          <summary>{region.checks} item{region.checks === 1 ? '' : 's'} with a count discrepancy</summary>
+          <p className="muted small">More stock was logged out than was recorded in. Count what is physically on the shelf. A negative balance can make a suggested restock quantity too high.</p>
+          {region.stations.filter((station) => station.checks > 0).map((station) => <div className="need-row" key={station.id}>
+            <span><strong>{station.name}</strong><div className="muted small">{station.items.filter((item) => item.check_flag).map((item) => item.item_name).join(', ')}</div></span>
+            {can('walkthrough.write') && <Link to={`/stations/${station.id}/walkthrough`}>Count shelves</Link>}
+          </div>)}
+        </details>}
+      </>}
     </div>
   );
 }

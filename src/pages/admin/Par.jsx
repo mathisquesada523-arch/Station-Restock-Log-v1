@@ -23,6 +23,9 @@ async function loadBase() {
 
 export default function Par() {
   const base = useAsync(loadBase, 'par-base');
+  const templates = useAsync(() => query((sb) => sb.from('par_templates').select('id, name, lines').order('name')), 'par-templates');
+  const [templateName, setTemplateName] = useState('');
+  const [templateId, setTemplateId] = useState('');
   const [locId, setLocId] = useState('');
   const overrides = useAsync(
     async () => ({
@@ -62,6 +65,33 @@ export default function Par() {
     setMessage(null);
     setError(null);
     setEditing(Object.fromEntries(items.map((i) => [i.id, saved[i.id] === undefined ? '' : String(saved[i.id])])));
+  };
+
+  const saveTemplate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await rpc('admin_save_par_template', { p_name: templateName.trim(), p_location_id: locId });
+      setTemplateId(id);
+      setMessage(`Saved template: ${templateName.trim()}.`);
+      setTemplateName('');
+      templates.reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewTemplate = () => {
+    const template = templates.data?.find((entry) => entry.id === templateId);
+    if (!template) return;
+    const targets = new Map(template.lines.map((line) => [line.item_id, line.par]));
+    setEditing(Object.fromEntries(items.map((item) => [
+      item.id, String(targets.get(item.id) ?? saved[item.id] ?? ''),
+    ])));
+    setMessage(`Review ${template.name} for ${loc.name}. Save to apply the changes.`);
+    setError(null);
   };
 
   const save = async () => {
@@ -119,6 +149,24 @@ export default function Par() {
           {error && <Notice kind="error">{error}</Notice>}
           {invalid.length > 0 && <Notice kind="warn">PAR must be a whole number from 0 to 100000, or blank.</Notice>}
           {overrides.error && <Notice kind="error">{overrides.error}</Notice>}
+          {loc.type !== 'hub' && !editing && (
+            <section className="card stack-sm">
+              <h2>PAR templates</h2>
+              {templates.error ? <p className="muted small">Shared templates are unavailable on this database.</p> : <>
+                <label className="field"><span>Saved template</span>
+                  <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+                    <option value="">Select a template</option>
+                    {templates.data?.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="btn" disabled={!ready || busy || !templateId} onClick={previewTemplate}>Preview for {loc.name}</button>
+                <label className="field"><span>Save this station’s targets as</span>
+                  <input maxLength={60} value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. 3 rigs" />
+                </label>
+                <button type="button" className="btn" disabled={!ready || busy || templates.loading || !templateName.trim()} onClick={saveTemplate}>Save template</button>
+              </>}
+            </section>
+          )}
 
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />

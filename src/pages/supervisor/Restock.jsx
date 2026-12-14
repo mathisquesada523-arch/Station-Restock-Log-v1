@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -12,11 +12,13 @@ import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper } from '../../c
 // Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
 export default function Restock() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const fromHub = params.get('source') === 'hub';
   const [visit, setVisit] = useState(0);
-  return <RestockStation key={`${id}-${visit}`} id={id} onRestart={() => setVisit((n) => n + 1)} />;
+  return <RestockStation key={`${id}-${visit}-${fromHub}`} id={id} fromHub={fromHub} onRestart={() => setVisit((n) => n + 1)} />;
 }
 
-function RestockStation({ id, onRestart }) {
+function RestockStation({ id, fromHub, onRestart }) {
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const needs = useAsync(async () => {
     const [requests, stock] = await Promise.all([
@@ -30,7 +32,9 @@ function RestockStation({ id, onRestart }) {
   const locations = useMemo(() => summary.data || [], [summary.data]);
   const dest = locations.find((l) => l.location_id === id);
   const [sourceChoice, setSourceChoice] = useState(null);
-  const source = sourceChoice ?? defaultSource(dest, locations);
+  const source = sourceChoice ?? (fromHub
+    ? locations.find((location) => location.type === 'hub')?.location_id
+    : defaultSource(dest, locations));
 
   const [qty, setQty] = useState({}); // row key -> qty (default: remaining)
   const [extras, setExtras] = useState([]); // { key, item_id, name, qty }

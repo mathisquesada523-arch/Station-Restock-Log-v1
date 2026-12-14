@@ -44,3 +44,10 @@ Suggested workflow to discuss with the owner: truck readiness and quick usage, s
 - Restock Needs uses actionable language, expandable stock discrepancy explanations, and a region load list with quantities by station. Supply Activity opens on all recent entries with an on-page item/station/badge filter.
 - View the read-only sample at http://localhost:5173/sample-workspace.html with the dev server running. It disables the database client and uses example rows. HTTP 200 verified; automated browser rendering was blocked by the host.
 - Verified production build, lint, and 136 tests. Still to do: review the sample and signed-in UI visually, then tackle multi-supervisor restock coordination.
+
+### Region-first restocking and named PAR templates
+
+- Needs opens on Regions 1–4. Within a region, Freehold load list totals each item and Station drop-offs splits quantities by station. Count discrepancies are separate and collapsed. A drop-off launched here defaults to Freehold as the source.
+- Review is labeled Activity. It shows transactions already recorded. The regional load list is a live view of outstanding needs; it does not reserve stock or save a picked load.
+- Migration 0800 adds shared admin-only named PAR snapshots. Save a configured station as a template, then preview it on another station and save. Template application copies only listed active items, preserves explicit zero, and leaves other items alone.
+- Build, lint, and 137 offline tests passed. Migration 0800 is local only. The PAR template panel will show unavailable on the connected test database until the owner approves applying it. Sample workspace uses offline example rows.
