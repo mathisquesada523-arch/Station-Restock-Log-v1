@@ -84,7 +84,7 @@ export default function FeedbackButton() {
                 aria-describedby={feedbackHintId} />
             </label>
             <p id={feedbackHintId} className="muted small">
-              Please include as much detail as you can and tell us whether you were on a phone, tablet, or computer. Leave out patient information.
+              Please include as much detail as you can and tell us whether you were on a phone, tablet, or computer.
             </p>
             <p className="muted small">{useNetlifyForms ? 'Sends this page with your note.' : 'Sends this page and basic device info with your note.'}</p>
             {state.error && <Notice kind="error">{state.error}</Notice>}
