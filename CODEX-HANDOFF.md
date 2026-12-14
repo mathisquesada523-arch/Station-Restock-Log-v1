@@ -107,3 +107,21 @@ Netlify Forms is wired locally behind the production build variable VITE_FEEDBAC
 Owner approved publishing the separate Restock v2 site on Dec 14. Pushed rebuild-v2 through 7989171 and created the restock-v2 Netlify project at https://restock-v2.netlify.app/. Its production branch is rebuild-v2 and future authorized pushes deploy to this same URL. It uses the existing restock-v2 Supabase project. Netlify form detection was enabled and a rebuild registered restock-feedback. Alert inbox has yet to be specified. The existing main production site was left alone. Supabase migration 0800 and replacing test PIN auth remain pending. The owner plans to provide supervisor badge numbers first and FTO badges later.
 
 Needs refreshes when the browser regains focus or becomes visible. Count and Restock receipts can take the supervisor back to the same regional Needs view for a fresh stock read. Offline regression confirms both reversing an accidental usage and restocking to zero clear the below-zero warning. Hiding an Activity entry leaves the ledger balance intact. Build, lint, and 141 tests passed. Station 31 live records were not changed or inspected.
+
+## Claude takeover checkpoint — Dec 14
+
+Start here and read AGENTS.md. Work in C:\Users\mathi\Projects\restock-app on rebuild-v2. Use one editor at a time. The permanent v2 site is https://restock-v2.netlify.app/ and deploys from rebuild-v2. Latest verified live commit is 9569391. Owner wants explicit approval before each future push/deploy. main serves the older site. Database changes require separate approval and must target restock-v2. Do not put badge lists or credentials in Git, chat handoffs, or deploy logs.
+
+### Latest local task: People
+
+- Added migration 0900 and the People editor. The roster Position is separate from App access. Add or edit name, badge for an unlinked person, position, access role, and email. Existing account links are preserved. Changing a linked badge/email is blocked until an identity migration can be done safely. The editor is admin-only. It does not support custom per-permission overrides.
+- Owner wants their displayed roster position to be Supervisor with the existing admin access retained. This is a position edit after 0900 is approved and applied. Preserve the underlying role and linked account. People hides the raw role in the roster when a position is specified, but admin access is visible to admins in the editor.
+- The owner referenced a previously supplied roster of names and positions. Codex did not locate it in the repo or in this chat. Retrieve it from Claude's prior conversation or ask for the source. Do not guess names, roles, or badge numbers. The owner plans to provide supervisor-and-up badges first, then FTO badges later. The current editor requires a real badge to save a person. If needed for name-only staging, design a separate pending roster so drafts cannot sign in or log stock.
+- Migrations 0800 (named PAR templates) and 0900 (People editor) are local and unapplied. Do a signed-in read-only browser check after approval and rollout. Lint, build, and 142 offline tests passed, including admin-only edit, linked self-role protection, title/access separation, and badge editing for an unlinked person.
+
+### Recent live work and guardrails
+
+- v2 has a badge-first crew cover and separate staff sign-in, regional Freehold pick lists and station drop-offs, Hub-only box counting with resumable loose-count drafts, and receiving by category. The app tracks station supplies only. Truck checklists, patient records, and expiration-check workflow are separate.
+- Activity supports compact History, per-browser hiding and removing, and reversing directly from History. Hiding changes the view only. Reverse corrects stock. Needs refreshes when revisited and shows real remaining negative balances. The user confirmed that reversing the prior test entries worked.
+- Feedback is registered as restock-feedback on the new Netlify project. Dashboard email recipient is still open. Latest feedback asks for details and device type.
+- Shared PIN remains temporary. Agree on individual staff sign-ins before broad agency rollout. Other open items include regional assignment/backup coverage, reserving a load to prevent duplicate fills, and reorder workflow. Signed-in phone checks remain useful.

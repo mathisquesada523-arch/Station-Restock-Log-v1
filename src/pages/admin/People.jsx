@@ -7,12 +7,16 @@ import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../.
 import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
 async function loadPeople() {
-  return query((sb) => sb
-    .from('app_users')
-    .select('id, badge, display_name, role, email, active, auth_user_id, must_change_password, home:locations!app_users_home_location_id_fkey(name)')
-    .order('active', { ascending: false })
-    .order('role')
-    .order('badge'));
+  const load = (extra = '') => query((sb) => sb
+      .from('app_users')
+      .select(`id, badge, display_name, role, email, active, auth_user_id, must_change_password, home:locations!app_users_home_location_id_fkey(name)${extra}`)
+      .order('active', { ascending: false }).order('badge'));
+  try {
+    return { rows: await load(', position'), editable: true };
+  } catch (err) {
+    if (!/position.*(does not exist|schema cache)/i.test(err.message)) throw err;
+    return { rows: await load(), editable: false };
+  }
 }
 
 async function callCreateUser(appUserId, action) {
@@ -38,10 +42,12 @@ export default function People() {
   const [error, setError] = useState(null);
   const [tempPw, setTempPw] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [draft, setDraft] = useState(null);
 
-  const rows = useMemo(() => (people.data || []).filter((p) =>
+  const roster = people.data?.rows;
+  const rows = useMemo(() => (roster || []).filter((p) =>
     (showInactive || p.active)
-    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.role}`.toLowerCase().includes(search.trim().toLowerCase())), [people.data, search, showInactive]);
+    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.position || ''}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
 
   const act = async (p, fn) => {
     setBusyId(p.id);
@@ -68,16 +74,33 @@ export default function People() {
     people.reload();
   });
 
+  const savePerson = (event) => {
+    event.preventDefault();
+    return act({ id: 'editor' }, async () => {
+      await rpc('admin_save_roster_person', {
+        p_id: draft.id || null, p_name: draft.display_name, p_badge: draft.badge,
+        p_position: draft.position || null, p_role: draft.role, p_email: draft.email || null,
+      });
+      setDraft(null);
+      setMessage('Roster changes saved.');
+      people.reload();
+    });
+  };
+
   return (
     <div className="stack-lg">
       <PageHeader title="People" sub="The roster. People are deactivated, never deleted." />
       <RosterImport onDone={(r) => { setMessage(r); people.reload(); }} />
 
       <section className="stack">
-        <h2 className="section-title">Roster ({(people.data || []).filter((p) => p.active).length} active)</h2>
+        <div className="card-head">
+          <h2 className="section-title">Roster ({(roster || []).filter((p) => p.active).length} active)</h2>
+          {people.data?.editable && <button type="button" className="btn btn-primary" onClick={() => setDraft({ display_name: '', badge: '', position: '', role: 'emt', email: '' })}>Add person</button>}
+        </div>
+        {people.data && !people.data.editable && <Notice kind="info">Roster editing becomes available after the database update.</Notice>}
         <div className="search-row">
           <Search size={20} aria-hidden className="search-icon" />
-          <input type="search" className="search" placeholder="Search badge, name, email or role" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search people" />
+          <input type="search" className="search" placeholder="Search badge, name, email or position" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search people" />
         </div>
         <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Show deactivated</span></label>
         {message && <Notice kind="ok">{message}</Notice>}
@@ -86,13 +109,13 @@ export default function People() {
         {people.loading && !people.data && <Loading />}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Badge</th><th>Name</th><th>Role</th><th className="hide-sm">Email</th><th className="hide-sm">Home</th><th>Sign-in</th><th></th></tr></thead>
+            <thead><tr><th>Badge</th><th>Name</th><th>Position</th><th className="hide-sm">Email</th><th className="hide-sm">Home</th><th>Sign-in</th><th></th></tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.active ? '' : 'row-inactive'}>
                   <td className="mono">{p.badge}</td>
                   <td>{p.display_name}{!p.active && <> <Badge>inactive</Badge></>}</td>
-                  <td>{ROLE_LABELS[p.role]}</td>
+                  <td>{p.position || ROLE_LABELS[p.role]}</td>
                   <td className="hide-sm small">{p.email || <span className="muted">—</span>}</td>
                   <td className="hide-sm small">{p.home?.name || <span className="muted">—</span>}</td>
                   <td className="small">
@@ -101,6 +124,7 @@ export default function People() {
                         : p.email ? <span className="muted">Not set up</span> : <span className="muted">Needs email</span>}
                   </td>
                   <td className="actions">
+                    {people.data?.editable && <button type="button" className="btn btn-sm" onClick={() => { setError(null); setDraft(p); }}>Edit</button>}
                     {p.active && p.email && p.role !== 'emt' && !p.auth_user_id && (
                       <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>
                     )}
@@ -119,6 +143,28 @@ export default function People() {
           </table>
         </div>
       </section>
+
+      <Modal open={Boolean(draft)} onClose={() => { if (!busyId) setDraft(null); }} title={draft?.id ? 'Edit person' : 'Add person'}>
+        {draft && <form className="stack" onSubmit={savePerson}>
+          <label className="field"><span>Name</span><input required maxLength={100} value={draft.display_name}
+            onChange={(event) => setDraft({ ...draft, display_name: event.target.value })} /></label>
+          <label className="field"><span>Badge number</span><input required pattern="70[0-9]{3}" inputMode="numeric" maxLength={5} value={draft.badge}
+            readOnly={Boolean(draft.auth_user_id)} onChange={(event) => setDraft({ ...draft, badge: event.target.value })} /></label>
+          <label className="field"><span>Position shown on roster</span><input maxLength={80} value={draft.position ?? ''}
+            placeholder="e.g. Supervisor" onChange={(event) => setDraft({ ...draft, position: event.target.value })} /></label>
+          <label className="field"><span>App access</span><select value={draft.role} disabled={draft.id === profile?.id && Boolean(draft.id)}
+            onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
+            {Object.entries(ROLE_LABELS).map(([role, label]) => <option value={role} key={role}>{label}</option>)}
+          </select></label>
+          <label className="field"><span>Email</span><input type="email" value={draft.email ?? ''} required={EMAIL_ROLES.includes(draft.role)}
+            readOnly={Boolean(draft.auth_user_id)} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></label>
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="modal-actions">
+            <button type="button" className="btn" disabled={Boolean(busyId)} onClick={() => setDraft(null)}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={Boolean(busyId)}>Save person</button>
+          </div>
+        </form>}
+      </Modal>
 
       <Modal open={Boolean(tempPw)} onClose={() => setTempPw(null)} title="Temporary password"
         actions={<button type="button" className="btn btn-primary" onClick={() => setTempPw(null)}>I've handed it over</button>}>

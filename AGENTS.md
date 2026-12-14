@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude takeover:** Start at the Dec 14 Claude takeover checkpoint in CODEX-HANDOFF.md. Latest live v2 commit is 9569391. The People editor and separate roster position are local and need migration 0900 approval. Retrieve the owner's roster before entering people.
+
 Codex checkpoint on rebuild-v2: read CODEX-HANDOFF.md. Next, reproduce the double-restock case with two supervisors offline before piloting. The signed-in phone walkthrough is also pending.
 
 **NEXT JOB: LIVE on the test site (Dec 14, 2026, owner yes). Migration 0700 applied to `restock-v2`; `rebuild-v2` pushed (`6a504ca`); the branch deploy serves the same bundle as the local build (`index-_sTn0l-5.js`), `main` untouched (HTTP 200). Next: the owner clicks through Supplies, PAR, Needs and Receive delivery as badge 70019 and reports anything off.**
