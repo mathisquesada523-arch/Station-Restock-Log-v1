@@ -2,7 +2,11 @@
 
 Last updated: Dec 14, 2026. Branch: `rebuild-v2`. The legacy app is tagged `legacy-v1`, and `main` still runs the live legacy site.
 
-## Status: waiting at APPROVAL GATE 1
+## Status: Gate 1 APPROVED. Building Slice A (database done and tested; front end next)
+
+See **Next step** in `AGENTS.md` for the exact plan. To test: `npm.cmd run test:db`.
+
+## Gate 1 record
 
 **Done:**
 - **Step 0 (read-only):**

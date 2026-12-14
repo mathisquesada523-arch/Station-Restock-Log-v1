@@ -4,13 +4,29 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**v2 rebuild (Dec 14, 2026), on branch `rebuild-v2`: waiting at APPROVAL GATE 1.** Read `PROGRESS.md` first. It lists the 6 owner decisions needed. Plan docs: `SPEC.md`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `TEST-PLAN.md`, `OPEN-QUESTIONS.md`, `BACKLOG.md`.
-After approval: build Slices A, B and C in order on `rebuild-v2`, committing after each with lint, build and tests green. Then stop at Gate 2. Don't touch `main` (it runs the live legacy site) or the old Supabase project `tbybflqfgixarvkxhndk`.
+**v2 rebuild, branch `rebuild-v2`: Gate 1 APPROVED (Dec 14, 2026). Building Slices A, B and C. Mid Slice A.**
+Owner approved everything at Gate 1: the new Supabase project, the npm packages, pushing `rebuild-v2`, and Netlify branch deploys. Pro vs free was not chosen, so the default is free plus a keep-alive (no money spent).
+- **Done:**
+  - New Supabase project **`restock-v2`**, id `jkyelquzbxkfhxqqwnpy`. Free, us-east-1, empty: no migrations applied yet.
+  - Installed `react-router-dom`, `papaparse`, `qrcode`, `vitest` and `@electric-sql/pglite`. Removed `framer-motion`.
+  - Migrations in `supabase/migrations/2026121400{0100..0500}`: schema, functions, RLS, seed base, and the item seed from `scripts/generate-seed-items.mjs`.
+  - Tests: `npm run test:db` passes 28 ledger, PAR and EMT tests, plus the 180-cell access matrix. The harness is in `tests/db/harness.js`.
+- **Next, in order:**
+  1. Slice A front end: app shell, router, auth (sign-in, forced password change), role routing, dark mode, the feedback button, and roster CSV import. Remove the legacy `src/App.jsx` UI. Supabase config comes from `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  2. Edge Function `admin-create-user` (OQ-11), plus a keep-alive GitHub Action (OQ-10).
+  3. Run lint, build and test, commit Slice A, update `PROGRESS.md`.
+  4. Slice B: the EMT usage log. Slice C: walkthrough, Needs, restock (full and partial), and the review/void list. Commit after each.
+  5. Apply the migrations to `jkyelquzbxkfhxqqwnpy` and run the live RLS check. Push `rebuild-v2`, set up the Netlify branch deploy and env vars. Then stop at Gate 2 with the report.
+- **Owner bootstrap, later:** create your own login in Supabase Authentication, then run `select public.bootstrap_first_admin('<your email>', '<your name>');` in the SQL editor. Turn off public sign-ups.
 
-**Legacy app (on `main`, tag `legacy-v1`):** still live with the old code gate and an open database. The paused Nov 2026 lockdown (commit `4d5f730` plus `supabase/migrations/20261118120000_supervisor_auth_rls.sql`) is superseded by v2. OQ-14 recommends retiring the old app once the v2 beta starts.
+**Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
 
+- Dec 14, 2026: v2 Gate 1 approved.
+  - Created the Supabase project `restock-v2` and installed the packages.
+  - Wrote the v2 migrations (ledger, PAR, validated write functions, RLS, and seed data: 140 items, 41 of them durable and inactive).
+  - Offline tests are green: 28 ledger, PAR and EMT tests, plus the 180-cell access matrix.
 - Dec 14, 2026: v2 rebuild, Steps 0 to 2.
   - Exported all legacy tables read-only to `_recovery/restock/legacy-backup-2026-12-14/`: 140 items, 17 logs, 140 + 28 count rows.
   - Tagged `legacy-v1` and created the branch `rebuild-v2` (both local).
