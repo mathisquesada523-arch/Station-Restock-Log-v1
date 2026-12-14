@@ -7,6 +7,7 @@ import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/d
 import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents } from '../../lib/usage.js';
 import { formatTime } from '../../lib/time.js';
 import { Loading, Notice, Stepper } from '../../components/ui.jsx';
+import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -17,16 +18,19 @@ async function loadCatalog() {
   return { locations, items };
 }
 
-export default function UsageLog() {
+export default function UsageLog({ requireBadge = false }) {
   const cached = useMemo(() => readLocal(CATALOG_KEY, null), []);
   const catalog = useAsync(loadCatalog, 'catalog');
   const data = catalog.data || cached;
 
-  const [badge, setBadge] = useState(() => readLocal('restock.badge', ''));
+  const [badge, setBadge] = useState(() => {
+    const saved = readLocal('restock.badge', '');
+    return !requireBadge && isValidBadge(saved) ? saved : '';
+  });
   const [badgeDraft, setBadgeDraft] = useState('');
-  const [editingBadge, setEditingBadge] = useState(() => !readLocal('restock.badge', ''));
+  const [editingBadge, setEditingBadge] = useState(false);
   const [stationId, setStationId] = useState(() => readLocal('restock.station', null));
-  const [pickingStation, setPickingStation] = useState(false);
+  const [pickingStation, setPickingStation] = useState(requireBadge);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -59,7 +63,7 @@ export default function UsageLog() {
   const saveBadge = (e) => {
     e.preventDefault();
     const b = badgeDraft.trim();
-    if (!b) return;
+    if (!isValidBadge(b)) return;
     touch();
     setBadge(b);
     writeLocal('restock.badge', b);
@@ -104,6 +108,21 @@ export default function UsageLog() {
     }
   };
 
+  if (editingBadge || !badge) {
+    return (
+      <form className="stack narrow card badge-cover" onSubmit={saveBadge}>
+        <h1>Log supplies</h1>
+        <label className="field">
+          <span>Badge number</span>
+          <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5}
+            value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} placeholder="70###" />
+        </label>
+        <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>Continue</button>
+        {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
+      </form>
+    );
+  }
+
   if (!data && catalog.loading) return <Loading label="Loading stations and items…" />;
   if (!data && catalog.error) {
     return (
@@ -136,25 +155,13 @@ export default function UsageLog() {
           {receipt.duplicate && <Notice kind="info">This entry was already saved, so it was not counted twice.</Notice>}
         </div>
         <button type="button" className="btn btn-primary btn-xl" onClick={() => setReceipt(null)}>Log more</button>
-        <Link to="/" className="btn btn-xl">Done</Link>
+        {requireBadge ? <button type="button" className="btn btn-xl" onClick={() => {
+          setReceipt(null);
+          setBadge('');
+          setPickingStation(true);
+        }}>Done</button> : <Link to="/" className="btn btn-xl">Done</Link>}
         <p className="muted small center">Made a mistake? Tell a supervisor. They can void an entry.</p>
       </div>
-    );
-  }
-
-  // ---- step 1: badge
-  if (editingBadge || !badge) {
-    return (
-      <form className="stack-lg narrow" onSubmit={saveBadge}>
-        <h1>Log supplies used</h1>
-        <label className="field">
-          <span>Your badge number</span>
-          <input className="input-xl" inputMode="numeric" autoComplete="off" autoFocus maxLength={20}
-            value={badgeDraft} onChange={(e) => setBadgeDraft(e.target.value.replace(/\s/g, ''))} placeholder="Enter your badge number" />
-        </label>
-        <button className="btn btn-primary btn-xl" disabled={!badgeDraft.trim()}>Continue</button>
-        {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
-      </form>
     );
   }
 

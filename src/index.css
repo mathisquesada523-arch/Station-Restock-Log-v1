@@ -469,3 +469,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .topbar .icon-btn { min-width: 44px; }
   .operations-page .seg { white-space: normal; padding-inline: 8px; }
 }
+
+.badge-cover {
+  width: 100%;
+  margin-top: clamp(18px, 7vh, 72px);
+  padding: clamp(18px, 4vw, 30px);
+}
+.badge-cover h1 { margin-bottom: 6px; }
+.badge-cover .input-xl { text-align: left; padding-inline: 14px; }

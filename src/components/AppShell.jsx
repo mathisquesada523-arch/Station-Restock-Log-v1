@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import { ClipboardList, LogIn, LogOut, Monitor, Moon, Package, Sun } from 'lucide-react';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
@@ -17,6 +17,7 @@ export default function AppShell() {
   const [theme, setTheme] = useState(loadTheme);
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
+  const onCover = Boolean(useMatch('/')) && !signedIn;
   const { crew, staff } = navGroups(can, signedIn);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
 
@@ -59,7 +60,7 @@ export default function AppShell() {
         </div>
       </header>
 
-      <nav className="tabs" aria-label="Main">
+      {!onCover && <nav className="tabs" aria-label="Main">
         <div className="tabs-inner">
           <div className="tabs-crew">
             {crew.map((n) => (
@@ -76,7 +77,7 @@ export default function AppShell() {
             <span className="tabs-who" title={profile?.display_name}>{profile?.display_name}</span>
           </div>}
         </div>
-      </nav>
+      </nav>}
 
       <main id="main" className="main">
         {!configured && (

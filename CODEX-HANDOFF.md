@@ -79,3 +79,7 @@ Home and the staff tab strip no longer duplicate the sign-in link or show role l
 ### App entry
 
 The root now opens the crew log for signed-out users, My station for FTOs, and Needs for supervisors/admins with stock and workflow access. The redundant home action card is removed. Build, lint, and 140 offline tests passed.
+
+### Badge-first cover
+
+The signed-out start page now contains the crew badge field (70###) and Continue, with a single staff Sign in action at the top right. Badge entry starts a station selection without an authentication step. Done resets the cover for the next crew member. Signed-in staff still land in their workspace. Lint, build, and 140 offline tests passed.
