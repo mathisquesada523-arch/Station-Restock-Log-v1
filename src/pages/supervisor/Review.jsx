@@ -113,6 +113,13 @@ function Activity({ can, hiddenKey, sampleEvents }) {
     }
   };
 
+  const openReversal = (entry) => {
+    setVoiding(entry);
+    setReasonType('Accidental entry');
+    setReason('');
+    setError(null);
+  };
+
   const loaded = events.data?.filter === filter;
   const recent = loaded ? events.data.rows : [];
   const term = search.trim().toLowerCase();
@@ -206,12 +213,17 @@ function Activity({ can, hiddenKey, sampleEvents }) {
                 <span>{TYPE_LABEL[e.event_type] || e.event_type}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
                 {e.note && <span>Note: {e.note}</span>}
                 {e.void && <span>Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name || 'Unknown'}: {e.void.note}</span>}
-                {showRemoved ? (
-                  <button type="button" className="btn btn-sm" onClick={() => updateRemoved(removed.filter((entry) => entry.id !== e.id))}>Restore to History</button>
-                ) : <div className="row-wrap">
-                  {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
-                  <button type="button" className="btn btn-sm" onClick={() => removeFromHistory([e])}>Remove from History</button>
-                </div>}
+                <div className="row-wrap">
+                  {can('events.void') && !e.void && (
+                    <button type="button" className="btn btn-sm" onClick={() => openReversal(e)}>Reverse entry</button>
+                  )}
+                  {showRemoved ? (
+                    <button type="button" className="btn btn-sm" onClick={() => updateRemoved(removed.filter((entry) => entry.id !== e.id))}>Restore to History</button>
+                  ) : <>
+                    {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
+                    <button type="button" className="btn btn-sm" onClick={() => removeFromHistory([e])}>Remove from History</button>
+                  </>}
+                </div>
               </div>
             </details>
           </li>
@@ -240,7 +252,7 @@ function Activity({ can, hiddenKey, sampleEvents }) {
               {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
             </div>
             {!selecting && can('events.void') && !e.void && (
-              <button type="button" className="btn" onClick={() => { setVoiding(e); setReasonType('Accidental entry'); setReason(''); setError(null); }}>Reverse</button>
+              <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>
             )}
           </li>
         ))}
