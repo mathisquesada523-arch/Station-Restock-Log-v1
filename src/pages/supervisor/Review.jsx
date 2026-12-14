@@ -169,7 +169,23 @@ function Activity({ can, hiddenKey, sampleEvents }) {
         </EmptyState>
       )}
       <ul className="plain-list event-list">
-        {shown.map((e) => (
+        {shown.map((e) => history ? (
+          <li key={e.id} className="history-row">
+            <details>
+              <summary>
+                <strong>{e.item?.name} × {e.quantity}</strong>
+                <span className="history-meta">{e.location?.name} · {formatDateTime(e.occurred_at)}</span>
+                <Badge>{e.void ? 'Reversed' : 'Hidden'}</Badge>
+              </summary>
+              <div className="history-detail stack-sm small">
+                <span>{TYPE_LABEL[e.event_type] || e.event_type}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
+                {e.note && <span>Note: {e.note}</span>}
+                {e.void && <span>Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name || 'Unknown'}: {e.void.note}</span>}
+                {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
+              </div>
+            </details>
+          </li>
+        ) : (
           <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
             <div className="event-main">
               {selecting && <label className="check small">
@@ -193,10 +209,7 @@ function Activity({ can, hiddenKey, sampleEvents }) {
               {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
               {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
             </div>
-            {history && hiddenIds.has(e.id) && !e.void && (
-              <button type="button" className="btn" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>
-            )}
-            {!history && !selecting && can('events.void') && !e.void && (
+            {!selecting && can('events.void') && !e.void && (
               <button type="button" className="btn" onClick={() => { setVoiding(e); setReasonType('Accidental entry'); setReason(''); setError(null); }}>Reverse</button>
             )}
           </li>
