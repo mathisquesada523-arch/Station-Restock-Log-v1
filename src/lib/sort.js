@@ -33,3 +33,14 @@ export function nextSort(current, key, initial = null) {
   if (current.dir === 'asc') return { key, dir: 'desc' };
   return initial;
 }
+
+// Keep groups (categories) in the order they first appear, and sort names inside each group
+// the way people read them: "14 NPA" before "100 MM OPA".
+export function naturalByGroup(rows, groupOf, nameOf) {
+  const first = new Map();
+  rows.forEach((row, index) => { const g = groupOf(row); if (!first.has(g)) first.set(g, index); });
+  return rows
+    .map((row, index) => ({ row, index, group: first.get(groupOf(row)) }))
+    .sort((a, b) => a.group - b.group || compareValues(nameOf(a.row), nameOf(b.row)) || a.index - b.index)
+    .map((entry) => entry.row);
+}

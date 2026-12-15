@@ -5,7 +5,7 @@ import { matchesSearch } from '../lib/usage.js';
 import { formatAge, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh } from './ui.jsx';
 import { useSort } from '../lib/hooks.js';
-import { sortRows } from '../lib/sort.js';
+import { naturalByGroup, sortRows } from '../lib/sort.js';
 
 const STOCK_SORT = {
   item: (r) => r.item_name,
@@ -29,9 +29,10 @@ export default function StockView({ rows }) {
     nopar: rows.filter((r) => !r.par_set).length,
   }), [rows]);
 
-  const shown = rows.filter((r) =>
+  const shown = naturalByGroup(rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
-    && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag) || (filter === 'nopar' && !r.par_set)));
+    && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag) || (filter === 'nopar' && !r.par_set))),
+  (r) => r.category, (r) => r.item_name);
   const grouped = groupBy(shown, (r) => r.category);
 
   return (

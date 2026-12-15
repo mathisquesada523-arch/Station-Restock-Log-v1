@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { compareValues, nextSort, sortRows } from '../../src/lib/sort.js';
+import { describe, expect, it, test } from 'vitest';
+import { compareValues, naturalByGroup, nextSort, sortRows } from '../../src/lib/sort.js';
 
 const rows = [
   { name: 'XL Nitrile Gloves', badge: '70100', qty: 4 },
@@ -35,5 +35,16 @@ describe('sort', () => {
   });
   it('compares numbers as numbers', () => {
     expect(compareValues(9, 10)).toBeLessThan(0);
+  });
+});
+
+describe('naturalByGroup', () => {
+  test('keeps category order and sorts names with numbers the way people read them', () => {
+    const rows = [
+      { c: 'Airway', n: '100 MM OPA' }, { c: 'Airway', n: '14 NPA' }, { c: 'Trauma', n: 'Burn Sheets' },
+      { c: 'Airway', n: '40 MM OPA' }, { c: 'Trauma', n: '4x4 Dressings' }, { c: 'Airway', n: 'Adult NC' },
+    ];
+    expect(naturalByGroup(rows, (r) => r.c, (r) => r.n).map((r) => r.n))
+      .toEqual(['14 NPA', '40 MM OPA', '100 MM OPA', 'Adult NC', '4x4 Dressings', 'Burn Sheets']);
   });
 });

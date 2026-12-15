@@ -9,6 +9,7 @@ import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { groupForCount, walkthroughLines } from '../../lib/walkthrough.js';
+import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
@@ -25,7 +26,7 @@ export default function Walkthrough() {
 function CountWalkthrough({ id, draftKey }) {
   const { state } = useLocation();
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
-  const rows = useMemo(() => stock.data || [], [stock.data]);
+  const rows = useMemo(() => naturalByGroup(stock.data || [], (r) => r.category, (r) => r.item_name), [stock.data]);
   const isHub = rows[0]?.location_type === 'hub';
   // Storage spots are optional (and need the Dec 15 database update); without them the count is by category.
   const layout = useAsync(() => rpc('storage_layout', { p_location_id: id }).catch(() => []), `layout-${id}`);

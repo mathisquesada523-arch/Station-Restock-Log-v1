@@ -39,7 +39,7 @@ async function loadEvents(filter) {
   const events = await query((sb) => {
     let q = sb
       .from('stock_events')
-      .select(`id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
+      .select(`id, batch_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
         item:items(name),
         location:locations!stock_events_location_id_fkey(name),
         from_location:locations!stock_events_from_location_id_fkey(name),
@@ -67,6 +67,23 @@ async function loadEvents(filter) {
   return events.map((e) => ({ ...e, void: voidBy.get(e.id) || null }));
 }
 
+// Every line saved together with this entry (one restock, delivery or crew entry) that is not reversed yet.
+async function loadOpenBatchLines(entry) {
+  if (!entry.batch_id) return [entry];
+  const lines = await query((sb) => sb
+    .from('stock_events')
+    .select('id, quantity, item:items(name)')
+    .eq('batch_id', entry.batch_id)
+    .eq('is_void', false)
+    .eq('event_type', entry.event_type));
+  const ids = lines.map((l) => l.id);
+  const voids = ids.length
+    ? await query((sb) => sb.from('stock_events').select('corrects_event_id').eq('is_void', true).in('corrects_event_id', ids))
+    : [];
+  const done = new Set(voids.map((v) => v.corrects_event_id));
+  return lines.filter((l) => !done.has(l.id));
+}
+
 // Flagged EMT entries and recent activity, with one-tap voids for supervisors.
 export default function Review() {
   const { can, session } = useAuth();
@@ -82,6 +99,9 @@ function Activity({ can, hiddenKey }) {
     rows: filter === 'counts' ? [] : await loadEvents(filter),
   }), filter);
   const [voiding, setVoiding] = useState(null);
+  const [batchLines, setBatchLines] = useState(null); // open lines saved together with `voiding`
+  const [wholeBatch, setWholeBatch] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [reasonType, setReasonType] = useState('Accidental entry');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,16 +125,30 @@ function Activity({ can, hiddenKey }) {
   const doVoid = async () => {
     setBusy(true);
     setError(null);
+    const why = reasonType === 'Other' ? reason.trim() : reasonType;
+    const targets = wholeBatch && batchLines?.length > 1 ? batchLines : [voiding];
+    let done = 0;
     try {
-      await rpc('void_event', { p_event_id: voiding.id, p_reason: reasonType === 'Other' ? reason.trim() : reasonType });
-      setMessage(`Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`);
+      for (const line of targets) {
+        setProgress(targets.length > 1 ? `${done + 1} of ${targets.length}` : null);
+        await rpc('void_event', { p_event_id: line.id, p_reason: why });
+        done += 1;
+      }
+      setMessage(targets.length > 1
+        ? `All ${done} lines reversed. Their stock changes were taken back.`
+        : `Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`);
       setVoiding(null);
       setReason('');
       events.reload();
     } catch (err) {
-      setError(err.message);
+      setError(done ? `${done} of ${targets.length} lines were reversed, then this stopped: ${err.message} Press Reverse again to finish the rest.` : err.message);
+      if (done) {
+        events.reload();
+        loadOpenBatchLines(voiding).then(setBatchLines).catch(() => {});
+      }
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -123,7 +157,11 @@ function Activity({ can, hiddenKey }) {
     setReasonType('Accidental entry');
     setReason('');
     setError(null);
+    setBatchLines(null);
+    setWholeBatch(false);
+    loadOpenBatchLines(entry).then(setBatchLines).catch(() => setBatchLines(null));
   };
+  const many = wholeBatch && batchLines?.length > 1;
 
   const loaded = events.data?.filter === filter;
   const recent = loaded ? events.data.rows : [];
@@ -276,7 +314,7 @@ function Activity({ can, hiddenKey }) {
       <Modal open={Boolean(voiding)} onClose={() => { if (!busy) setVoiding(null); }} title="Reverse this entry?"
         actions={<>
           <button type="button" className="btn" disabled={busy} onClick={() => setVoiding(null)}>Cancel</button>
-          <button type="button" className="btn btn-danger" disabled={busy || (reasonType === 'Other' && reason.trim().length < 3)} onClick={doVoid}>{busy ? 'Reversing…' : 'Reverse entry'}</button>
+          <button type="button" className="btn btn-danger" disabled={busy || (reasonType === 'Other' && reason.trim().length < 3)} onClick={doVoid}>{busy ? `Reversing${progress ? ` ${progress}` : ''}…` : many ? `Reverse all ${batchLines.length}` : 'Reverse entry'}</button>
         </>}>
         {voiding && (
           <div className="stack">
@@ -284,6 +322,12 @@ function Activity({ can, hiddenKey }) {
               <strong>{voiding.item?.name} × {voiding.quantity}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
               Reversing this entry cancels its effect on inventory and keeps a record in Activity.
             </p>
+            {batchLines?.length > 1 && (
+              <label className="check">
+                <input type="checkbox" checked={wholeBatch} disabled={busy} onChange={(e) => setWholeBatch(e.target.checked)} />
+                <span>Reverse all {batchLines.length} lines saved together with this one (the whole {voiding.event_type === 'delivery_received' ? 'delivery' : voiding.event_type === 'usage' ? 'crew entry' : 'restock'})</span>
+              </label>
+            )}
             <label className="field">
               <span>Reason</span>
               <select value={reasonType} onChange={(e) => setReasonType(e.target.value)} disabled={busy}>

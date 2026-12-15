@@ -7,6 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
 import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
+import { naturalByGroup } from '../../lib/sort.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
 // Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
@@ -46,7 +47,7 @@ function RestockStation({ id, fromHub, onRestart }) {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
-  const needRows = (needs.data || []).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
+  const needRows = naturalByGroup(needs.data || [], (n) => n.category, (n) => n.item_name).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
   const rows = [...needRows.map((n) => ({ item_id: n.item_id, qty: n.qty, need_id: n.need_id })), ...extras];
   const lines = transferLines(rows);
   const touch = () => { setSubmissionId(null); setError(null); };
