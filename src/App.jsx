@@ -42,6 +42,7 @@ export default function App() {
             <Route path="stock" element={guard('stock.read_home', <MyStock />)} />
             <Route path="stations" element={guard('stock.read_all', <Stations />)} />
             <Route path="stations/:id" element={guard('stock.read_all', <StationDetail />)} />
+            <Route path="stations/:id/count" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/walkthrough" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/restock" element={guard('walkthrough.write', <Restock />)} />
             <Route path="stations/:id/receive" element={guard('walkthrough.write', <Receive />)} />

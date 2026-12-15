@@ -501,6 +501,14 @@ details.card[open] > summary { margin-bottom: 10px; }
 .row-inactive td { color: var(--muted); }
 .short-num { display: inline-block; min-width: 2.2em; padding: 2px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-weight: 600; text-align: center; }
 @media (max-width: 639px) { .hide-sm { display: none; } }
+@media (min-width: 640px) { .show-sm { display: none; } }
+@media (max-width: 639px) {
+  .table th, .table td { padding-inline: 10px; }
+  .table th.sortable { padding: 0; }
+  .sort-btn { padding-inline: 10px; }
+  .table .actions-stack { flex-direction: column; align-items: stretch; }
+  .table .actions-stack .btn { justify-content: center; }
+}
 
 /* ---------- badges, notices ---------- */
 .badge {
@@ -532,6 +540,8 @@ details.card[open] > summary { margin-bottom: 10px; }
 .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 32px 0; justify-content: center; font-weight: 550; }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--border); border-top-color: var(--primary); animation: spin 0.7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.8s linear infinite; }
+.refresh { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .main > * { animation: rise 0.22s ease-out; }
 @media (prefers-reduced-motion: reduce) {

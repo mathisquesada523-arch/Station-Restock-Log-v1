@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Minus, Plus, TriangleAlert, CircleCheck } from 'lucide-react';
+import { Minus, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 
 export function Notice({ kind = 'info', children, title }) {
   if (!children && !title) return null;
@@ -159,5 +159,21 @@ export function SortBar({ options, sort, onSort }) {
         );
       })}
     </div>
+  );
+}
+
+// Refresh button that shows it is working: the icon spins while loading,
+// then "Updated 5:42 PM" says when the numbers on screen were fetched.
+export function RefreshButton({ source }) {
+  const time = source.updatedAt
+    ? new Date(source.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : null;
+  return (
+    <span className="refresh">
+      {time && <span className="muted small" aria-live="polite">Updated {time}</span>}
+      <button type="button" className="btn" onClick={source.reload} disabled={source.refreshing}>
+        <RefreshCw size={16} aria-hidden className={source.refreshing ? 'spin' : ''} /> {source.refreshing ? 'Refreshing…' : 'Refresh'}
+      </button>
+    </span>
   );
 }

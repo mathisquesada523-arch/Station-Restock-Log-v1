@@ -6,7 +6,7 @@ import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 
-// Admin: the supplies list. Every page (EMT log, walkthrough, needs, stock) reads it from
+// Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
 // the database, so a change here shows everywhere on the next load.
 async function loadCatalog() {
   const [categories, items] = await Promise.all([

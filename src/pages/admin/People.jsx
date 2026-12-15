@@ -132,21 +132,24 @@ export default function People() {
         {people.loading && !people.data && <Loading />}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr>{th('Badge', 'badge')}{th('Name', 'name')}{th('Position', 'position')}{th('Email', 'email', 'hide-sm')}{th('Home', 'home', 'hide-sm')}{th('Sign-in', 'signin')}<th></th></tr></thead>
+            <thead><tr>{th('Badge', 'badge')}{th('Name', 'name')}{th('Position', 'position', 'hide-sm')}{th('Email', 'email', 'hide-sm')}{th('Home', 'home', 'hide-sm')}{th('Sign-in', 'signin', 'hide-sm')}<th></th></tr></thead>
             <tbody>
               {sortRows(rows, PEOPLE_SORT, sort).map((p) => (
                 <tr key={p.id} className={p.active ? '' : 'row-inactive'}>
                   <td className="mono">{p.badge}</td>
-                  <td>{p.display_name}{!p.active && <> <Badge>inactive</Badge></>}</td>
-                  <td>{p.position || ROLE_LABELS[p.role]}</td>
+                  <td>
+                    {p.display_name}{!p.active && <> <Badge>inactive</Badge></>}
+                    <div className="muted small show-sm">{p.position || ROLE_LABELS[p.role]} · Sign-in: {signInState(p)}</div>
+                  </td>
+                  <td className="hide-sm">{p.position || ROLE_LABELS[p.role]}</td>
                   <td className="hide-sm small">{p.email || <span className="muted">—</span>}</td>
                   <td className="hide-sm small">{p.home?.name || <span className="muted">—</span>}</td>
-                  <td className="small">
+                  <td className="small hide-sm">
                     {!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? <span className="muted">Badge only</span>
                       : p.auth_user_id ? (p.must_change_password ? <Badge kind="warn">Temp password</Badge> : <Badge kind="ok">Yes</Badge>)
                         : p.email ? <span className="muted">Not set up</span> : <span className="muted">Needs email</span>}
                   </td>
-                  <td className="actions">
+                  <td className="actions actions-stack">
                     {people.data?.editable && <button type="button" className="btn btn-sm" onClick={() => { setError(null); setDraft(p); }}>Edit</button>}
                     {p.active && p.email && p.role !== 'emt' && !p.auth_user_id && (
                       <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>

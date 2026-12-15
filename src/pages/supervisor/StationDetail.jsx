@@ -29,7 +29,7 @@ export default function StationDetail() {
         <div className="stats">
           <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} />
           <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
-          <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from walkthroughs" tone="primary" />
+          <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from counts" tone="primary" />
           <Stat label="No PAR set" value={noPar} hint={`of ${rows.length} items`} />
         </div>
       )}
@@ -44,7 +44,7 @@ export default function StationDetail() {
 
       {can('walkthrough.write') && (
         <div className="action-grid">
-          <Link to={`/stations/${id}/walkthrough`} className="btn btn-primary btn-xl">
+          <Link to={`/stations/${id}/count`} className="btn btn-primary btn-xl">
             <ClipboardList size={22} aria-hidden /> {loc?.type === 'hub' ? 'Hub count' : 'Count'}
           </Link>
           {loc?.type === 'hub' ? (

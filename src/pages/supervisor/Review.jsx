@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, MinusCircle, PackagePlus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRightLeft, MinusCircle, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar } from '../../components/ui.jsx';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
 
 const EVENT_SORT = {
   time: (e) => e.occurred_at,
@@ -158,7 +158,7 @@ function Activity({ can, hiddenKey }) {
   return (
     <div className="stack-lg activity-page">
       <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
-        <button type="button" className="btn" onClick={events.reload}><RefreshCw size={16} aria-hidden /> Refresh</button>
+        <RefreshButton source={events} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
         {FILTERS.map(([v, l]) => (

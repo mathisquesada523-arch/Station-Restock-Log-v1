@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, RefreshCw, Truck } from 'lucide-react';
+import { ArrowRight, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
-import { EmptyState, Loading, Notice, PageHeader, SortBar, Stat } from '../../components/ui.jsx';
+import { EmptyState, Loading, Notice, PageHeader, SortBar, Stat, RefreshButton } from '../../components/ui.jsx';
 
 const LINE_SORT = { item: (r) => r.item_name, qty: (r) => r.needed };
 const STOP_SORT = { station: (st) => st.name, qty: (st) => st.needed };
@@ -43,7 +43,7 @@ export default function Needs() {
     <div className="stack-lg operations-page">
       <PageHeader eyebrow={selected ? 'Restock run' : 'Supervisor'} title={selected ? title(selected) : 'Restock needs'}
         sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
-        <button type="button" className="btn" onClick={needs.reload}><RefreshCw size={16} aria-hidden /> Refresh</button>
+        <RefreshButton source={needs} />
       </PageHeader>
       {needs.data && !selected && (
         <div className="stats">
@@ -147,7 +147,7 @@ export default function Needs() {
               </ul>
             </div>
             {can('walkthrough.write') && <div className="row-wrap">
-              <Link className="btn btn-sm" state={returnState} to={`/stations/${station.id}/walkthrough`}>Count stock</Link>
+              <Link className="btn btn-sm" state={returnState} to={`/stations/${station.id}/count`}>Count stock</Link>
               <Link className="btn btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record restock</Link>
             </div>}
           </div>)}

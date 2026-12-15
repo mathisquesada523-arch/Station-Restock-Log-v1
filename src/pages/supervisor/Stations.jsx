@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { groupBy } from '../../lib/usage.js';
 import { formatAge, formatDateTime, hoursSince } from '../../lib/time.js';
-import { Badge, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import { Badge, Loading, Notice, PageHeader, Stat, RefreshButton } from '../../components/ui.jsx';
 
 export default function Stations() {
   const summary = useAsync(() => rpc('location_summary'), 'stations');
@@ -22,7 +21,7 @@ export default function Stations() {
   return (
     <div className="stack-lg">
       <PageHeader eyebrow="Supervisor" title="Stations" sub="Pick a station to see stock, count supplies, or restock.">
-        <button type="button" className="btn" onClick={summary.reload}><RefreshCw size={16} aria-hidden /> Refresh</button>
+        <RefreshButton source={summary} />
       </PageHeader>
       {summary.error && <Notice kind="error">{summary.error}</Notice>}
       {summary.loading && !summary.data && <Loading />}

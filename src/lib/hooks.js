@@ -4,7 +4,7 @@ import { nextSort } from './sort.js';
 // Loads data with `fn` whenever `key` changes or reload() is called.
 // Keeps the previous data on screen while reloading, so lists don't flash.
 export function useAsync(fn, key) {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
+  const [state, setState] = useState({ data: null, error: null, loading: true, refreshing: false, updatedAt: null });
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -12,8 +12,8 @@ export function useAsync(fn, key) {
     Promise.resolve()
       .then(fn)
       .then(
-        (data) => alive && setState({ data, error: null, loading: false }),
-        (error) => alive && setState((s) => ({ data: s.data, error: error.message || String(error), loading: false })),
+        (data) => alive && setState({ data, error: null, loading: false, refreshing: false, updatedAt: Date.now() }),
+        (error) => alive && setState((s) => ({ ...s, error: error.message || String(error), loading: false, refreshing: false })),
       );
     return () => {
       alive = false;
@@ -22,7 +22,10 @@ export function useAsync(fn, key) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
 
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const reload = useCallback(() => {
+    setState((s) => ({ ...s, refreshing: true }));
+    setTick((t) => t + 1);
+  }, []);
   return { ...state, reload };
 }
 
