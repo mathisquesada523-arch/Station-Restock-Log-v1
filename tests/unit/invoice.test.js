@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'vitest';
+import { invoiceRowTotal, matchItem, parseInvoice, perBoxFrom, quantityFrom } from '../../src/lib/invoice.js';
+
+const items = [
+  { item_id: 'g', item_name: 'XL Nitrile Gloves', aliases: ['NGL-XL', '448812'], pack_note: '100/box' },
+  { item_id: 'z', item_name: 'Gauze 4x4', aliases: [], pack_note: null },
+  { item_id: 's', item_name: '18 FR Suction Catheter', aliases: [], pack_note: null },
+  { item_id: 'b', item_name: 'Adult BVM', aliases: ['bag valve mask adult'], pack_note: '' },
+];
+
+describe('invoice matching', () => {
+  test('alias code wins', () => {
+    expect(matchItem('448812  GLOVE NITRILE XLG  10 BX  $8.99', items)).toMatchObject({ item: { item_id: 'g' }, exact: true });
+  });
+  test('name inside the line', () => {
+    expect(matchItem('Gauze 4x4 sterile 5 cs', items).item.item_id).toBe('z');
+  });
+  test('longest alias wins', () => {
+    expect(matchItem('Bag valve mask adult 2 ea', items).item.item_id).toBe('b');
+  });
+  test('fuzzy word match is marked not exact', () => {
+    expect(matchItem('Nitrile gloves size XL qty 3', items)).toMatchObject({ item: { item_id: 'g' }, exact: false });
+  });
+  test('unrelated line has no match', () => {
+    expect(matchItem('Description  Qty  Price', items)).toBeNull();
+  });
+});
+
+describe('invoice quantities', () => {
+  test('number with unit', () => {
+    expect(quantityFrom('10 BX $8.99')).toEqual({ qty: 10, unit: 'box' });
+    expect(quantityFrom('2 ea')).toEqual({ qty: 2, unit: 'each' });
+  });
+  test('qty label and x', () => {
+    expect(quantityFrom('qty: 4 12.50')).toEqual({ qty: 4, unit: null });
+    expect(quantityFrom('x 6')).toEqual({ qty: 6, unit: null });
+  });
+  test('box size is not the quantity', () => {
+    expect(perBoxFrom('100/box')).toBe(100);
+    expect(perBoxFrom('50 per bx')).toBe(50);
+    expect(quantityFrom('100/bx 3 BX')).toEqual({ qty: 3, unit: 'box' });
+  });
+});
+
+describe('parseInvoice', () => {
+  test('fills items per box from the pack note, and sizes in names are not quantities', () => {
+    const rows = parseInvoice('Description Qty\n448812 GLOVE 10 BX $8.99\nGauze 4x4 5\n18 FR Suction Catheter 2 ea\n', items);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatchObject({ itemId: null });
+    expect(rows[1]).toMatchObject({ itemId: 'g', qty: '10', perBox: '100' });
+    expect(rows[2]).toMatchObject({ itemId: 'z', qty: '5', perBox: '1' });
+    expect(rows[3]).toMatchObject({ itemId: 's', qty: '2', perBox: '1' });
+  });
+  test('row totals', () => {
+    expect(invoiceRowTotal({ itemId: 'g', qty: '10', perBox: '100' })).toMatchObject({ total: 1000 });
+    expect(invoiceRowTotal({ itemId: null, qty: '1', perBox: '1' })).toEqual({ skip: true });
+    expect(invoiceRowTotal({ itemId: 'g', qty: '', perBox: '1' }).error).toBeTruthy();
+  });
+});

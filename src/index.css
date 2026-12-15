@@ -708,3 +708,15 @@ details.card[open] > summary { margin-bottom: 10px; }
 .spot-items .need-row { padding: 6px 0; }
 
 .map-buttons { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- invoice paste (Receive delivery) ---------- */
+.invoice-paste { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.invoice-rows > li { padding: 12px 0; border-top: 1px solid var(--border); }
+.invoice-rows > li:first-child { border-top: 0; }
+.invoice-raw { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+.invoice-select { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+.invoice-math { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: end; margin-top: 6px; }
+.invoice-math .field { min-width: 0; }
+.invoice-math .field input { width: 100%; text-align: center; font-weight: 600; }
+.invoice-total { min-width: 64px; padding-bottom: 10px; font-variant-numeric: tabular-nums; }
+.invoice-total.bad { color: var(--danger); font-size: 0.85rem; }

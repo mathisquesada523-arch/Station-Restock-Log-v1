@@ -1,20 +1,27 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { PackagePlus, Search, X } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
+import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
+import { query, rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
+import { invoiceRowTotal, parseInvoice } from '../../lib/invoice.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
 // Receive a delivery at the hub: cases x boxes per case x each per box, added to the hub count.
+const UNIT_LABEL = { box: 'boxes', case: 'cases', pack: 'packs', bag: 'bags', each: 'each' };
 const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', expiry: '' };
 
 export default function Receive() {
   const { id } = useParams();
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), `receive-${id}`);
-  const rows = useMemo(() => stock.data || [], [stock.data]);
+  // Other names/codes (Dec 15 database update); without them invoice lines match by name only.
+  const aliasRows = useAsync(() => query((sb) => sb.from('items').select('id, aliases')).catch(() => []), 'receive-aliases');
+  const rows = useMemo(() => {
+    const aliases = new Map((aliasRows.data || []).map((a) => [a.id, a.aliases || []]));
+    return (stock.data || []).map((r) => ({ ...r, aliases: aliases.get(r.item_id) || [] }));
+  }, [stock.data, aliasRows.data]);
   const hubName = rows[0]?.location_name || 'Hub';
 
   const [search, setSearch] = useState('');
@@ -29,6 +36,9 @@ export default function Receive() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [parsed, setParsed] = useState(null); // rows from parseInvoice, edited in place
 
   const calc = deliveryTotal(mode === 'boxes' ? form : { cases: form.loose, boxesPerCase: '1', eachPerBox: '1' });
   const quantityText = mode === 'loose' ? `${calc.total} loose items`
@@ -51,6 +61,22 @@ export default function Receive() {
     setForm(BLANK);
     setSearch('');
     setSubmissionId(null);
+  };
+
+  const byId = useMemo(() => new Map(rows.map((r) => [r.item_id, r])), [rows]);
+  const parsedCalc = (parsed || []).map(invoiceRowTotal);
+  const parsedReady = parsedCalc.filter((c) => c.total).length;
+  const parsedBad = parsedCalc.some((c) => c.error);
+  const editParsed = (key, patch) => setParsed((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const addParsed = () => {
+    const add = parsed.map((p, n) => ({ p, c: parsedCalc[n] })).filter(({ c }) => c.total)
+      .map(({ p, c }) => ({ key: newSubmissionId(), item: byId.get(p.itemId), total: c.total, text: c.text, expiry: '' }));
+    setLines((ls) => [...ls, ...add]);
+    setParsed(null);
+    setPasteText('');
+    setPasteOpen(false);
+    setSubmissionId(null);
+    setDone(null);
   };
 
   const save = async () => {
@@ -95,7 +121,69 @@ export default function Receive() {
         </Notice>
       )}
 
-      {!item ? (
+      {!item && !pasteOpen && (
+        <button type="button" className="btn" onClick={() => { setPasteOpen(true); setDone(null); }}>
+          <ClipboardPaste size={18} aria-hidden /> Paste invoice lines
+        </button>
+      )}
+
+      {pasteOpen && !parsed && (
+        <section className="card stack">
+          <div className="card-head">
+            <div><h2>Paste invoice lines</h2>
+              <span className="muted small">Copy the item lines from the invoice or order email, one item per line. Items are found by name or by their other names or codes (Admin → Supplies).</span></div>
+            <button type="button" className="icon-btn" aria-label="Close paste" onClick={() => { setPasteOpen(false); setPasteText(''); }}><X size={20} aria-hidden /></button>
+          </div>
+          <label className="field"><span>Invoice lines</span>
+            <textarea className="invoice-paste" rows={8} value={pasteText} maxLength={30000}
+              onChange={(e) => setPasteText(e.target.value)} />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={!pasteText.trim()} onClick={() => setParsed(parseInvoice(pasteText, rows))}>Match lines</button>
+        </section>
+      )}
+
+      {pasteOpen && parsed && (
+        <section className="card stack">
+          <div className="card-head">
+            <div><h2>Check the matches</h2>
+              <span className="muted small">Fix any wrong item or number. Lines set to Skip are left out. Total = quantity × items per box.</span></div>
+            <button type="button" className="icon-btn" aria-label="Close paste" onClick={() => { setPasteOpen(false); setParsed(null); }}><X size={20} aria-hidden /></button>
+          </div>
+          <ul className="plain-list invoice-rows">
+            {parsed.map((p, n) => {
+              const c = parsedCalc[n];
+              return <li key={p.key} className="stack-xs invoice-row">
+                <div className="muted small invoice-raw">{p.raw}</div>
+                <div className="row-wrap">
+                  <select className="select-sm invoice-select" value={p.itemId || ''} aria-label={`Item for line ${n + 1}`} onChange={(e) => editParsed(p.key, { itemId: e.target.value || null, exact: true })}>
+                    <option value="">Skip this line</option>
+                    {rows.map((r) => <option key={r.item_id} value={r.item_id}>{r.item_name}</option>)}
+                  </select>
+                  {p.itemId && !p.exact && <span className="badge">check</span>}
+                </div>
+                {p.itemId && <div className="invoice-math">
+                  <label className="field small"><span>Quantity{UNIT_LABEL[p.unit] ? ` (${UNIT_LABEL[p.unit]})` : ''}</span>
+                    <input inputMode="numeric" value={p.qty} onFocus={(e) => e.target.select()} onChange={(e) => editParsed(p.key, { qty: e.target.value })} />
+                  </label>
+                  <span className="math-op" aria-hidden>×</span>
+                  <label className="field small"><span>Items per box</span>
+                    <input inputMode="numeric" value={p.perBox} onFocus={(e) => e.target.select()} onChange={(e) => editParsed(p.key, { perBox: e.target.value })} />
+                  </label>
+                  <span className={`invoice-total${c.error ? ' bad' : ''}`}>{c.error || <>= <strong>{c.total}</strong></>}</span>
+                </div>}
+              </li>;
+            })}
+          </ul>
+          <div className="row-wrap">
+            <button type="button" className="btn" onClick={() => setParsed(null)}>Back to text</button>
+            <button type="button" className="btn btn-primary" disabled={parsedBad || parsedReady === 0} onClick={addParsed}>
+              <PackagePlus size={18} aria-hidden /> Add {parsedReady} line{parsedReady === 1 ? '' : 's'} to delivery
+            </button>
+          </div>
+        </section>
+      )}
+
+      {pasteOpen ? null : !item ? (
         <section className="stack-sm">
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
