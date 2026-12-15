@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Minus, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
+import { Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
+import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
 
 export function Notice({ kind = 'info', children, title }) {
   if (!children && !title) return null;
@@ -174,6 +175,17 @@ export function RefreshButton({ source }) {
       <button type="button" className="btn" onClick={source.reload} disabled={source.refreshing}>
         <RefreshCw size={16} aria-hidden className={source.refreshing ? 'spin' : ''} /> {source.refreshing ? 'Refreshing…' : 'Refresh'}
       </button>
+    </span>
+  );
+}
+
+// "Directions" in both apps. Renders nothing without an address.
+export function MapButtons({ address, label = 'Directions' }) {
+  if (!address) return null;
+  return (
+    <span className="map-buttons" role="group" aria-label={`${label} to ${address}`}>
+      <a className="btn btn-sm" href={appleMapsUrl(address)} target="_blank" rel="noopener noreferrer"><Navigation size={14} aria-hidden /> Apple Maps</a>
+      <a className="btn btn-sm" href={googleMapsUrl(address)} target="_blank" rel="noopener noreferrer"><Navigation size={14} aria-hidden /> Google Maps</a>
     </span>
   );
 }

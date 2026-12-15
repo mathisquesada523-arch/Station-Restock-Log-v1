@@ -15,13 +15,16 @@ async function loadCatalog() {
   const [categories, items, templates] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
     // "Freehold only" needs the Dec 15 database update; until then the page works without it.
-    loadItems(', hub_only').then((rows) => ({ rows, hubOnly: true }), async (err) => {
-      if (!/hub_only.*(does not exist|schema cache)/i.test(err.message)) throw err;
-      return { rows: await loadItems(), hubOnly: false };
+    loadItems(', hub_only, aliases').then((rows) => ({ rows, hubOnly: true, aliases: true }), async (err) => {
+      if (!/(hub_only|aliases).*(does not exist|schema cache)/i.test(err.message)) throw err;
+      return loadItems(', hub_only').then((rows) => ({ rows, hubOnly: true, aliases: false }), async (err2) => {
+        if (!/hub_only.*(does not exist|schema cache)/i.test(err2.message)) throw err2;
+        return { rows: await loadItems(), hubOnly: false, aliases: false };
+      });
     }),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
   ]);
-  return { categories, items: items.rows, hubOnlyReady: items.hubOnly, suggested: freeholdOnlySuggestions(templates) };
+  return { categories, items: items.rows, hubOnlyReady: items.hubOnly, aliasesReady: items.aliases, suggested: freeholdOnlySuggestions(templates) };
 }
 
 // Items with a target in a Freehold template but in no other template: likely Freehold only.
@@ -40,7 +43,7 @@ const ITEM_SORT = {
 };
 const DEFAULT_SORT = { key: 'item', dir: 'asc' };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true, hub_only: false };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -95,13 +98,20 @@ export default function Supplies() {
 
   const saveItem = async () => {
     const it = itemEdit;
-    const done = await run(() => rpc('admin_save_item', {
+    const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
+    const done = await run(async () => {
+      const saved = await rpc('admin_save_item', {
       p_item: {
         id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
         tracks_expiry: it.tracks_expiry, active: it.active,
         ...(catalog.data?.hubOnlyReady ? { hub_only: it.hub_only } : {}),
       },
-    }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
+      });
+      const original = items.find((i) => i.id === it.id);
+      if (catalog.data?.aliasesReady && aliasList.join('|') !== (original?.aliases || []).join('|')) {
+        await rpc('admin_set_item_aliases', { p_item_id: saved.id, p_aliases: aliasList });
+      }
+    }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
 
@@ -143,7 +153,7 @@ export default function Supplies() {
   });
 
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only) }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -215,6 +225,7 @@ export default function Supplies() {
                         <td>
                           {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                           {i.pack_note && <div className="muted small">{i.pack_note}</div>}
+                          {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
                         </td>
                         <td className="actions">
                           <button type="button" className="btn btn-sm" onClick={() => openItem(i)}>Edit</button>
@@ -285,6 +296,9 @@ export default function Supplies() {
             <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
               <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
             </label>
+            {catalog.data?.aliasesReady && <label className="field"><span>Other names or codes <span className="muted small">(optional, comma between each: how invoices and receipts write it, e.g. a short name or a supplier code)</span></span>
+              <input value={itemEdit.aliases} maxLength={600} onChange={(e) => setItemEdit({ ...itemEdit, aliases: e.target.value })} />
+            </label>}
             <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
             <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and counts)</span></label>
             {catalog.data?.hubOnlyReady && <label className="check"><input type="checkbox" checked={itemEdit.hub_only} onChange={(e) => setItemEdit({ ...itemEdit, hub_only: e.target.checked })} /> <span>Freehold only (counted at Freehold; crews and stations don't see it)</span></label>}

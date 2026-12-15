@@ -38,7 +38,7 @@ export function orderItems(items, recents, limit = 8) {
 export function matchesSearch(item, q) {
   const s = q.trim().toLowerCase();
   if (!s) return true;
-  const hay = `${item.name} ${item.category} ${item.pack_note || ''}`.toLowerCase();
+  const hay = `${item.name} ${item.category} ${item.pack_note || ''} ${(item.aliases || []).join(' ')}`.toLowerCase();
   return s.split(/\s+/).every((w) => hay.includes(w));
 }
 

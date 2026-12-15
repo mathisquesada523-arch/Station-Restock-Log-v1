@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Truck } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
-import { EmptyState, Loading, Notice, PageHeader, SortBar, Stat, RefreshButton } from '../../components/ui.jsx';
+import { EmptyState, Loading, MapButtons, Notice, PageHeader, SortBar, Stat, RefreshButton } from '../../components/ui.jsx';
 
 const LINE_SORT = { item: (r) => r.item_name, qty: (r) => r.needed };
 const STOP_SORT = { station: (st) => st.name, qty: (st) => st.needed };
@@ -19,6 +20,7 @@ export default function Needs() {
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
   const { sort, onSort } = useSort();
+  const addresses = useAsync(() => loadAddresses(query), 'addresses');
   const [removeMsg, setRemoveMsg] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const removeNeed = async (station, item) => {
@@ -140,9 +142,23 @@ export default function Needs() {
         </EmptyState>}
         {(stops.length > 0 || stationRows.length > 0) && <SortBar sort={sort} onSort={onSort}
           options={tab === 'load' ? [['item', 'Item'], ['qty', 'Quantity']] : [['station', 'Station'], ['qty', 'Quantity'], ['item', 'Item']]} />}
+        {tab === 'stops' && stops.length > 0 && (() => {
+          const withAddress = sortRows(stops, STOP_SORT, sort).map((st) => addresses.data?.[st.id]).filter(Boolean);
+          const url = googleRouteUrl(addresses.data?.hub, withAddress);
+          const missing = stops.length - withAddress.length;
+          return <p className="small row-wrap">
+            {url && <a className="btn btn-sm" href={url} target="_blank" rel="noopener noreferrer">Whole run in Google Maps ({Math.min(withAddress.length, GOOGLE_MAX_WAYPOINTS + 1)} stop{withAddress.length === 1 ? '' : 's'})</a>}
+            <span className="muted">
+              {url ? 'Apple Maps takes one stop at a time: use the buttons on each station.' : 'Add station addresses (on each station page) to get directions here.'}
+              {url && missing > 0 && ` ${missing} stop${missing === 1 ? ' has' : 's have'} no address yet.`}
+              {withAddress.length > GOOGLE_MAX_WAYPOINTS + 1 && ` Google takes ${GOOGLE_MAX_WAYPOINTS + 1} stops at most; the rest are left off.`}
+            </span>
+          </p>;
+        })()}
         {tab === 'stops' && sortRows(stationRows, STOP_SORT, sort).map((station) => <section key={station.id} className="card stack-sm">
           <div className="card-head">
             <h2>{station.name}</h2>
+            <MapButtons address={addresses.data?.[station.id]} />
             {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
           <ul className="plain-list">

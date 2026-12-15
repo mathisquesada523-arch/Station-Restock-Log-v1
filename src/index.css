@@ -706,3 +706,5 @@ details.card[open] > summary { margin-bottom: 10px; }
 .pick-list { max-height: 55vh; overflow-y: auto; display: grid; gap: 2px; }
 .pick-list .check { padding: 6px 2px; }
 .spot-items .need-row { padding: 6px 0; }
+
+.map-buttons { display: inline-flex; gap: 6px; flex-wrap: wrap; }

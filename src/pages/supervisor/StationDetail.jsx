@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ClipboardList, PackagePlus, Truck } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { loadAddresses } from '../../lib/maps.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { formatDateTime } from '../../lib/time.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
-import { Badge, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import { Badge, Loading, MapButtons, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 export default function StationDetail() {
   const { id } = useParams();
@@ -21,6 +22,22 @@ export default function StationDetail() {
   const checks = rows.filter((r) => r.check_flag).length;
   const noPar = rows.filter((r) => !r.par_set).length;
   const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
+  const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
+  const address = addresses.data?.[id] || '';
+  const [addrDraft, setAddrDraft] = useState(null);
+  const saveAddress = async () => {
+    setBusy(true);
+    setNeedMsg(null);
+    try {
+      await rpc('admin_set_location_address', { p_location_id: id, p_address: addrDraft });
+      setAddrDraft(null);
+      addresses.reload();
+    } catch (err) {
+      setNeedMsg({ kind: 'error', text: /function|schema cache/i.test(err.message) ? 'Addresses need the Dec 15 database update first.' : err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
   const [needMsg, setNeedMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const removeNeed = async (n) => {
@@ -61,6 +78,20 @@ export default function StationDetail() {
           <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
           <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
           {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
+          {addrDraft === null ? (
+            <span className="row-wrap">
+              {address ? <span>{address}</span> : can('admin.manage') ? <span className="muted">No address yet</span> : null}
+              <MapButtons address={address} />
+              {can('admin.manage') && <button type="button" className="link-btn small" onClick={() => setAddrDraft(address)}>{address ? 'Edit address' : 'Add address for directions'}</button>}
+            </span>
+          ) : (
+            <form className="row-wrap" onSubmit={(e) => { e.preventDefault(); saveAddress(); }}>
+              <label className="field"><span>Street address (used for Apple and Google Maps)</span>
+                <input value={addrDraft} maxLength={200} autoFocus onChange={(e) => setAddrDraft(e.target.value)} /></label>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Save</button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAddrDraft(null)}>Cancel</button>
+            </form>
+          )}
         </div>
       )}
 
