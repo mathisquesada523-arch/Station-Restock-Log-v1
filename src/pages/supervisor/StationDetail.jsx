@@ -52,7 +52,7 @@ export default function StationDetail() {
           <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} />
           <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
           <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from counts" tone="primary" />
-          <Stat label="No PAR set" value={noPar} hint={`of ${rows.length} items`} />
+          <Stat label="No PAR set" value={noPar} hint={noPar ? `${rows.length - noPar} of ${rows.length} items have a PAR · filter "No PAR" below` : `all ${rows.length} items have a PAR`} />
         </div>
       )}
 

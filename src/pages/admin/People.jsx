@@ -7,6 +7,8 @@ import { useAuth, ROLE_LABELS } from '../../auth/context.js';
 import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
 import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 
+// Badge + PIN sign-ins use a placeholder account email (never mailed); the roster email is contact info.
+const isPlaceholder = (email) => /@restock\.invalid$/i.test(email || '');
 const signInState = (p) => (!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? 'Badge only'
   : p.auth_user_id ? (p.must_change_password ? 'Temp password' : 'Yes') : p.email ? 'Not set up' : 'Needs email');
 const PEOPLE_SORT = {
@@ -142,7 +144,7 @@ export default function People() {
                     <div className="muted small show-sm">{p.position || ROLE_LABELS[p.role]} · Sign-in: {signInState(p)}</div>
                   </td>
                   <td className="hide-sm">{p.position || ROLE_LABELS[p.role]}</td>
-                  <td className="hide-sm small">{p.email || <span className="muted">—</span>}</td>
+                  <td className="hide-sm small">{p.email && !isPlaceholder(p.email) ? p.email : <span className="muted">{p.email ? 'Badge sign-in' : '—'}</span>}</td>
                   <td className="hide-sm small">{p.home?.name || <span className="muted">—</span>}</td>
                   <td className="small hide-sm">
                     {!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? <span className="muted">Badge only</span>
@@ -186,7 +188,9 @@ export default function People() {
             {Object.entries(ROLE_LABELS).map(([role, label]) => <option value={role} key={role}>{label}</option>)}
           </select></label>
           <label className="field"><span>Email</span><input type="email" value={draft.email ?? ''} required={EMAIL_ROLES.includes(draft.role)}
-            readOnly={Boolean(draft.auth_user_id)} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></label>
+            readOnly={Boolean(draft.auth_user_id) && !isPlaceholder(draft.email) && Boolean(draft.email)} onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+            {draft.auth_user_id && isPlaceholder(draft.email) && <span className="muted small">Signs in with badge + PIN. Replace this placeholder with their real email; sign-in keeps working.</span>}
+            {draft.auth_user_id && draft.email && !isPlaceholder(draft.email) && <span className="muted small">Signs in with this email, so it can't change here.</span>}</label>
           {error && <Notice kind="error">{error}</Notice>}
           <div className="modal-actions">
             <button type="button" className="btn" disabled={Boolean(busyId)} onClick={() => setDraft(null)}>Cancel</button>

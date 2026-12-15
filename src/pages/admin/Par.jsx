@@ -13,11 +13,22 @@ import BoxCount from '../../components/BoxCount.jsx';
 // edit, delete, and use one on a station (fills its targets; review, then Save).
 // Blank = use the default rule (PAR per ambulance x ambulances, + buffer at a main).
 // 0 = this station does not keep the item.
+// Every item, active or not: templates can hold targets for items that are switched off.
+// hub_only ("Freehold only") needs the Dec 15 database update; without it, nothing is hub only.
+const loadItems = () => {
+  const cols = 'id, name, category, pack_note, par_per_ambulance, main_station_buffer, sort_order, active';
+  const load = (extra = '') => query((sb) => sb.from('items').select(cols + extra).order('sort_order').order('name'));
+  return load(', hub_only').catch((err) => {
+    if (!/hub_only.*(does not exist|schema cache)/i.test(err.message)) throw err;
+    return load();
+  });
+};
+
 async function loadBase() {
   const [locations, categories, items] = await Promise.all([
     query((sb) => sb.from('locations').select('id, name, type, station_number, ambulance_count, sort_order, region:regions(name, sort_order)').eq('active', true).order('sort_order')),
     query((sb) => sb.from('categories').select('name, sort_order').order('sort_order')),
-    query((sb) => sb.from('items').select('id, name, category, pack_note, par_per_ambulance, main_station_buffer, sort_order').eq('active', true).order('sort_order').order('name')),
+    loadItems(),
   ]);
   const catSort = new Map(categories.map((c) => [c.name, c.sort_order]));
   items.sort((a, b) => (catSort.get(a.category) ?? 1e9) - (catSort.get(b.category) ?? 1e9) || a.sort_order - b.sort_order || a.name.localeCompare(b.name));
@@ -53,20 +64,22 @@ export default function Par() {
   const num = (raw) => { const v = parseParInput(raw ?? ''); return v.ok ? v.value : null; };
 
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
-  const items = useMemo(() => base.data?.items || [], [base.data]);
+  const allItems = useMemo(() => base.data?.items || [], [base.data]);
   const loc = locations.find((l) => l.id === locId);
+  // A station's PAR list: active items, minus Freehold-only ones (Freehold sees those too).
+  const items = useMemo(() => allItems.filter((i) => i.active && (loc?.type === 'hub' || !i.hub_only)), [allItems, loc?.type]);
   const hubDefaults = useAsync(async () => {
     if (loc?.type !== 'hub') return null;
     const stationIds = locations.filter((location) => location.type !== 'hub').map((location) => location.id);
     const rows = [];
-    if (stationIds.length === 0) return { location: locId, totals: combinedStationPar(items, locations, rows) };
+    if (stationIds.length === 0) return { location: locId, totals: combinedStationPar(items.filter((i) => !i.hub_only), locations, rows) };
     for (let offset = 0; ; offset += 500) {
       const page = await query((sb) => sb.from('par_overrides').select('location_id, item_id, par')
         .in('location_id', stationIds).order('location_id').order('item_id').range(offset, offset + 499));
       rows.push(...page);
       if (page.length < 500) break;
     }
-    return { location: locId, totals: combinedStationPar(items, locations, rows) };
+    return { location: locId, totals: combinedStationPar(items.filter((i) => !i.hub_only), locations, rows) };
   }, loc?.type === 'hub' ? locId : null);
   const ready = overrides.data?.location === locId && !overrides.error;
   const saved = useMemo(() => Object.fromEntries((ready ? overrides.data.rows : []).map((o) => [o.item_id, o.par])), [ready, overrides.data]);
@@ -118,7 +131,11 @@ export default function Par() {
     setEditing(Object.fromEntries(items.map((item) => [
       item.id, String(targets.get(item.id) ?? saved[item.id] ?? ''),
     ])));
-    setMessage(`"${template.name}" filled in ${template.lines.length} item${template.lines.length === 1 ? '' : 's'} for ${loc.name}. Change any number you want, then press Save.`);
+    const used = items.filter((item) => targets.has(item.id)).length;
+    const missing = items.length - used;
+    setMessage(`"${template.name}" filled in ${used} of the ${items.length} items at ${loc.name}.`
+      + (missing ? ` ${missing} item${missing === 1 ? ' is' : 's are'} not in the template and keep${missing === 1 ? 's' : ''} ${missing === 1 ? 'its' : 'their'} current target (tick "Only items with a PAR here" off to find them).` : '')
+      + ' Change any number you want, then press Save.');
     setError(null);
   };
 
@@ -226,13 +243,13 @@ export default function Par() {
         {!templateDraft && templateError && <Notice kind="error">{templateError}</Notice>}
         {!templateDraft && templateMessage && <Notice kind="ok">{templateMessage}</Notice>}
         {templateDraft && !templateDraft.naming && <>
-          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
+          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. Every item is listed here, including inactive and Freehold-only ones. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)} aria-label="Search template items" />
           </div>
-          {[...groupBy(items.filter((item) => matchesSearch(item, templateSearch)), (item) => item.category).entries()].map(([cat, list]) => (
+          {[...groupBy(allItems.filter((item) => matchesSearch(item, templateSearch)), (item) => item.category).entries()].map(([cat, list]) => (
             <section key={cat} className="stack-sm">
               <h2 className="section-title">{cat}</h2>
               <div className="table-wrap target-table">
@@ -240,8 +257,8 @@ export default function Par() {
                   <thead><tr>{th('Item', 'item')}{th('Target', 'target', 'num')}</tr></thead>
                   <tbody>
                     {sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort).map((item) => (
-                      <tr key={item.id}>
-                        <td>{item.name}</td>
+                      <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
+                        <td>{item.name}{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
                         <td className="num">
                           <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
                             aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}

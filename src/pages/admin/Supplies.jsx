@@ -8,12 +8,30 @@ import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh } from '.
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
 // the database, so a change here shows everywhere on the next load.
+const ITEM_COLUMNS = 'id, name, category, pack_note, unit, tracks_expiry, active, sort_order, par_per_ambulance, main_station_buffer';
+
 async function loadCatalog() {
-  const [categories, items] = await Promise.all([
+  const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
+  const [categories, items, templates] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
-    query((sb) => sb.from('items').select('id, name, category, pack_note, unit, tracks_expiry, active, sort_order, par_per_ambulance, main_station_buffer').order('sort_order').order('name')),
+    // "Freehold only" needs the Dec 15 database update; until then the page works without it.
+    loadItems(', hub_only').then((rows) => ({ rows, hubOnly: true }), async (err) => {
+      if (!/hub_only.*(does not exist|schema cache)/i.test(err.message)) throw err;
+      return { rows: await loadItems(), hubOnly: false };
+    }),
+    query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
   ]);
-  return { categories, items };
+  return { categories, items: items.rows, hubOnlyReady: items.hubOnly, suggested: freeholdOnlySuggestions(templates) };
+}
+
+// Items with a target in a Freehold template but in no other template: likely Freehold only.
+function freeholdOnlySuggestions(templates) {
+  const freehold = templates.filter((t) => /freehold|hub/i.test(t.name));
+  if (!freehold.length) return [];
+  const elsewhere = new Set(templates.filter((t) => !freehold.includes(t))
+    .flatMap((t) => t.lines.filter((l) => l.par > 0).map((l) => l.item_id)));
+  return [...new Set(freehold.flatMap((t) => t.lines.filter((l) => l.par > 0).map((l) => l.item_id)))]
+    .filter((id) => !elsewhere.has(id));
 }
 
 const ITEM_SORT = {
@@ -22,7 +40,7 @@ const ITEM_SORT = {
 };
 const DEFAULT_SORT = { key: 'item', dir: 'asc' };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true, hub_only: false };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -81,6 +99,7 @@ export default function Supplies() {
       p_item: {
         id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
         tracks_expiry: it.tracks_expiry, active: it.active,
+        ...(catalog.data?.hubOnlyReady ? { hub_only: it.hub_only } : {}),
       },
     }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
@@ -107,6 +126,16 @@ export default function Supplies() {
     }
   };
 
+  const setHubOnly = async (hubOnly) => {
+    const ids = [...selected];
+    const done = await run(() => rpc('admin_set_items_hub_only', { p_item_ids: ids, p_hub_only: hubOnly }),
+      hubOnly
+        ? `${ids.length} item${ids.length === 1 ? ' is' : 's are'} now Freehold only: counted at Freehold, hidden from the crew log and stations.`
+        : `${ids.length} item${ids.length === 1 ? ' is' : 's are'} back on the crew log and stations.`);
+    if (done) setSelected(new Set());
+  };
+  const suggestedLeft = (catalog.data?.suggested || []).filter((id) => items.some((i) => i.id === id && !i.hub_only));
+
   const toggle = (id) => setSelected((s) => {
     const n = new Set(s);
     if (n.has(id)) n.delete(id); else n.add(id);
@@ -114,7 +143,7 @@ export default function Supplies() {
   });
 
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only) }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -144,8 +173,19 @@ export default function Supplies() {
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <button type="button" className="btn btn-primary btn-sm" disabled={!moveTo || busy} onClick={moveSelected}><FolderInput size={16} aria-hidden /> Move</button>
+          {catalog.data?.hubOnlyReady && <>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setHubOnly(true)}>Freehold only</button>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setHubOnly(false)}>Not Freehold only</button>
+          </>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
+      )}
+
+      {catalog.data?.hubOnlyReady && suggestedLeft.length > 0 && selected.size === 0 && (
+        <Notice kind="info" title={`${suggestedLeft.length} items look Freehold only`}>
+          They have a target in your Freehold template but in no station template. Select them, check the list, untick any that crews do use, then press Freehold only.
+          {' '}<button type="button" className="link-btn" onClick={() => setSelected(new Set(suggestedLeft))}>Select these {suggestedLeft.length}</button>
+        </Notice>
       )}
 
       {categories.map((c) => {
@@ -173,7 +213,7 @@ export default function Supplies() {
                       <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
                         <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
                         <td>
-                          {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}
+                          {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                           {i.pack_note && <div className="muted small">{i.pack_note}</div>}
                         </td>
                         <td className="actions">
@@ -247,6 +287,7 @@ export default function Supplies() {
             </label>
             <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
             <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and counts)</span></label>
+            {catalog.data?.hubOnlyReady && <label className="check"><input type="checkbox" checked={itemEdit.hub_only} onChange={(e) => setItemEdit({ ...itemEdit, hub_only: e.target.checked })} /> <span>Freehold only (counted at Freehold; crews and stations don't see it)</span></label>}
             <p className="muted small">PAR per station is set on the PAR page. Remove only works for items that were never logged; otherwise deactivate.</p>
             {error && <Notice kind="error">{error}</Notice>}
           </div>

@@ -21,3 +21,18 @@ test('roster position is independent of access and editing requires admin permis
   expect(created.ok).toBe(true);
   expect((await call(db, admin, 'admin_save_roster_person', [created.value, 'New person', '70022', 'Crew', 'emt', null])).ok).toBe(true);
 });
+
+test('a badge sign-in can change its roster email; a real email sign-in cannot', async () => {
+  const admin = await makeUser(db, { badge: '70030', role: 'admin', email: 'badge-70030@restock.invalid' });
+  const own = [admin.userId, 'Owner', admin.badge, 'Supervisor', 'admin'];
+  const r = await call(db, admin, 'admin_save_roster_person', [...own, 'owner@example.org']);
+  expect(r.ok, r.error).toBe(true);
+  expect((await db.query('select email from public.app_users where id = $1', [admin.userId])).rows[0].email).toBe('owner@example.org');
+  expect((await call(db, admin, 'admin_save_roster_person', [admin.userId, 'Owner', '70031', 'Supervisor', 'admin', 'owner@example.org'])).ok).toBe(false);
+
+  const sup = await makeUser(db, { badge: '70032', role: 'supervisor', email: 'sup@example.org' });
+  const blocked = await call(db, admin, 'admin_save_roster_person', [sup.userId, 'Sup', '70032', 'Supervisor', 'supervisor', 'new@example.org']);
+  expect(blocked.ok).toBe(false);
+  expect(blocked.error).toMatch(/signs in with their email/);
+  expect((await call(db, admin, 'admin_save_roster_person', [sup.userId, 'Sup Renamed', '70032', 'Supervisor', 'supervisor', 'SUP@example.org'])).ok).toBe(true);
+});

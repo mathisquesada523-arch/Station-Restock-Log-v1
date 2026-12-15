@@ -26,11 +26,12 @@ export default function StockView({ rows }) {
   const counts = useMemo(() => ({
     short: rows.filter((r) => r.shortfall > 0).length,
     check: rows.filter((r) => r.check_flag).length,
+    nopar: rows.filter((r) => !r.par_set).length,
   }), [rows]);
 
   const shown = rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
-    && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag)));
+    && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag) || (filter === 'nopar' && !r.par_set)));
   const grouped = groupBy(shown, (r) => r.category);
 
   return (
@@ -40,7 +41,7 @@ export default function StockView({ rows }) {
         <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
       </div>
       <div className="segmented" role="radiogroup" aria-label="Show">
-        {[['all', `All (${rows.length})`], ['short', `Below PAR (${counts.short})`], ['check', `Check (${counts.check})`]].map(([v, l]) => (
+        {[['all', `All (${rows.length})`], ['short', `Below PAR (${counts.short})`], ['check', `Check (${counts.check})`], ...(counts.nopar ? [['nopar', `No PAR (${counts.nopar})`]] : [])].map(([v, l]) => (
           <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'} onClick={() => setFilter(v)}>{l}</button>
         ))}
       </div>
