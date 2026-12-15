@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { ArrowRightLeft, MinusCircle, PackagePlus, RefreshCw, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSort } from '../../lib/hooks.js';
+import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar } from '../../components/ui.jsx';
 
+const EVENT_SORT = {
+  time: (e) => e.occurred_at,
+  item: (e) => e.item?.name,
+  station: (e) => e.location?.name,
+  badge: (e) => e.actor?.badge,
+  qty: (e) => e.quantity,
+};
 const DAYS = 14;
 const PAGE_SIZE = 25;
 const FILTERS = [
@@ -85,6 +93,7 @@ function Activity({ can, hiddenKey }) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState([]);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const { sort, onSort } = useSort();
 
   useEffect(() => {
     if (!message) return;
@@ -121,10 +130,10 @@ function Activity({ can, hiddenKey }) {
   const hiddenIds = new Set(hidden.map((entry) => entry.id));
   const removedIds = new Set(removed.map((entry) => entry.id));
   const history = filter === 'history';
-  const rows = recent.filter((e) => Boolean(e.void || hiddenIds.has(e.id)) === history
+  const rows = sortRows(recent.filter((e) => Boolean(e.void || hiddenIds.has(e.id)) === history
     && (!history || removedIds.has(e.id) === showRemoved)
     && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
-      .some((value) => String(value ?? '').toLowerCase().includes(term)));
+      .some((value) => String(value ?? '').toLowerCase().includes(term))), EVENT_SORT, sort);
   const shown = rows.slice(0, limit);
   const resetList = () => { setSelected([]); setSelecting(false); setLimit(PAGE_SIZE); };
   const updateHidden = (next) => {
@@ -189,6 +198,8 @@ function Activity({ can, hiddenKey }) {
           </>}
         </div>
       )}
+      {loaded && rows.length > 1 && <SortBar sort={sort} onSort={onSort}
+        options={[['time', 'Date'], ['item', 'Item'], ['station', 'Station'], ['badge', 'Badge'], ['qty', 'Quantity']]} />}
       {message && <Notice kind="ok">{message}</Notice>}
       {events.error && <Notice kind="error">{events.error}</Notice>}
       {!loaded && !events.error && <Loading />}

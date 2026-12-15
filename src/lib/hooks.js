@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { nextSort } from './sort.js';
 
 // Loads data with `fn` whenever `key` changes or reload() is called.
 // Keeps the previous data on screen while reloading, so lists don't flash.
@@ -23,4 +24,11 @@ export function useAsync(fn, key) {
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload };
+}
+
+// Sort state for a table: sort = { key, dir } | initial, onSort(key) cycles asc → desc → initial.
+export function useSort(initial = null) {
+  const [sort, setSort] = useState(initial);
+  const onSort = useCallback((key) => setSort((current) => nextSort(current, key, initial)), [initial]);
+  return { sort, onSort };
 }

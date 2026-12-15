@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { FolderInput, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSort } from '../../lib/hooks.js';
+import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 
 // Admin: the supplies list. Every page (EMT log, walkthrough, needs, stock) reads it from
 // the database, so a change here shows everywhere on the next load.
@@ -15,11 +16,18 @@ async function loadCatalog() {
   return { categories, items };
 }
 
+const ITEM_SORT = {
+  item: (i) => i.name,
+  status: (i) => (i.active ? 0 : 1),
+};
+const DEFAULT_SORT = { key: 'item', dir: 'asc' };
+
 const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
   const [search, setSearch] = useState('');
+  const { sort, onSort } = useSort(DEFAULT_SORT);
   const [showInactive, setShowInactive] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [moveTo, setMoveTo] = useState('');
@@ -159,9 +167,9 @@ export default function Supplies() {
             ) : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th aria-label="Select"></th><th>Item</th><th></th></tr></thead>
+                  <thead><tr><th aria-label="Select"></th><SortTh label="Item" sortKey="item" sort={sort} onSort={onSort} /><SortTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="num" /></tr></thead>
                   <tbody>
-                    {list.map((i) => (
+                    {sortRows(list, ITEM_SORT, sort ?? DEFAULT_SORT).map((i) => (
                       <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
                         <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
                         <td>

@@ -129,3 +129,35 @@ export function Stat({ label, value, hint, tone = 'neutral' }) {
     </div>
   );
 }
+
+// A table header cell you can click to sort. `sort` is { key, dir } from useSort().
+export function SortTh({ label, sortKey, sort, onSort, className = '' }) {
+  const active = sort?.key === sortKey;
+  const dir = active ? sort.dir : null;
+  return (
+    <th className={`sortable ${className}`.trim()} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}>
+      <button type="button" className={`sort-btn${active ? ' on' : ''}`} onClick={() => onSort(sortKey)}
+        title={`Sort by ${label}`}>
+        <span>{label}</span>
+        <span className="sort-arrow" aria-hidden>{dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : '↕'}</span>
+      </button>
+    </th>
+  );
+}
+
+// "Sort by" chips for lists that are not tables. options: [[key, label], ...].
+export function SortBar({ options, sort, onSort }) {
+  return (
+    <div className="sort-bar" role="group" aria-label="Sort by">
+      <span className="muted small">Sort by</span>
+      {options.map(([key, label]) => {
+        const on = sort?.key === key;
+        return (
+          <button key={key} type="button" className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onSort(key)}>
+            {label}{on && <span aria-hidden> {sort.dir === 'desc' ? '▼' : '▲'}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

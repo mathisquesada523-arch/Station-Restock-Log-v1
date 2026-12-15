@@ -3,12 +3,25 @@ import { Search } from 'lucide-react';
 import { groupBy } from '../lib/usage.js';
 import { matchesSearch } from '../lib/usage.js';
 import { formatAge, formatDateTime } from '../lib/time.js';
-import { Badge, EmptyState } from './ui.jsx';
+import { Badge, EmptyState, SortTh } from './ui.jsx';
+import { useSort } from '../lib/hooks.js';
+import { sortRows } from '../lib/sort.js';
+
+const STOCK_SORT = {
+  item: (r) => r.item_name,
+  on_hand: (r) => r.on_hand,
+  par: (r) => (r.par_set ? r.par : null),
+  short: (r) => (r.par_set ? r.shortfall : null),
+  counted: (r) => r.last_count_at,
+  restocked: (r) => r.last_restock_at,
+};
 
 // Read-only stock table for one location (rows from stock_levels()).
 export default function StockView({ rows }) {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const { sort, onSort } = useSort();
+  const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={onSort} className={className} />;
 
   const counts = useMemo(() => ({
     short: rows.filter((r) => r.shortfall > 0).length,
@@ -38,10 +51,10 @@ export default function StockView({ rows }) {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Item</th><th className="num">On hand</th><th className="num">PAR</th><th className="num">Short</th><th className="hide-sm">Last counted</th><th className="hide-sm">Last restocked</th></tr>
+                <tr>{th('Item', 'item')}{th('On hand', 'on_hand', 'num')}{th('PAR', 'par', 'num')}{th('Short', 'short', 'num')}{th('Last counted', 'counted', 'hide-sm')}{th('Last restocked', 'restocked', 'hide-sm')}</tr>
               </thead>
               <tbody>
-                {list.map((r) => (
+                {sortRows(list, STOCK_SORT, sort).map((r) => (
                   <tr key={r.item_id} className={r.check_flag ? 'row-check' : r.shortfall > 0 ? 'row-short' : ''}>
                     <td>
                       <div>{r.item_name}</div>

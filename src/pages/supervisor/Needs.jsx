@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, RefreshCw, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSort } from '../../lib/hooks.js';
+import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
-import { EmptyState, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import { EmptyState, Loading, Notice, PageHeader, SortBar, Stat } from '../../components/ui.jsx';
 
+const LINE_SORT = { item: (r) => r.item_name, qty: (r) => r.needed };
+const STOP_SORT = { station: (st) => st.name, qty: (st) => st.needed };
 const REGIONS = ['West', 'South', 'Central', 'Bayshore'];
 
 export default function Needs() {
@@ -14,6 +17,7 @@ export default function Needs() {
   const needs = useAsync(() => rpc('station_needs'), 'station-needs');
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
+  const { sort, onSort } = useSort();
   const selected = params.get('region');
   const tab = params.get('view') === 'stops' ? 'stops' : 'load';
   const { reload } = needs;
@@ -96,7 +100,7 @@ export default function Needs() {
           <section className="card stack-sm" aria-label="Freehold load list">
             <h2>Load at Freehold</h2>
             <ul className="plain-list">
-              {region.totals.map((item) => <li key={item.item_id} className="need-row">
+              {sortRows(region.totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
                 <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
                 <span className="qty-pill">{item.needed}</span>
                 <details className="stock-explanation small">
@@ -114,13 +118,15 @@ export default function Needs() {
         {tab === 'stops' && stationRows.length === 0 && <EmptyState title="No station drop-offs to plan">
           No open requests, calculated shortages, or below-zero stock balances in this region.
         </EmptyState>}
-        {tab === 'stops' && stationRows.map((station) => <section key={station.id} className="card stack-sm">
+        {(stops.length > 0 || stationRows.length > 0) && <SortBar sort={sort} onSort={onSort}
+          options={tab === 'load' ? [['item', 'Item'], ['qty', 'Quantity']] : [['station', 'Station'], ['qty', 'Quantity'], ['item', 'Item']]} />}
+        {tab === 'stops' && sortRows(stationRows, STOP_SORT, sort).map((station) => <section key={station.id} className="card stack-sm">
           <div className="card-head">
             <h2>{station.name}</h2>
             {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
           <ul className="plain-list">
-            {station.items.filter((item) => item.needed > 0 || item.check_flag).map((item) => <li key={item.item_id} className="need-row">
+            {sortRows(station.items.filter((item) => item.needed > 0 || item.check_flag), LINE_SORT, sort?.key === 'station' ? null : sort).map((item) => <li key={item.item_id} className="need-row">
               <div>
                 <strong>{item.item_name}</strong>
                 {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}

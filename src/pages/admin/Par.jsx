@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSort } from '../../lib/hooks.js';
+import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
-import { Badge, Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { Badge, Loading, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
@@ -47,6 +48,9 @@ export default function Par() {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const [boxItem, setBoxItem] = useState(null); // { item, into: 'station' | 'template' }
+  const { sort, onSort } = useSort();
+  const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={onSort} className={className} />;
+  const num = (raw) => { const v = parseParInput(raw ?? ''); return v.ok ? v.value : null; };
 
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
   const items = useMemo(() => base.data?.items || [], [base.data]);
@@ -233,9 +237,9 @@ export default function Par() {
               <h2 className="section-title">{cat}</h2>
               <div className="table-wrap target-table">
                 <table className="table">
-                  <thead><tr><th>Item</th><th className="num">Target</th></tr></thead>
+                  <thead><tr>{th('Item', 'item')}{th('Target', 'target', 'num')}</tr></thead>
                   <tbody>
-                    {list.map((item) => (
+                    {sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort).map((item) => (
                       <tr key={item.id}>
                         <td>{item.name}</td>
                         <td className="num">
@@ -342,9 +346,13 @@ export default function Par() {
               <h2 className="section-title">{cat}</h2>
               <div className="table-wrap target-table">
                 <table className="table">
-                  <thead><tr><th>Item</th><th className="num">{loc.type === 'hub' ? 'All stations' : 'Default target'}</th><th className="num">{loc.type === 'hub' ? 'Freehold target' : 'Station target'}</th></tr></thead>
+                  <thead><tr>{th('Item', 'item')}{th(loc.type === 'hub' ? 'All stations' : 'Default target', 'default', 'num')}{th(loc.type === 'hub' ? 'Freehold target' : 'Station target', 'target', 'num')}</tr></thead>
                   <tbody>
-                    {list.map((i) => {
+                    {sortRows(list, {
+                      item: (i) => i.name,
+                      default: (i) => fallback(i),
+                      target: (i) => (editing ? num(editing[i.id]) : effective(i)),
+                    }, sort).map((i) => {
                       const def = fallback(i);
                       const bad = invalid.includes(i.id);
                       return (

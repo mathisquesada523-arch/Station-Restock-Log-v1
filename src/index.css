@@ -301,6 +301,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 .chip:hover { background: var(--surface-3); color: var(--text); }
+.sort-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sort-bar .chip { min-height: 32px; padding: 4px 12px; font-size: 0.85rem; }
 .chip.on { background: var(--text); color: var(--surface); border-color: var(--text); }
 
 .file-drop {
@@ -481,6 +483,16 @@ details.card[open] > summary { margin-bottom: 10px; }
   font-size: 0.8rem; color: var(--muted); font-weight: 500;
   background: var(--surface-2); white-space: nowrap; padding-block: 10px;
 }
+.table th.sortable { padding: 0; }
+.sort-btn {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: 100%;
+  padding: 10px 14px; min-height: 40px; cursor: pointer; color: inherit; font: inherit; white-space: nowrap;
+}
+.table th.num .sort-btn { justify-content: flex-end; }
+.sort-btn:hover, .sort-btn.on { color: var(--text); }
+.sort-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sort-arrow { font-size: 0.7em; opacity: 0.45; }
+.sort-btn.on .sort-arrow { opacity: 1; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table td.num.strong { font-size: 1.02rem; }
 .table .actions { white-space: nowrap; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -625,6 +637,7 @@ details.card[open] > summary { margin-bottom: 10px; }
 .event-type { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; flex: none; background: var(--surface-3); color: var(--text-2); border: 1px solid var(--border); }
 
 .table-wrap .table td:first-child, .item-name, .event-main { overflow-wrap: anywhere; }
+.table-wrap .table td.mono, .table td.nowrap { overflow-wrap: normal; white-space: nowrap; }
 
 /* Receive delivery maths */
 .math-grid { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 8px; align-items: end; }

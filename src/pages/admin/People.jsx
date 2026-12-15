@@ -1,10 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Download, KeyRound, Search, Upload } from 'lucide-react';
 import { friendlyError, query, rpc, supabase } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSort } from '../../lib/hooks.js';
+import { sortRows } from '../../lib/sort.js';
 import { useAuth, ROLE_LABELS } from '../../auth/context.js';
 import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
-import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
+
+const signInState = (p) => (!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? 'Badge only'
+  : p.auth_user_id ? (p.must_change_password ? 'Temp password' : 'Yes') : p.email ? 'Not set up' : 'Needs email');
+const PEOPLE_SORT = {
+  badge: (p) => p.badge,
+  name: (p) => p.display_name,
+  position: (p) => p.position || ROLE_LABELS[p.role],
+  email: (p) => p.email,
+  home: (p) => p.home?.name,
+  signin: signInState,
+};
 
 async function loadPeople() {
   const load = (extra = '') => query((sb) => sb
@@ -43,6 +55,8 @@ export default function People() {
   const [tempPw, setTempPw] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [draft, setDraft] = useState(null);
+  const { sort, onSort } = useSort();
+  const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={onSort} className={className} />;
 
   const roster = people.data?.rows;
   const rows = useMemo(() => (roster || []).filter((p) =>
@@ -118,9 +132,9 @@ export default function People() {
         {people.loading && !people.data && <Loading />}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Badge</th><th>Name</th><th>Position</th><th className="hide-sm">Email</th><th className="hide-sm">Home</th><th>Sign-in</th><th></th></tr></thead>
+            <thead><tr>{th('Badge', 'badge')}{th('Name', 'name')}{th('Position', 'position')}{th('Email', 'email', 'hide-sm')}{th('Home', 'home', 'hide-sm')}{th('Sign-in', 'signin')}<th></th></tr></thead>
             <tbody>
-              {rows.map((p) => (
+              {sortRows(rows, PEOPLE_SORT, sort).map((p) => (
                 <tr key={p.id} className={p.active ? '' : 'row-inactive'}>
                   <td className="mono">{p.badge}</td>
                   <td>{p.display_name}{!p.active && <> <Badge>inactive</Badge></>}</td>
