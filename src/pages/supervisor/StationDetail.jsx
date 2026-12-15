@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ClipboardList, PackagePlus, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
+import { removeNeedPrompt } from '../../lib/needs.js';
+import { formatDateTime } from '../../lib/time.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
 import { Badge, Loading, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
@@ -17,6 +20,25 @@ export default function StationDetail() {
   const unitsShort = short.reduce((sum, r) => sum + r.shortfall, 0);
   const checks = rows.filter((r) => r.check_flag).length;
   const noPar = rows.filter((r) => !r.par_set).length;
+  const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
+  const [needMsg, setNeedMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const removeNeed = async (n) => {
+    const reason = removeNeedPrompt(loc?.name || 'this station', n.item_name, n.remaining);
+    if (reason === null) return;
+    setBusy(true);
+    setNeedMsg(null);
+    try {
+      await rpc('cancel_station_needs', { p_location_id: id, p_item_id: n.item_id, p_reason: reason });
+      setNeedMsg({ kind: 'ok', text: `Removed the request for ${n.item_name}.` });
+      openNeeds.reload();
+      summary.reload();
+    } catch (err) {
+      setNeedMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="stack-lg">
@@ -40,6 +62,25 @@ export default function StationDetail() {
           <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
           {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
         </div>
+      )}
+
+      {needMsg && <Notice kind={needMsg.kind}>{needMsg.text}</Notice>}
+      {openNeeds.data?.length > 0 && (
+        <section className="card stack-sm" aria-label="Open needs">
+          <h2>Open needs</h2>
+          <ul className="plain-list">
+            {openNeeds.data.map((n) => (
+              <li key={n.need_id} className="need-row">
+                <span>
+                  <strong>{n.item_name}</strong>
+                  <div className="muted small">Entered {formatDateTime(n.created_at)}{n.created_by_name ? ` by ${n.created_by_name}` : ''}{n.filled ? ` · ${n.filled} delivered so far` : ''}</div>
+                </span>
+                <span className="qty-pill">{n.remaining}</span>
+                {can('walkthrough.write') && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => removeNeed(n)}>Remove</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {can('walkthrough.write') && (

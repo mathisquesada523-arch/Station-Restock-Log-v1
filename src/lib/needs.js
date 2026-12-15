@@ -31,3 +31,10 @@ export function rollupNeeds(rows) {
     totals: [...g.totals.values()].sort((a, b) => b.needed - a.needed || a.item_name.localeCompare(b.item_name)),
   }));
 }
+
+// Asks before removing a station's open request. Returns the reason, or null if cancelled.
+export function removeNeedPrompt(stationName, itemName, qty) {
+  const ok = window.confirm(`Remove the open request for ${qty ? `${qty} × ` : ''}${itemName} at ${stationName}? `
+    + 'It stops showing in Needs and on the station. The record of who entered it is kept.');
+  return ok ? 'Removed from Needs' : null;
+}

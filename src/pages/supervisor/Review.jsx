@@ -22,6 +22,7 @@ const FILTERS = [
   ['usage', 'Crew usage'],
   ['restock', 'Restocks & deliveries'],
   ['flagged', 'Flagged'],
+  ['counts', 'Counts'],
   ['history', 'History'],
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
@@ -78,7 +79,7 @@ function Activity({ can, hiddenKey }) {
   const [search, setSearch] = useState('');
   const events = useAsync(async () => ({
     filter,
-    rows: await loadEvents(filter),
+    rows: filter === 'counts' ? [] : await loadEvents(filter),
   }), filter);
   const [voiding, setVoiding] = useState(null);
   const [reasonType, setReasonType] = useState('Accidental entry');
@@ -170,13 +171,14 @@ function Activity({ can, hiddenKey }) {
             }}>{l}</button>
         ))}
       </div>
+      {filter === 'counts' ? <CountsList can={can} /> : <>
       <div className="search-row">
         <Search size={20} aria-hidden className="search-icon" />
         <input type="search" className="search" aria-label="Filter loaded activity" value={search}
           onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Filter by item, station, or badge" />
       </div>
       {history && <>
-        <p className="muted small">Reversed and hidden entries appear here. Removing them tidies this browser’s history view and leaves stock records intact.</p>
+        <p className="muted small">Reversed and hidden entries appear here. <strong>Remove from History only tidies this list on this device.</strong> It does not change stock, Needs, or the station page. To take back an entry everywhere, use Reverse entry; to take back a whole count, use the Counts tab; to drop a request, press Remove request in Needs.</p>
         <div className="row-wrap">
           {!showRemoved && shown.length > 0 && <button type="button" className="btn btn-sm" onClick={() => removeFromHistory(shown)}>
             Clear visible history ({shown.length})
@@ -269,6 +271,7 @@ function Activity({ can, hiddenKey }) {
       {shown.length < rows.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + PAGE_SIZE)}>
         Show more ({shown.length} of {rows.length})
       </button>}
+      </>}
 
       <Modal open={Boolean(voiding)} onClose={() => { if (!busy) setVoiding(null); }} title="Reverse this entry?"
         actions={<>
@@ -302,4 +305,87 @@ function Activity({ can, hiddenKey }) {
 function EventIcon({ type }) {
   const Icon = TYPE_ICON[type];
   return <span className={`event-type ${type}`} aria-hidden>{Icon && <Icon size={18} />}</span>;
+}
+
+// Recent counts at every station. "Undo count" takes a whole count back: its numbers stop
+// counting, Last counted goes back to the count before it, and the needs it created close.
+function CountsList({ can }) {
+  const counts = useAsync(() => rpc('recent_counts', { p_days: DAYS }), 'recent-counts');
+  const [undoing, setUndoing] = useState(null);
+  const [reason, setReason] = useState('Example or training');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
+  const { sort, onSort } = useSort();
+  const rows = sortRows(counts.data || [], {
+    time: (c) => c.counted_at, station: (c) => c.location_name, by: (c) => c.counted_by_name,
+  }, sort);
+
+  const undo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await rpc('undo_count', { p_batch_id: undoing.batch_id, p_reason: reason.trim() });
+      setMessage(`Count at ${undoing.location_name} undone: ${r.counts} count${r.counts === 1 ? '' : 's'} taken back, ${r.needs} need${r.needs === 1 ? '' : 's'} closed.`);
+      setUndoing(null);
+      counts.reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack">
+      <p className="muted small">Counts from the last {DAYS} days. Undo a count entered by mistake or as an example: on-hand, Last counted and the needs it created all go back to how they were. The undo is kept on record.</p>
+      {message && <Notice kind="ok">{message}</Notice>}
+      {counts.error && <Notice kind="error">{counts.error}</Notice>}
+      {counts.loading && !counts.data && <Loading />}
+      {counts.data?.length === 0 && <EmptyState title="No counts yet">Counts appear here after a station or Freehold is counted.</EmptyState>}
+      {rows.length > 1 && <SortBar sort={sort} onSort={onSort} options={[['time', 'Date'], ['station', 'Station'], ['by', 'Counted by']]} />}
+      <ul className="plain-list event-list">
+        {rows.map((c) => (
+          <li key={c.batch_id} className={c.undone ? 'event voided' : 'event'}>
+            <div className="event-main">
+              <div className="row-title">
+                <strong>{c.location_name}</strong>
+                {c.undone && <Badge>Undone</Badge>}
+              </div>
+              <div className="muted small">
+                {formatDateTime(c.counted_at)} · {c.counted_by_name || 'Unknown'}
+                {' · '}{c.count_lines} item{c.count_lines === 1 ? '' : 's'} counted
+                {c.need_lines > 0 && <>, {c.need_lines} need{c.need_lines === 1 ? '' : 's'} entered ({c.open_needs} still open)</>}
+              </div>
+            </div>
+            {can('events.void') && !c.undone && (c.count_lines > 0 || c.open_needs > 0) && (
+              <button type="button" className="btn" onClick={() => { setError(null); setReason('Example or training'); setUndoing(c); }}>Undo count</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Modal open={Boolean(undoing)} onClose={() => { if (!busy) setUndoing(null); }} title="Undo this count?"
+        actions={<>
+          <button type="button" className="btn" disabled={busy} onClick={() => setUndoing(null)}>Cancel</button>
+          <button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={undo}>{busy ? 'Undoing…' : 'Undo count'}</button>
+        </>}>
+        {undoing && (
+          <div className="stack">
+            <p>
+              <strong>{undoing.location_name}</strong>, {formatDateTime(undoing.counted_at)}.
+              {' '}{undoing.count_lines} count{undoing.count_lines === 1 ? '' : 's'} will stop counting and {undoing.open_needs} open need{undoing.open_needs === 1 ? '' : 's'} will close.
+              Restocks recorded since then stay; reverse those separately in Activity if they were examples too.
+            </p>
+            <label className="field">
+              <span>Reason</span>
+              <select value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}>
+                {['Example or training', 'Counted the wrong station', 'Wrong numbers', 'Duplicate count'].map((v) => <option key={v}>{v}</option>)}
+              </select>
+            </label>
+            {error && <Notice kind="error">{error}</Notice>}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
 }

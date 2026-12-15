@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Truck } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
+import { removeNeedPrompt } from '../../lib/needs.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
@@ -18,6 +19,23 @@ export default function Needs() {
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
   const { sort, onSort } = useSort();
+  const [removeMsg, setRemoveMsg] = useState(null);
+  const [busyKey, setBusyKey] = useState(null);
+  const removeNeed = async (station, item) => {
+    const reason = removeNeedPrompt(station.name, item.item_name, item.requested);
+    if (reason === null) return;
+    setBusyKey(`${station.id}:${item.item_id}`);
+    setRemoveMsg(null);
+    try {
+      await rpc('cancel_station_needs', { p_location_id: station.id, p_item_id: item.item_id, p_reason: reason });
+      setRemoveMsg({ kind: 'ok', text: `Removed the request for ${item.item_name} at ${station.name}.` });
+      reload();
+    } catch (err) {
+      setRemoveMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusyKey(null);
+    }
+  };
   const selected = params.get('region');
   const tab = params.get('view') === 'stops' ? 'stops' : 'load';
   const { reload } = needs;
@@ -61,6 +79,7 @@ export default function Needs() {
         </div>
       )}
       {needs.error && <Notice kind="error">{needs.error}</Notice>}
+      {removeMsg && <Notice kind={removeMsg.kind}>{removeMsg.text}</Notice>}
       {!needs.data && !needs.error && <Loading />}
       {needs.data && !selected && (
         <div className="region-cards">
@@ -99,6 +118,7 @@ export default function Needs() {
         {tab === 'load' && stops.length > 0 && (
           <section className="card stack-sm" aria-label="Freehold load list">
             <h2>Load at Freehold</h2>
+            <p className="muted small">To take off a request entered by mistake (or as an example), open Station drop-offs and press Remove request.</p>
             <ul className="plain-list">
               {sortRows(region.totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
                 <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
@@ -130,6 +150,11 @@ export default function Needs() {
               <div>
                 <strong>{item.item_name}</strong>
                 {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}
+                {item.requested > 0 && <div className="muted small">
+                  Requested on a count: {item.requested}{item.shortfall > item.requested ? ` · below PAR by ${item.shortfall}` : ''}
+                  {can('walkthrough.write') && <> · <button type="button" className="link-btn" disabled={busyKey === `${station.id}:${item.item_id}`}
+                    onClick={() => removeNeed(station, item)}>Remove request</button></>}
+                </div>}
               </div>
               {item.needed > 0 ? <span className="qty-pill">{item.needed} <small>to bring</small></span> : <span className="muted small">Quantity to bring unknown</span>}
             </li>)}
