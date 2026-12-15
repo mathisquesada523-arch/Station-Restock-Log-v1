@@ -54,3 +54,21 @@ export function restockNeeds(requests, stock) {
   });
   return [...requests.map((row) => ({ ...row, key: row.need_id })), ...suggestions];
 }
+
+// Count page grouping. By category: [category, rows]. By storage spot: each spot's rows in
+// shelf order, then every item in no spot under "Not in a spot yet · <category>", so no item
+// is ever dropped when switching views. rows are already filtered (search etc.).
+export function groupForCount(rows, spots, mode, groupBy) {
+  if (mode !== 'spot' || !spots?.length) return [...groupBy(rows, (r) => r.category).entries()];
+  const byId = new Map(rows.map((r) => [r.item_id, r]));
+  const placed = new Set();
+  const groups = [];
+  for (const spot of spots) {
+    const list = spot.item_ids.map((itemId) => byId.get(itemId)).filter(Boolean);
+    spot.item_ids.forEach((itemId) => placed.add(itemId));
+    if (list.length) groups.push([spot.name, list]);
+  }
+  const rest = rows.filter((r) => !placed.has(r.item_id));
+  for (const [cat, list] of groupBy(rest, (r) => r.category)) groups.push([`Not in a spot yet · ${cat}`, list]);
+  return groups;
+}

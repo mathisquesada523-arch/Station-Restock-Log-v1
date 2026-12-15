@@ -701,3 +701,8 @@ details.card[open] > summary { margin-bottom: 10px; }
   .cover-head, .cover-body { padding-inline: 18px; }
   .action-grid { gap: 10px; }
 }
+
+/* Storage spots */
+.pick-list { max-height: 55vh; overflow-y: auto; display: grid; gap: 2px; }
+.pick-list .check { padding: 6px 2px; }
+.spot-items .need-row { padding: 6px 0; }

@@ -15,6 +15,7 @@ const MyStock = lazy(() => import('./pages/supervisor/MyStock.jsx'));
 const Stations = lazy(() => import('./pages/supervisor/Stations.jsx'));
 const StationDetail = lazy(() => import('./pages/supervisor/StationDetail.jsx'));
 const Walkthrough = lazy(() => import('./pages/supervisor/Walkthrough.jsx'));
+const Spots = lazy(() => import('./pages/supervisor/Spots.jsx'));
 const Needs = lazy(() => import('./pages/supervisor/Needs.jsx'));
 const Restock = lazy(() => import('./pages/supervisor/Restock.jsx'));
 const Review = lazy(() => import('./pages/supervisor/Review.jsx'));
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="stock" element={guard('stock.read_home', <MyStock />)} />
             <Route path="stations" element={guard('stock.read_all', <Stations />)} />
             <Route path="stations/:id" element={guard('stock.read_all', <StationDetail />)} />
+            <Route path="stations/:id/spots" element={guard('walkthrough.write', <Spots />)} />
             <Route path="stations/:id/count" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/walkthrough" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/restock" element={guard('walkthrough.write', <Restock />)} />

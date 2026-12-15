@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { walkthroughLines } from '../../lib/walkthrough.js';
+import { groupForCount, walkthroughLines } from '../../lib/walkthrough.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
@@ -27,6 +27,12 @@ function CountWalkthrough({ id, draftKey }) {
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const rows = useMemo(() => stock.data || [], [stock.data]);
   const isHub = rows[0]?.location_type === 'hub';
+  // Storage spots are optional (and need the Dec 15 database update); without them the count is by category.
+  const layout = useAsync(() => rpc('storage_layout', { p_location_id: id }).catch(() => []), `layout-${id}`);
+  const spots = layout.data || [];
+  const groupKey = `restock.count-group.${id}`;
+  const [groupMode, setGroupModeState] = useState(() => readLocal(groupKey, 'category'));
+  const setGroupMode = (m) => { setGroupModeState(m); writeLocal(groupKey, m); };
 
   const [mode, setMode] = useState('count');
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
@@ -128,7 +134,7 @@ function CountWalkthrough({ id, draftKey }) {
   const shown = rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || entries[r.item_id]?.count != null || entries[r.item_id]?.need != null));
-  const grouped = groupBy(shown, (r) => r.category);
+  const grouped = groupForCount(shown, spots, groupMode, groupBy);
 
   return (
     <div className="stack walkthrough">
@@ -144,6 +150,16 @@ function CountWalkthrough({ id, draftKey }) {
           ? 'Type what is on the shelf now. A count replaces the old number. Leave an item blank to skip it.'
           : 'Type how many the station needs. 0 clears an open need. Leave blank to skip.'}
       </p>
+      {(spots.length > 0 || isHub) && (
+        <div className="row-wrap">
+          {spots.length > 0 && <div className="segmented" role="radiogroup" aria-label="List items">
+            <button type="button" role="radio" aria-checked={groupMode !== 'spot'} className={groupMode !== 'spot' ? 'seg on' : 'seg'} onClick={() => setGroupMode('category')}>By category</button>
+            <button type="button" role="radio" aria-checked={groupMode === 'spot'} className={groupMode === 'spot' ? 'seg on' : 'seg'} onClick={() => setGroupMode('spot')}>By storage spot</button>
+          </div>}
+          <Link to={`/stations/${id}/spots`} className="link-btn small">{spots.length ? 'Edit storage spots' : 'Set up storage spots (count by where things sit)'}</Link>
+        </div>
+      )}
+      {spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
       <div className="row-wrap">
         {!isHub && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
@@ -166,7 +182,7 @@ function CountWalkthrough({ id, draftKey }) {
         <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
       </div>
 
-      {[...grouped.entries()].map(([cat, list]) => (
+      {grouped.map(([cat, list]) => (
         <section key={cat} className="stack-sm">
           <h2 className="section-title">{cat}</h2>
           <ul className="item-list">
