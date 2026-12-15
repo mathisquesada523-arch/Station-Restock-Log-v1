@@ -27,6 +27,16 @@ export function perBoxFrom(text) {
   return n >= 1 && n <= MAX_PER_BOX ? n : null;
 }
 
+// The app's own pack notes read "case of 50, box of 10". A line in cases uses the case size;
+// anything else (boxes, packs, or no unit) uses the box size. Null when the note says nothing.
+export function packSizeFrom(note, unit) {
+  const s = String(note || '').toLowerCase();
+  const m = unit === 'case' ? s.match(/\bcase\s+of\s+(\d+)/) : (s.match(/\bbox\s+of\s+(\d+)/) || s.match(/\bpack\s+of\s+(\d+)/));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= MAX_PER_BOX ? n : null;
+}
+
 // Best item for one line. Exact name/alias inside the line wins (longest first); otherwise the
 // item sharing the most words. Returns { item, phrase, exact } or null.
 export function matchItem(line, items) {
@@ -80,7 +90,7 @@ export function parseInvoice(text, items) {
   return String(text || '').split(/\r?\n/).map((raw) => raw.trim()).filter(Boolean).slice(0, 300).map((raw, n) => {
     const match = matchItem(raw, items);
     const { qty, unit } = quantityFrom(match ? cutPhrase(raw, match.phrase) : raw);
-    const perBox = unit === 'each' ? 1 : (perBoxFrom(raw) ?? perBoxFrom(match?.item.pack_note) ?? 1);
+    const perBox = unit === 'each' ? 1 : (perBoxFrom(raw) ?? perBoxFrom(match?.item.pack_note) ?? packSizeFrom(match?.item.pack_note, unit) ?? 1);
     return {
       key: n,
       raw,

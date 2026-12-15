@@ -289,7 +289,7 @@ export default function Receive() {
               );
             })}
           </ul>
-          <p className="muted small">Each line is added to the {hubName} count. A mistake can be voided later on the Review page.</p>
+          <p className="muted small">Each line is added to the {hubName} count. A mistake can be reversed later in Activity.</p>
           {error && <Notice kind="error">{error}</Notice>}
         </div>
       </Modal>

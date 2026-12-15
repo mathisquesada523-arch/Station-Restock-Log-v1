@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { invoiceRowTotal, matchItem, parseInvoice, perBoxFrom, quantityFrom } from '../../src/lib/invoice.js';
+import { invoiceRowTotal, matchItem, parseInvoice, packSizeFrom, perBoxFrom, quantityFrom } from '../../src/lib/invoice.js';
 
 const items = [
   { item_id: 'g', item_name: 'XL Nitrile Gloves', aliases: ['NGL-XL', '448812'], pack_note: '100/box' },
@@ -55,5 +55,22 @@ describe('parseInvoice', () => {
     expect(invoiceRowTotal({ itemId: 'g', qty: '10', perBox: '100' })).toMatchObject({ total: 1000 });
     expect(invoiceRowTotal({ itemId: null, qty: '1', perBox: '1' })).toEqual({ skip: true });
     expect(invoiceRowTotal({ itemId: 'g', qty: '', perBox: '1' }).error).toBeTruthy();
+  });
+});
+
+describe('pack notes written the app way ("case of 50, box of 10")', () => {
+  const kit = [{ item_id: 'k', item_name: 'Test Airway Kit', aliases: ['99901'], pack_note: 'case of 50, box of 10' }];
+  test('packSizeFrom reads the box size, or the case size for a line in cases', () => {
+    expect(packSizeFrom('case of 50, box of 10', 'box')).toBe(10);
+    expect(packSizeFrom('case of 50, box of 10', null)).toBe(10);
+    expect(packSizeFrom('case of 50, box of 10', 'case')).toBe(50);
+    expect(packSizeFrom('case of 24', 'box')).toBeNull();
+    expect(packSizeFrom(null, 'box')).toBeNull();
+  });
+  test('a pasted line uses the item pack note when the line gives no box size', () => {
+    expect(parseInvoice('99901 Test kit 2 BX', kit)[0]).toMatchObject({ itemId: 'k', qty: '2', perBox: '10' });
+    expect(parseInvoice('99901 3 CS', kit)[0]).toMatchObject({ qty: '3', perBox: '50' });
+    expect(parseInvoice('99901 4 EA', kit)[0]).toMatchObject({ qty: '4', perBox: '1' });
+    expect(parseInvoice('99901 2 BX 25/bx', kit)[0]).toMatchObject({ perBox: '25' });
   });
 });
