@@ -334,6 +334,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- surfaces ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.card-head-close { flex-wrap: nowrap; align-items: flex-start; }
+.card-head-close > div { flex: 1; min-width: 0; }
+.card-head-close > .icon-btn { flex: none; }
+.negative-list { margin-top: 6px; }
+.negative-list summary { cursor: pointer; font-weight: 550; }
+.negative-list ul { margin-top: 4px; }
 details.card > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
 details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary::before { content: '›'; font-size: 1.3rem; line-height: 1; color: var(--muted); transition: transform 0.15s; }

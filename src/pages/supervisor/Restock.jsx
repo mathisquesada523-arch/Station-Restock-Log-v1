@@ -94,8 +94,16 @@ function RestockStation({ id, fromHub, onRestart }) {
           {done.left > 0 && ` ${done.left} need${done.left === 1 ? ' is' : 's are'} still partly open.`}
         </Notice>
         {done.source_negative?.length > 0 && (
-          <Notice kind="warn" title={`${done.from} now shows below zero`}>
-            {done.source_negative.map((n) => `${n.name} (${n.on_hand})`).join(', ')}. Nothing was blocked: count these at {done.from} when you can.
+          <Notice kind="warn" title={`${done.source_negative.length} item${done.source_negative.length === 1 ? '' : 's'} at ${done.from} now below zero`}>
+            Nothing was blocked. Count {done.source_negative.length === 1 ? 'it' : 'them'} at {done.from} when you can.
+            {done.source_negative.length <= 3
+              ? <> ({done.source_negative.map((n) => `${n.name}: ${n.on_hand}`).join(', ')})</>
+              : <details className="negative-list">
+                  <summary>Show the {done.source_negative.length} items</summary>
+                  <ul className="plain-list small">
+                    {done.source_negative.map((n) => <li key={n.item_id || n.name}>{n.name}: {n.on_hand}</li>)}
+                  </ul>
+                </details>}
           </Notice>
         )}
         <Link to={`/stations/${id}`} className="btn btn-primary btn-xl">Back to {name}</Link>

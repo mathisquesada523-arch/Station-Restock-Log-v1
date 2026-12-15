@@ -129,13 +129,13 @@ export default function Receive() {
 
       {pasteOpen && !parsed && (
         <section className="card stack">
-          <div className="card-head">
+          <div className="card-head card-head-close">
             <div><h2>Paste invoice lines</h2>
-              <span className="muted small">Copy the item lines from the invoice or order email, one item per line. Items are found by name or by their other names or codes (Admin → Supplies).</span></div>
+              <span id="invoice-paste-hint" className="muted small">Copy the item lines from the invoice or order email, one item per line. Items are found by name or by their other names or codes (Admin → Supplies).</span></div>
             <button type="button" className="icon-btn" aria-label="Close paste" onClick={() => { setPasteOpen(false); setPasteText(''); }}><X size={20} aria-hidden /></button>
           </div>
-          <label className="field"><span>Invoice lines</span>
-            <textarea className="invoice-paste" rows={8} value={pasteText} maxLength={30000}
+          <label className="field" htmlFor="invoice-paste"><span>Invoice lines</span>
+            <textarea id="invoice-paste" className="invoice-paste" rows={8} aria-describedby="invoice-paste-hint" value={pasteText} maxLength={30000}
               onChange={(e) => setPasteText(e.target.value)} />
           </label>
           <button type="button" className="btn btn-primary" disabled={!pasteText.trim()} onClick={() => setParsed(parseInvoice(pasteText, rows))}>Match lines</button>
@@ -144,7 +144,7 @@ export default function Receive() {
 
       {pasteOpen && parsed && (
         <section className="card stack">
-          <div className="card-head">
+          <div className="card-head card-head-close">
             <div><h2>Check the matches</h2>
               <span className="muted small">Fix any wrong item or number. Lines set to Skip are left out. Total = quantity × items per box.</span></div>
             <button type="button" className="icon-btn" aria-label="Close paste" onClick={() => { setPasteOpen(false); setParsed(null); }}><X size={20} aria-hidden /></button>
