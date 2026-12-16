@@ -1,6 +1,6 @@
 // Oxygen tanks: supplied from Station 32, empties counted but hidden from the crew log.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser } from './harness.js';
+import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup, tanks;
 beforeAll(async () => {
@@ -31,6 +31,74 @@ describe('oxygen tanks', () => {
     expect(r.ok, r.error).toBe(true);
     const oh = (await as(db, sup, 'select on_hand from public.stock_levels($1) where item_id = $2', [L.station[32], tanks['D Tank (full)'].id])).rows[0].on_hand;
     expect(oh).toBe(12);
+  });
+
+  test('empties are not supplies: no PAR, no count line, no need; tank items leave Freehold lists', async () => {
+    const at22 = (await as(db, sup, 'select item_id from public.stock_levels($1)', [L.station[22]])).rows.map((r) => r.item_id);
+    expect(at22).toContain(tanks['D Tank (full)'].id);
+    expect(at22).not.toContain(tanks['D Tank (empty)'].id);
+    const hub = (await as(db, sup, 'select item_id from public.stock_levels($1)', [L.hub])).rows.map((r) => r.item_id);
+    expect(hub).not.toContain(tanks['D Tank (full)'].id);
+    expect(hub).not.toContain(tanks['D Tank (empty)'].id);
+  });
+
+  const status = async (loc) => Object.fromEntries((await as(db, sup, 'select * from public.oxygen_status($1)', [loc])).rows.map((r) => [r.item_name, r]));
+
+  test('a crew using a full tank leaves an empty for pickup; voiding the use takes it back off', async () => {
+    await makeUser(db, { badge: '70150', role: 'emt', signIn: false });
+    const r = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[22],
+      JSON.stringify([{ item_id: tanks['D Tank (full)'].id, qty: 2 }, { item_id: tanks['M Tank (full)'].id, qty: 1 }]), sid('oxy')]);
+    expect(r.ok, r.error).toBe(true);
+    let s = await status(L.station[22]);
+    expect(s['D Tank (full)'].empties).toBe(2);
+    expect(s['M Tank (full)'].empties).toBe(1);
+    expect(s['D Tank (full)'].fulls).toBe(-2);
+
+    const ev = (await db.query(`select id from public.stock_events where batch_id = $1 and item_id = $2 and event_type = 'usage'`,
+      [r.rows[0].v.batch_id, tanks['M Tank (full)'].id])).rows[0].id;
+    expect((await call(db, sup, 'void_event', [ev, 'wrong tank'])).ok).toBe(true);
+    s = await status(L.station[22]);
+    expect(s['M Tank (full)'].empties).toBe(0);
+    expect(s['D Tank (full)'].empties).toBe(2);
+  });
+
+  test('Station 32 is not on the pickup list for its own tanks', async () => {
+    const rows = (await as(db, sup, 'select location_id from public.oxygen_status()')).rows;
+    expect(rows.some((r) => r.location_id === L.station[32])).toBe(false);
+    expect(rows.some((r) => r.location_id === L.hub)).toBe(false);
+  });
+
+  test('oxygen swap: fulls from 32 to the station, all empties back; Reverse undoes it', async () => {
+    const before32 = (await status(L.station[22]))['D Tank (full)'];
+    const r = await call(db, sup, 'oxygen_swap', [L.station[22], JSON.stringify([{ item_id: tanks['D Tank (full)'].id, fulls: 2, empties: 2 }]), sid('swap')]);
+    expect(r.ok, r.error).toBe(true);
+    const s = (await status(L.station[22]))['D Tank (full)'];
+    expect(s.fulls).toBe(before32.fulls + 2);
+    expect(s.empties).toBe(0);
+    const at32 = (await as(db, sup, 'select on_hand from public.stock_levels($1) where item_id = $2', [L.station[32], tanks['D Tank (full)'].id])).rows[0].on_hand;
+    expect(at32).toBe(10);
+
+    const events = (await db.query('select id from public.stock_events where batch_id = $1 order by id', [r.value.batch_id])).rows;
+    expect(events).toHaveLength(2);
+    for (const e of events) expect((await call(db, sup, 'void_event', [e.id, 'test reverse'])).ok).toBe(true);
+    expect((await status(L.station[22]))['D Tank (full)'].empties).toBe(2);
+  });
+
+  test('supervisor fixes the empties number; crews and FTOs cannot', async () => {
+    expect((await call(db, sup, 'set_empty_tanks', [L.station[22], tanks['D Tank (full)'].id, 5])).ok).toBe(true);
+    expect((await status(L.station[22]))['D Tank (full)'].empties).toBe(5);
+    expect((await call(db, ANON, 'set_empty_tanks', [L.station[22], tanks['D Tank (full)'].id, 0])).ok).toBe(false);
+    expect((await call(db, ANON, 'oxygen_swap', [L.station[22], JSON.stringify([{ item_id: tanks['D Tank (full)'].id, fulls: 1, empties: 1 }])])).ok).toBe(false);
+    expect((await as(db, ANON, 'select * from public.oxygen_status()')).ok).toBe(false);
+  });
+
+  test('admin deletes a crew entry with a tank in it: its empties go too', async () => {
+    const r = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[23],
+      JSON.stringify([{ item_id: tanks['D Tank (full)'].id, qty: 1 }]), sid('oxy')]);
+    expect((await status(L.station[23]))['D Tank (full)'].empties).toBe(1);
+    const d = await call(db, admin, 'admin_delete_entry', [r.rows[0].v.batch_id, 'test entry']);
+    expect(d.ok, d.error).toBe(true);
+    expect((await status(L.station[23]))['D Tank (full)'].empties).toBe(0);
   });
 
   test('admin sets where an item comes from; Freehold is stored as null', async () => {

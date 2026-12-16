@@ -75,7 +75,7 @@ export async function ids(db) {
   const loc = (await db.query(`select station_number, id, type from public.locations`)).rows;
   const byNum = Object.fromEntries(loc.filter((l) => l.station_number).map((l) => [l.station_number, l.id]));
   const hub = loc.find((l) => l.type === 'hub').id;
-  const items = (await db.query(`select id, name from public.items where active order by sort_order`)).rows;
+  const items = (await db.query(`select id, name from public.items where active and supply_location_id is null and empty_of is null order by sort_order`)).rows;
   return { station: byNum, hub, items };
 }
 

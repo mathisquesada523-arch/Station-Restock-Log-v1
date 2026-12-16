@@ -267,7 +267,7 @@ export default function Supplies() {
                         <td>
                           {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                           <UnitNote unit={i.unit} />
-                          {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: counted, not logged by crews' : ''}</div>}
+                          {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: pickup list only (added by crew use, cleared by an Oxygen swap)' : ''}</div>}
                           {i.pack_note && <div className="muted small">{i.pack_note}</div>}
                           {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
                         </td>

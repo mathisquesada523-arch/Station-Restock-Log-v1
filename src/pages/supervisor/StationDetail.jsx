@@ -6,6 +6,7 @@ import { loadAddresses } from '../../lib/maps.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
+import { tankSize } from '../../lib/oxygen.js';
 import { formatDateTime } from '../../lib/time.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
 import { Badge, Loading, MapButtons, Notice, PageHeader, Stat } from '../../components/ui.jsx';
@@ -25,6 +26,26 @@ export default function StationDetail() {
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
   const address = addresses.data?.[id] || '';
   const supplier = useSupply(query).suppliers.has(id);
+  // Oxygen tanks from Station 32: fulls here and empties waiting for pickup (none until the update is live).
+  const oxygen = useAsync(() => rpc('oxygen_status', { p_location: id }).catch(() => []), `oxygen-${id}`);
+  const oxyRows = loc?.type === 'hub' ? [] : (oxygen.data || []);
+  const fixEmpties = async (r) => {
+    const raw = window.prompt(`How many empty ${tankSize(r.item_name)} tanks are at ${loc?.name || 'this station'} right now?`, String(r.empties));
+    if (raw === null) return;
+    const n = Number.parseInt(raw, 10);
+    if (!Number.isFinite(n) || n < 0) { setNeedMsg({ kind: 'error', text: 'Enter 0 or more.' }); return; }
+    setBusy(true);
+    setNeedMsg(null);
+    try {
+      await rpc('set_empty_tanks', { p_location_id: id, p_full_item_id: r.item_id, p_qty: n });
+      setNeedMsg({ kind: 'ok', text: `Empty ${tankSize(r.item_name)} tanks set to ${n}.` });
+      oxygen.reload();
+    } catch (err) {
+      setNeedMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
   const [addrDraft, setAddrDraft] = useState(null);
   const saveAddress = async () => {
     setBusy(true);
@@ -144,12 +165,31 @@ export default function StationDetail() {
               <Truck size={22} aria-hidden /> Restock
             </Link>
           )}
+          {oxyRows.length > 0 && (
+            <Link to={`/stations/${id}/oxygen`} className="btn btn-xl">
+              <Truck size={22} aria-hidden /> Oxygen swap
+            </Link>
+          )}
           {loc?.type !== 'hub' && supplier && (
             <Link to={`/stations/${id}/receive`} className="btn btn-xl">
               <PackagePlus size={22} aria-hidden /> Receive oxygen delivery
             </Link>
           )}
         </div>
+      )}
+
+      {oxyRows.length > 0 && (
+        <section className="card stack-sm" aria-label="Oxygen tanks">
+          <h2>Oxygen tanks</h2>
+          <ul className="plain-list">
+            {oxyRows.map((r) => <li key={r.item_id} className="need-row">
+              <span><strong>{tankSize(r.item_name)} tanks</strong>
+                <div className="muted small">{r.fulls} full{r.par > 0 ? ` (PAR ${r.par})` : ''} · {r.empties} empty waiting for pickup</div></span>
+              {can('walkthrough.write') && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => fixEmpties(r)}>Fix empties</button>}
+            </li>)}
+          </ul>
+          <p className="muted small">Empties are added when a crew logs a full tank used, and cleared by an Oxygen swap.</p>
+        </section>
       )}
 
       {can('walkthrough.write') && loc && (
