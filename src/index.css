@@ -731,3 +731,10 @@ details.card[open] > summary { margin-bottom: 10px; }
 details.stop-drop > summary.stop-summary { flex-wrap: wrap; justify-content: flex-start; }
 details.stop-drop > summary.stop-summary strong { font-size: 1.05rem; }
 details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight: 450; }
+
+/* Supplies: Edit order */
+.order-list { counter-reset: none; }
+.order-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.order-row:last-child { border-bottom: 0; }
+.order-num { width: 2ch; text-align: right; }
+.order-name { flex: 1; min-width: 0; }

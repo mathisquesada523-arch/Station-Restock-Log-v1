@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FolderInput, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, FolderInput, ListOrdered, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
@@ -41,14 +41,15 @@ const ITEM_SORT = {
   item: (i) => i.name,
   status: (i) => (i.active ? 0 : 1),
 };
-const DEFAULT_SORT = { key: 'item', dir: 'asc' };
 
 const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
   const [search, setSearch] = useState('');
-  const { sort, onSort } = useSort(DEFAULT_SORT);
+  // No header clicked = the admin's own order (Edit order). Item / Status headers sort on top of it.
+  const { sort, onSort } = useSort();
+  const [orderEdit, setOrderEdit] = useState(null); // { category, ids }
   const [showInactive, setShowInactive] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [moveTo, setMoveTo] = useState('');
@@ -152,6 +153,12 @@ export default function Supplies() {
     return n;
   });
 
+  const saveOrder = async () => {
+    const done = await run(() => rpc('admin_reorder_items', { p_item_ids: orderEdit.ids }).catch((err) => {
+      throw /function|schema cache/i.test(err.message) ? new Error('Saving an order needs the Dec 16 database update first.') : err;
+    }), `Order saved for ${orderEdit.category}.`);
+    if (done) setOrderEdit(null);
+  };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
     ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
@@ -167,7 +174,7 @@ export default function Supplies() {
 
       {catalog.error && <Notice kind="error">{catalog.error}</Notice>}
       {message && <Notice kind="ok">{message}</Notice>}
-      {error && !itemEdit && !catEdit && !catDelete && <Notice kind="error">{error}</Notice>}
+      {error && !itemEdit && !catEdit && !catDelete && !orderEdit && <Notice kind="error">{error}</Notice>}
 
       <div className="search-row">
         <Search size={20} aria-hidden className="search-icon" />
@@ -207,19 +214,45 @@ export default function Supplies() {
             <div className="card-head">
               <h2 className="section-title">{c.name} <span className="muted">· {all.filter((i) => i.active).length} active{all.length > all.filter((i) => i.active).length ? `, ${all.length - all.filter((i) => i.active).length} inactive` : ''}</span></h2>
               <span className="row-wrap">
+                {all.length > 1 && <button type="button" className="btn btn-sm btn-ghost" disabled={Boolean(orderEdit)} onClick={() => { setError(null); setOrderEdit({ category: c.name, ids: all.map((i) => i.id) }); }}><ListOrdered size={16} aria-hidden /> Edit order</button>}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => openItem(null, c.name)}><Plus size={16} aria-hidden /> Item</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatEdit({ id: c.id, name: c.name }); }}><Pencil size={16} aria-hidden /> Rename</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatDelete({ id: c.id, name: c.name, count: all.length, moveTo: '' }); }}><Trash2 size={16} aria-hidden /> Delete</button>
               </span>
             </div>
-            {list.length === 0 ? (
+            {orderEdit?.category === c.name ? (
+              <div className="card stack-sm">
+                <p className="muted small">Move items with the arrows. This becomes the order everyone sees first on Supplies; the Item and Status headers still sort on top of it.</p>
+                <ol className="plain-list order-list">
+                  {orderEdit.ids.map((itemId, n) => {
+                    const it = items.find((i) => i.id === itemId);
+                    const move = (to) => {
+                      const ids = [...orderEdit.ids];
+                      [ids[n], ids[to]] = [ids[to], ids[n]];
+                      setOrderEdit({ ...orderEdit, ids });
+                    };
+                    return <li key={itemId} className="order-row">
+                      <span className="muted small order-num">{n + 1}</span>
+                      <span className="order-name">{it?.name}{!it?.active && <> <Badge>inactive</Badge></>}</span>
+                      <button type="button" className="btn btn-sm btn-ghost" disabled={n === 0} onClick={() => move(n - 1)} aria-label={`Move ${it?.name} up`}><ArrowUp size={16} aria-hidden /></button>
+                      <button type="button" className="btn btn-sm btn-ghost" disabled={n === orderEdit.ids.length - 1} onClick={() => move(n + 1)} aria-label={`Move ${it?.name} down`}><ArrowDown size={16} aria-hidden /></button>
+                    </li>;
+                  })}
+                </ol>
+                {error && <Notice kind="error">{error}</Notice>}
+                <div className="row-wrap">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={saveOrder}>Save order</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => setOrderEdit(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : list.length === 0 ? (
               <EmptyState title="No items here">{all.length ? 'Only inactive items. Tick "Show inactive items".' : 'Add one, or delete this category.'}</EmptyState>
             ) : (
               <div className="table-wrap">
                 <table className="table">
                   <thead><tr><th aria-label="Select"></th><SortTh label="Item" sortKey="item" sort={sort} onSort={onSort} /><SortTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="num" /></tr></thead>
                   <tbody>
-                    {sortRows(list, ITEM_SORT, sort ?? DEFAULT_SORT).map((i) => (
+                    {sortRows(list, ITEM_SORT, sort).map((i) => (
                       <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
                         <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
                         <td>
