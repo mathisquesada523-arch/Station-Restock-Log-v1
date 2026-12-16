@@ -23,6 +23,13 @@ export default function Needs() {
   const addresses = useAsync(() => loadAddresses(query), 'addresses');
   const [removeMsg, setRemoveMsg] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
+  const [openStops, setOpenStops] = useState(() => new Set());
+  const toggleStop = (id, open) => setOpenStops((prev) => {
+    if (prev.has(id) === open) return prev;
+    const next = new Set(prev);
+    if (open) next.add(id); else next.delete(id);
+    return next;
+  });
   const removeNeed = async (station, item) => {
     const reason = removeNeedPrompt(station.name, item.item_name, item.requested);
     if (reason === null) return;
@@ -155,9 +162,20 @@ export default function Needs() {
             </span>
           </p>;
         })()}
-        {tab === 'stops' && sortRows(stationRows, STOP_SORT, sort).map((station) => <section key={station.id} className="card stack-sm">
+        {tab === 'stops' && stationRows.length > 1 && <p className="small row-wrap">
+          <button type="button" className="link-btn" onClick={() => setOpenStops(new Set(stationRows.map((st) => st.id)))}>Open all</button>
+          <button type="button" className="link-btn" onClick={() => setOpenStops(new Set())}>Close all</button>
+        </p>}
+        {tab === 'stops' && sortRows(stationRows, STOP_SORT, sort).map((station) => <details key={station.id} className="card stack-sm stop-drop"
+          open={openStops.has(station.id)} onToggle={(event) => toggleStop(station.id, event.currentTarget.open)}>
+          <summary className="stop-summary">
+            <strong>{station.name}</strong>
+            <span className="muted small">
+              {station.needed > 0 ? `${station.needed.toLocaleString()} to bring · ${station.items.filter((i) => i.needed > 0).length} item${station.items.filter((i) => i.needed > 0).length === 1 ? '' : 's'}` : 'Nothing calculated'}
+              {station.checks > 0 && ` · ${station.checks} to check`}
+            </span>
+          </summary>
           <div className="card-head">
-            <h2>{station.name}</h2>
             <MapButtons address={addresses.data?.[station.id]} />
             {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
           </div>
@@ -175,7 +193,7 @@ export default function Needs() {
               {item.needed > 0 ? <span className="qty-pill">{item.needed} <small>to bring</small></span> : <span className="muted small">Quantity to bring unknown</span>}
             </li>)}
           </ul>
-        </section>)}
+        </details>)}
         {tab === 'load' && hasChecks && <details className="card" open={checksOpen} onToggle={(event) => setChecksOpen(event.currentTarget.open)}>
           <summary>{region.checks} below-zero stock balance{region.checks === 1 ? '' : 's'}</summary>
           <p className="muted small">The log shows more items leaving than were recorded in stock. Count stock if the recorded balance is wrong, or record the actual quantity delivered if you restocked.</p>
