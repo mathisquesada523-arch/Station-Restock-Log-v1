@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
 
@@ -180,12 +180,33 @@ export function RefreshButton({ source }) {
 }
 
 // "Directions" in both apps. Renders nothing without an address.
+const MAPS_KEY = 'restock.mapsApp';
+const MAPS = { apple: ['Apple Maps', appleMapsUrl], google: ['Google Maps', googleMapsUrl] };
+function readMapsApp() {
+  try { return MAPS[localStorage.getItem(MAPS_KEY)] ? localStorage.getItem(MAPS_KEY) : null; } catch { return null; }
+}
+
+// Directions to an address. The first tap remembers the maps app on this device;
+// after that one button opens it, with a link to switch.
 export function MapButtons({ address, label = 'Directions' }) {
+  const [app, setApp] = useState(readMapsApp);
   if (!address) return null;
+  const remember = (value) => {
+    try { if (value) localStorage.setItem(MAPS_KEY, value); else localStorage.removeItem(MAPS_KEY); } catch { /* private mode */ }
+    setApp(value);
+  };
+  const link = (key) => <a key={key} className="btn btn-sm" href={MAPS[key][1](address)} target="_blank" rel="noopener noreferrer"
+    onClick={() => remember(key)}><Navigation size={14} aria-hidden /> {app ? `Directions (${MAPS[key][0]})` : MAPS[key][0]}</a>;
+  const other = app === 'apple' ? 'google' : 'apple';
   return (
     <span className="map-buttons" role="group" aria-label={`${label} to ${address}`}>
-      <a className="btn btn-sm" href={appleMapsUrl(address)} target="_blank" rel="noopener noreferrer"><Navigation size={14} aria-hidden /> Apple Maps</a>
-      <a className="btn btn-sm" href={googleMapsUrl(address)} target="_blank" rel="noopener noreferrer"><Navigation size={14} aria-hidden /> Google Maps</a>
+      {app ? <>
+        {link(app)}
+        <button type="button" className="link-btn small" onClick={() => remember(other)}>Use {MAPS[other][0]} instead</button>
+      </> : <>
+        {link('apple')}{link('google')}
+        <span className="muted small">Your pick is remembered on this device.</span>
+      </>}
     </span>
   );
 }
