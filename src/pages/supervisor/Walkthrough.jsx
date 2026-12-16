@@ -151,7 +151,7 @@ function CountWalkthrough({ id, draftKey }) {
           ? 'Type what is on the shelf now. A count replaces the old number. Leave an item blank to skip it.'
           : 'Type how many the station needs. 0 clears an open need. Leave blank to skip.'}
       </p>
-      {(spots.length > 0 || isHub) && (
+      {(spots.length > 0 || isHub || mode === 'count') && (
         <div className="row-wrap">
           {spots.length > 0 && <div className="segmented" role="radiogroup" aria-label="List items">
             <button type="button" role="radio" aria-checked={groupMode !== 'spot'} className={groupMode !== 'spot' ? 'seg on' : 'seg'} onClick={() => setGroupMode('category')}>By category</button>

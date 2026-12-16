@@ -146,8 +146,8 @@ export default function StationDetail() {
         </div>
       )}
 
-      {can('walkthrough.write') && loc?.type === 'hub' && (
-        <p className="small"><Link to={`/stations/${id}/spots`} className="link-btn">Storage spots: count Freehold by where things sit</Link></p>
+      {can('walkthrough.write') && loc && (
+        <p className="small"><Link to={`/stations/${id}/spots`} className="link-btn">Storage spots: count {loc.type === 'hub' ? 'Freehold' : loc.name} by where things sit</Link></p>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}

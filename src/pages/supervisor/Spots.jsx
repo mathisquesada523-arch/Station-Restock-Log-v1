@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
-// Storage spots for one location (built for Freehold): named places like "Front Closet",
+// Storage spots for one location (any station or the hub): named places like "Front Closet",
 // in walking order, each holding a list of items in shelf order. The count page can then
 // go spot by spot. Items in no spot are listed as "Not in a spot yet"; nothing is hidden.
 export default function Spots() {
