@@ -8,6 +8,7 @@ import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, 
 import { formatTime } from '../../lib/time.js';
 import { Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
+import { countedIn, unitPlural } from '../../lib/units.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -289,6 +290,7 @@ function ItemList({ items, cart, setQty }) {
           <li key={i.id} className={q > 0 ? 'item-row on' : 'item-row'}>
             <button type="button" className="item-name" onClick={() => setQty(i.id, q + 1)} aria-label={`Add one ${i.name}`}>
               <span>{i.name}</span>
+              {i.unit && i.unit !== 'each' && <span className="muted small unit-note">{countedIn(i.unit)}: enter {unitPlural(i.unit)} taken</span>}
               {i.pack_note && <span className="muted small">{i.pack_note}</span>}
             </button>
             {q > 0 ? (

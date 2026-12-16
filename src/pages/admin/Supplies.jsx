@@ -4,7 +4,8 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
+import { UNIT_CHOICES, unitPlural } from '../../lib/units.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
 // the database, so a change here shows everywhere on the next load.
@@ -42,7 +43,7 @@ const ITEM_SORT = {
   status: (i) => (i.active ? 0 : 1),
 };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -103,7 +104,7 @@ export default function Supplies() {
     const done = await run(async () => {
       const saved = await rpc('admin_save_item', {
       p_item: {
-        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(), unit: (it.unit || 'each').trim().toLowerCase() || 'each',
         tracks_expiry: it.tracks_expiry, active: it.active,
         ...(catalog.data?.hubOnlyReady ? { hub_only: it.hub_only } : {}),
       },
@@ -160,7 +161,7 @@ export default function Supplies() {
     if (done) setOrderEdit(null);
   };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -257,6 +258,7 @@ export default function Supplies() {
                         <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
                         <td>
                           {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
+                          <UnitNote unit={i.unit} />
                           {i.pack_note && <div className="muted small">{i.pack_note}</div>}
                           {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
                         </td>
@@ -325,6 +327,11 @@ export default function Supplies() {
               <select value={itemEdit.category_id} onChange={(e) => setItemEdit({ ...itemEdit, category_id: e.target.value })}>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+            </label>
+            <label className="field"><span>Counted in</span>
+              <input list="unit-choices" value={itemEdit.unit} maxLength={20} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })} />
+              <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
+              <span className="muted small">"each" = count one by one. Pick "roll", "box"... when nobody counts what is inside: PAR, counts, restocks and crew entries for this item are then in {unitPlural(itemEdit.unit || 'each')}.</span>
             </label>
             <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
               <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />

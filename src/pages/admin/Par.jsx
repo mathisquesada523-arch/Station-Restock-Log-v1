@@ -5,7 +5,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
-import { Badge, Loading, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
+import { Badge, Loading, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
@@ -16,7 +16,7 @@ import BoxCount from '../../components/BoxCount.jsx';
 // Every item, active or not: templates can hold targets for items that are switched off.
 // hub_only ("Freehold only") needs the Dec 15 database update; without it, nothing is hub only.
 const loadItems = () => {
-  const cols = 'id, name, category, pack_note, par_per_ambulance, main_station_buffer, sort_order, active';
+  const cols = 'id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active';
   const load = (extra = '') => query((sb) => sb.from('items').select(cols + extra).order('sort_order').order('name'));
   return load(', hub_only').catch((err) => {
     if (!/hub_only.*(does not exist|schema cache)/i.test(err.message)) throw err;
@@ -258,7 +258,7 @@ export default function Par() {
                   <tbody>
                     {sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort).map((item) => (
                       <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
-                        <td>{item.name}{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
+                        <td>{item.name}<UnitNote unit={item.unit} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
                         <td className="num">
                           <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
                             aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
@@ -374,7 +374,7 @@ export default function Par() {
                       const bad = invalid.includes(i.id);
                       return (
                         <tr key={i.id}>
-                          <td>{i.name}</td>
+                          <td>{i.name}<UnitNote unit={i.unit} /></td>
                           <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
                           <td className="num">
                             {editing ? (
@@ -397,7 +397,7 @@ export default function Par() {
           ))}
         </>
       )}
-      {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} purpose="target"
+      {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} unit={boxItem.item.unit} purpose="target"
         onClose={() => setBoxItem(null)} onApply={(total) => {
           if (boxItem.into === 'template') {
             setTemplateDraft((draft) => ({ ...draft, targets: { ...draft.targets, [boxItem.item.id]: String(total) } }));

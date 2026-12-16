@@ -738,3 +738,4 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .order-row:last-child { border-bottom: 0; }
 .order-num { width: 2ch; text-align: right; }
 .order-name { flex: 1; min-width: 0; }
+.unit-note { font-weight: 600; color: var(--text); opacity: 0.75; }

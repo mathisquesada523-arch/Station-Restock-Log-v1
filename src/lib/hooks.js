@@ -35,3 +35,13 @@ export function useSort(initial = null) {
   const onSort = useCallback((key) => setSort((current) => nextSort(current, key, initial)), [initial]);
   return { sort, onSort };
 }
+
+// { itemId: unit } for items counted in something other than "each" (rolls, boxes...).
+// Signed-in screens only; the crew list gets the unit from public_items.
+export function useItemUnits(query) {
+  const res = useAsync(async () => {
+    const rows = await query((sb) => sb.from('items').select('id, unit').neq('unit', 'each'));
+    return Object.fromEntries(rows.map((r) => [r.id, r.unit]));
+  }, 'item-units');
+  return res.data || {};
+}

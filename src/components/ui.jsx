@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
+import { countedIn } from '../lib/units.js';
 
 export function Notice({ kind = 'info', children, title }) {
   if (!children && !title) return null;
@@ -209,4 +210,10 @@ export function MapButtons({ address, label = 'Directions' }) {
       </>}
     </span>
   );
+}
+
+// "Counted in rolls" under an item name, for items not counted one by one.
+export function UnitNote({ unit }) {
+  const text = countedIn(unit);
+  return text ? <div className="muted small unit-note">{text}</div> : null;
 }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync, useItemUnits } from '../../lib/hooks.js';
 import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
@@ -12,7 +12,7 @@ import { groupForCount, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
-import { Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
 
 // A station walkthrough: enter on-hand counts and/or what the station needs.
 // Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
@@ -26,6 +26,7 @@ export default function Walkthrough() {
 function CountWalkthrough({ id, draftKey }) {
   const { state } = useLocation();
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
+  const units = useItemUnits(query);
   const rows = useMemo(() => naturalByGroup(stock.data || [], (r) => r.category, (r) => r.item_name), [stock.data]);
   const isHub = rows[0]?.location_type === 'hub';
   // Storage spots are optional (and need the Dec 15 database update); without them the count is by category.
@@ -194,6 +195,7 @@ function CountWalkthrough({ id, draftKey }) {
                 <li key={r.item_id} className={e.count != null || e.need != null ? 'item-row on' : 'item-row'}>
                   <div className="item-name static">
                     <span>{r.item_name}</span>
+                    <UnitNote unit={units[r.item_id]} />
                     <span className="muted small">
                       On hand {r.on_hand}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
                       {mode === 'count' && e.need != null && ` · need ${e.need}`}
@@ -238,7 +240,7 @@ function CountWalkthrough({ id, draftKey }) {
       </div>
 
       {boxItem && (
-        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note}
+        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note} unit={units[boxItem.item_id]}
           max={MAX_COUNT - (entries[boxItem.item_id]?.loose ?? 0)}
           onClose={() => setBoxItem(null)}
           onApply={(count) => {

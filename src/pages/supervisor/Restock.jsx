@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync, useItemUnits } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
 import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
-import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
 
 // Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
 export default function Restock() {
@@ -30,6 +30,7 @@ function RestockStation({ id, fromHub, onRestart }) {
     return restockNeeds(requests, stock);
   }, id);
   const catalog = useAsync(() => rpc('public_items'), 'items');
+  const units = useItemUnits(query);
 
   const locations = useMemo(() => summary.data || [], [summary.data]);
   const dest = locations.find((l) => l.location_id === id);
@@ -143,6 +144,7 @@ function RestockStation({ id, fromHub, onRestart }) {
               <li key={n.key} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
                 <div className="item-name static">
                   <span>{n.item_name}</span>
+                  <UnitNote unit={units[n.item_id]} />
                   <span className="muted small">
                     Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''}
                     {n.need_id ? ` · asked ${formatAge(n.created_at)} ago` : ' · to reach PAR'}

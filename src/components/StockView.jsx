@@ -3,8 +3,9 @@ import { Search } from 'lucide-react';
 import { groupBy } from '../lib/usage.js';
 import { matchesSearch } from '../lib/usage.js';
 import { formatAge, formatDateTime } from '../lib/time.js';
-import { Badge, EmptyState, SortTh } from './ui.jsx';
-import { useSort } from '../lib/hooks.js';
+import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
+import { query } from '../lib/supabase.js';
+import { useItemUnits, useSort } from '../lib/hooks.js';
 import { naturalByGroup, sortRows } from '../lib/sort.js';
 
 const STOCK_SORT = {
@@ -18,6 +19,7 @@ const STOCK_SORT = {
 
 // Read-only stock table for one location (rows from stock_levels()).
 export default function StockView({ rows }) {
+  const units = useItemUnits(query);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const { sort, onSort } = useSort();
@@ -60,6 +62,7 @@ export default function StockView({ rows }) {
                   <tr key={r.item_id} className={r.check_flag ? 'row-check' : r.shortfall > 0 ? 'row-short' : ''}>
                     <td>
                       <div>{r.item_name}</div>
+                      <UnitNote unit={units[r.item_id]} />
                       {r.pack_note && <div className="muted small">{r.pack_note}</div>}
                       {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
                     </td>
