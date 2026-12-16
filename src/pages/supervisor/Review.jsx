@@ -67,6 +67,27 @@ async function loadEvents(filter) {
   return events.map((e) => ({ ...e, void: voidBy.get(e.id) || null }));
 }
 
+// Admin only: delete a whole saved entry for good (all its lines, reversals and requests).
+// A copy is kept in the admin change log. Stock goes back to how it was before the entry.
+function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm btn-ghost danger-text' }) {
+  const [busy, setBusy] = useState(false);
+  if (!batchId) return null;
+  const run = async () => {
+    const reason = window.prompt(`Delete this ${what} for good?\n\nEvery line saved with it, its reversals and any requests it made are removed from the app, and stock goes back to how it was before it. This cannot be undone here (a copy is kept in the admin log).\n\nType why (for example "Test entry"):`, 'Test entry');
+    if (reason === null) return;
+    setBusy(true);
+    try {
+      const r = await rpc('admin_delete_entry', { p_batch_id: batchId, p_reason: reason });
+      onDone(`Deleted for good: ${r.lines} line${r.lines === 1 ? '' : 's'}${r.reversals ? ` and ${r.reversals} reversal${r.reversals === 1 ? '' : 's'}` : ''}.`);
+    } catch (err) {
+      onError(/function|schema cache/i.test(err.message) ? 'Delete for good needs the Dec 16 database update first.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <button type="button" className={className} disabled={busy} onClick={run}>{busy ? 'Deleting…' : 'Delete for good'}</button>;
+}
+
 // Every line saved together with this entry (one restock, delivery or crew entry) that is not reversed yet.
 async function loadOpenBatchLines(entry) {
   if (!entry.batch_id) return [entry];
@@ -90,6 +111,8 @@ export default function Review() {
   const key = session?.user?.id ? `restock.activity-hidden.${session.user.id}` : null;
   return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} />;
 }
+
+const WHAT = (e) => (e.event_type === 'delivery_received' ? 'delivery' : e.event_type === 'usage' ? 'crew entry' : 'restock');
 
 function Activity({ can, hiddenKey }) {
   const [filter, setFilter] = useState('all');
@@ -121,6 +144,8 @@ function Activity({ can, hiddenKey }) {
     const timeout = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(timeout);
   }, [message]);
+
+  const afterDelete = (text) => { setError(null); setMessage(text); events.reload(); };
 
   const doVoid = async () => {
     setBusy(true);
@@ -241,6 +266,7 @@ function Activity({ can, hiddenKey }) {
       {loaded && rows.length > 1 && <SortBar sort={sort} onSort={onSort}
         options={[['time', 'Date'], ['item', 'Item'], ['station', 'Station'], ['badge', 'Badge'], ['qty', 'Quantity']]} />}
       {message && <Notice kind="ok">{message}</Notice>}
+      {error && !voiding && <Notice kind="error">{error}</Notice>}
       {events.error && <Notice kind="error">{events.error}</Notice>}
       {!loaded && !events.error && <Loading />}
       {loaded && rows.length === 0 && (
@@ -265,6 +291,7 @@ function Activity({ can, hiddenKey }) {
                   {can('events.void') && !e.void && (
                     <button type="button" className="btn btn-sm" onClick={() => openReversal(e)}>Reverse entry</button>
                   )}
+                  {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
                   {showRemoved ? (
                     <button type="button" className="btn btn-sm" onClick={() => updateRemoved(removed.filter((entry) => entry.id !== e.id))}>Restore to History</button>
                   ) : <>
@@ -300,9 +327,10 @@ function Activity({ can, hiddenKey }) {
               {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
               {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
             </div>
-            {!selecting && can('events.void') && !e.void && (
-              <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>
-            )}
+            {!selecting && (can('events.void') || can('admin.manage')) && <div className="stack-xs event-actions">
+              {can('events.void') && !e.void && <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>}
+              {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
+            </div>}
           </li>
         ))}
       </ul>
@@ -384,6 +412,7 @@ function CountsList({ can }) {
     <div className="stack">
       <p className="muted small">Counts from the last {DAYS} days. Undo a count entered by mistake or as an example: on-hand, Last counted and the needs it created all go back to how they were. The undo is kept on record.</p>
       {message && <Notice kind="ok">{message}</Notice>}
+      {error && !undoing && <Notice kind="error">{error}</Notice>}
       {counts.error && <Notice kind="error">{counts.error}</Notice>}
       {counts.loading && !counts.data && <Loading />}
       {counts.data?.length === 0 && <EmptyState title="No counts yet">Counts appear here after a station or Freehold is counted.</EmptyState>}
@@ -402,9 +431,13 @@ function CountsList({ can }) {
                 {c.need_lines > 0 && <>, {c.need_lines} need{c.need_lines === 1 ? '' : 's'} entered ({c.open_needs} still open)</>}
               </div>
             </div>
-            {can('events.void') && !c.undone && (c.count_lines > 0 || c.open_needs > 0) && (
-              <button type="button" className="btn" onClick={() => { setError(null); setReason('Example or training'); setUndoing(c); }}>Undo count</button>
-            )}
+            <div className="stack-xs event-actions">
+              {can('events.void') && !c.undone && (c.count_lines > 0 || c.open_needs > 0) && (
+                <button type="button" className="btn" onClick={() => { setError(null); setReason('Example or training'); setUndoing(c); }}>Undo count</button>
+              )}
+              {can('admin.manage') && <DeleteForGood batchId={c.batch_id} what="count" onError={(t) => { setMessage(null); setError(t); }}
+                onDone={(t) => { setError(null); setMessage(t); counts.reload(); }} />}
+            </div>
           </li>
         ))}
       </ul>
