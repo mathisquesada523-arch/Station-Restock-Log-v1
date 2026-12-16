@@ -188,9 +188,9 @@ export default function People() {
             {Object.entries(ROLE_LABELS).map(([role, label]) => <option value={role} key={role}>{label}</option>)}
           </select></label>
           <label className="field"><span>Email</span><input type="email" value={draft.email ?? ''} required={EMAIL_ROLES.includes(draft.role)}
-            readOnly={Boolean(draft.auth_user_id) && !isPlaceholder(draft.email) && Boolean(draft.email)} onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
-            {draft.auth_user_id && isPlaceholder(draft.email) && <span className="muted small">Signs in with badge + PIN. Replace this placeholder with their real email; sign-in keeps working.</span>}
-            {draft.auth_user_id && draft.email && !isPlaceholder(draft.email) && <span className="muted small">Signs in with this email, so it can't change here.</span>}</label>
+            onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+            {draft.auth_user_id && <span className="muted small">Badge + PIN sign-ins keep working when this changes; it is contact info only.
+              (Someone who signs in with their email can't change it here: saving will say so.)</span>}</label>
           {error && <Notice kind="error">{error}</Notice>}
           <div className="modal-actions">
             <button type="button" className="btn" disabled={Boolean(busyId)} onClick={() => setDraft(null)}>Cancel</button>
