@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useItemUnits } from '../../lib/hooks.js';
+import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
@@ -15,11 +15,13 @@ export default function Restock() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const fromHub = params.get('source') === 'hub';
+  // ?source=<location id>: e.g. a tank drop-off from Station 32.
+  const fromId = /^[0-9a-f-]{36}$/i.test(params.get('source') || '') ? params.get('source') : null;
   const [visit, setVisit] = useState(0);
-  return <RestockStation key={`${id}-${visit}-${fromHub}`} id={id} fromHub={fromHub} onRestart={() => setVisit((n) => n + 1)} />;
+  return <RestockStation key={`${id}-${visit}-${fromHub}-${fromId}`} id={id} fromHub={fromHub} fromId={fromId} onRestart={() => setVisit((n) => n + 1)} />;
 }
 
-function RestockStation({ id, fromHub, onRestart }) {
+function RestockStation({ id, fromHub, fromId, onRestart }) {
   const { state } = useLocation();
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const needs = useAsync(async () => {
@@ -35,7 +37,8 @@ function RestockStation({ id, fromHub, onRestart }) {
   const locations = useMemo(() => summary.data || [], [summary.data]);
   const dest = locations.find((l) => l.location_id === id);
   const [sourceChoice, setSourceChoice] = useState(null);
-  const source = sourceChoice ?? (fromHub
+  const supply = useSupply(query);
+  const source = sourceChoice ?? fromId ?? (fromHub
     ? locations.find((location) => location.type === 'hub')?.location_id
     : defaultSource(dest, locations));
 
@@ -48,7 +51,17 @@ function RestockStation({ id, fromHub, onRestart }) {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
-  const needRows = naturalByGroup(needs.data || [], (n) => n.category, (n) => n.item_name).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
+  // Items restocked from somewhere else (oxygen tanks from Station 32) only show when restocking
+  // from that place; a supplier station shows only its own items. Empty tanks never show here.
+  const fromSupplier = Boolean(source) && supply.suppliers.has(source);
+  const belongs = (n) => {
+    const s = supply.byItem[n.item_id];
+    if (s?.emptyOf) return false;
+    return fromSupplier ? s?.supply === source : !s?.supply;
+  };
+  const allNeeds = needs.data || [];
+  const otherSource = allNeeds.filter((n) => !belongs(n) && !supply.byItem[n.item_id]?.emptyOf);
+  const needRows = naturalByGroup(allNeeds.filter(belongs), (n) => n.category, (n) => n.item_name).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
   const rows = [...needRows.map((n) => ({ item_id: n.item_id, qty: n.qty, need_id: n.need_id })), ...extras];
   const lines = transferLines(rows);
   const touch = () => { setSubmissionId(null); setError(null); };
@@ -129,6 +142,16 @@ function RestockStation({ id, fromHub, onRestart }) {
         </select>
       </label>
 
+      {otherSource.length > 0 && (() => {
+        const from = [...new Set(otherSource.map((n) => supply.byItem[n.item_id]?.supply || 'hub'))];
+        return <Notice kind="info">
+          {otherSource.length} item{otherSource.length === 1 ? '' : 's'} ({otherSource.slice(0, 3).map((n) => n.item_name).join(', ')}{otherSource.length > 3 ? '…' : ''}) come{otherSource.length === 1 ? 's' : ''} from somewhere else.
+          {' '}{from.map((f) => {
+            const loc = f === 'hub' ? locations.find((l) => l.type === 'hub') : locations.find((l) => l.location_id === f);
+            return loc ? <button key={f} type="button" className="link-btn" onClick={() => { touch(); setSourceChoice(loc.location_id); }}>Restock those from {loc.name}</button> : null;
+          })}
+        </Notice>;
+      })()}
       {needRows.length === 0 && extras.length === 0 && (
         <EmptyState title={`No restock suggestions at ${name}`}>Count stock and set PAR to see shortages, or add items below.</EmptyState>
       )}

@@ -4,7 +4,7 @@ import { ArrowRight, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
-import { useAsync, useSort } from '../../lib/hooks.js';
+import { useAsync, useSort, useSupply } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { rollupNeeds } from '../../lib/needs.js';
@@ -21,6 +21,12 @@ export default function Needs() {
   const [checksOpen, setChecksOpen] = useState(false);
   const { sort, onSort } = useSort();
   const addresses = useAsync(() => loadAddresses(query), 'addresses');
+  // Oxygen (Dec 16 update): items restocked from another station, and empty tanks waiting at stations.
+  const supply = useSupply(query);
+  const places = useAsync(async () => {
+    const [stock, summary] = await Promise.all([rpc('stock_levels'), rpc('location_summary')]);
+    return { stock, summary };
+  }, 'needs-places');
   const [removeMsg, setRemoveMsg] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const [openStops, setOpenStops] = useState(() => new Set());
@@ -65,6 +71,21 @@ export default function Needs() {
   const hasChecks = Boolean(region?.checks);
   const stops = (region?.stations ?? []).filter((station) => station.needed > 0);
   const stationRows = (region?.stations ?? []).filter((station) => station.needed > 0 || station.checks > 0);
+  const placeName = (lid) => places.data?.summary.find((l) => l.location_id === lid)?.name || 'another station';
+  const emptiesAt = (lid) => (places.data?.stock || []).filter((r) => r.location_id === lid && r.on_hand > 0 && supply.byItem[r.item_id]?.emptyOf);
+  const regionEmpties = (places.data?.summary || []).filter((l) => l.region_name === selected && emptiesAt(l.location_id).length > 0);
+  const sourceOf = (itemId) => supply.byItem[itemId]?.supply || null;
+  // One load list per place things come from: Freehold first, then e.g. Station 32 for oxygen.
+  const loadLists = (() => {
+    const map = new Map();
+    for (const t of region?.totals || []) {
+      if (supply.byItem[t.item_id]?.emptyOf) continue;
+      const key = sourceOf(t.item_id) || 'hub';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(t);
+    }
+    return [...map.entries()].sort(([a], [b]) => (a === 'hub' ? -1 : b === 'hub' ? 1 : 0));
+  })();
 
   return (
     <div className="stack-lg operations-page">
@@ -124,12 +145,12 @@ export default function Needs() {
           {hasChecks ? 'Open Station drop-offs to see which supplies were used and where. Set a stock target or enter a request to calculate what to bring.'
             : 'Supplies appear when a station has an open request or falls below a stock target.'}
         </EmptyState>}
-        {tab === 'load' && stops.length > 0 && (
-          <section className="card stack-sm" aria-label="Freehold load list">
-            <h2>Load at Freehold</h2>
+        {tab === 'load' && stops.length > 0 && loadLists.map(([from, totals]) => (
+          <section key={from} className="card stack-sm" aria-label={`${from === 'hub' ? 'Freehold' : placeName(from)} load list`}>
+            <h2>Load at {from === 'hub' ? 'Freehold' : placeName(from)}</h2>
             <p className="muted small">To take off a request entered by mistake (or as an example), open Station drop-offs and press Remove request.</p>
             <ul className="plain-list">
-              {sortRows(region.totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
+              {sortRows(totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
                 <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
                 <span className="qty-pill">{item.needed}</span>
                 <details className="stock-explanation small">
@@ -143,7 +164,7 @@ export default function Needs() {
               </li>)}
             </ul>
           </section>
-        )}
+        ))}
         {tab === 'stops' && stationRows.length === 0 && <EmptyState title="No station drop-offs to plan">
           No open requests, calculated shortages, or below-zero stock balances in this region.
         </EmptyState>}
@@ -162,6 +183,16 @@ export default function Needs() {
             </span>
           </p>;
         })()}
+        {tab === 'stops' && regionEmpties.length > 0 && <section className="card stack-sm" aria-label="Empty tanks to pick up">
+          <h2>Empty tanks to pick up</h2>
+          <ul className="plain-list">
+            {regionEmpties.map((l) => <li key={l.location_id} className="need-row">
+              <span><strong>{l.name}</strong><div className="muted small">{emptiesAt(l.location_id).map((r) => `${r.on_hand} × ${r.item_name}`).join(' · ')}</div></span>
+              <span className="qty-pill">{emptiesAt(l.location_id).reduce((n, r) => n + r.on_hand, 0)} <small>empty</small></span>
+            </li>)}
+          </ul>
+          <p className="muted small">Bring that many full tanks from {placeName([...supply.suppliers][0])} and take the empties back. Count the station afterwards to clear them.</p>
+        </section>}
         {tab === 'stops' && stationRows.length > 1 && <p className="small row-wrap">
           <button type="button" className="link-btn" onClick={() => setOpenStops(new Set(stationRows.map((st) => st.id)))}>Open all</button>
           <button type="button" className="link-btn" onClick={() => setOpenStops(new Set())}>Close all</button>
@@ -177,8 +208,11 @@ export default function Needs() {
           </summary>
           <div className="card-head">
             <MapButtons address={addresses.data?.[station.id]} />
-            {can('walkthrough.write') && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
+            {can('walkthrough.write') && (!station.items.some((i) => i.needed > 0) || station.items.some((i) => i.needed > 0 && !sourceOf(i.item_id))) && <Link className="btn btn-primary btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=hub`}>Record drop-off</Link>}
+            {can('walkthrough.write') && [...new Set(station.items.filter((i) => i.needed > 0 && sourceOf(i.item_id)).map((i) => sourceOf(i.item_id)))].map((from) =>
+              <Link key={from} className="btn btn-sm" state={returnState} to={`/stations/${station.id}/restock?source=${from}`}>Record tank drop-off (from {placeName(from)})</Link>)}
           </div>
+          {emptiesAt(station.id).length > 0 && <p className="small"><strong>Empty tanks here:</strong> {emptiesAt(station.id).map((r) => `${r.on_hand} × ${r.item_name}`).join(' · ')}</p>}
           <ul className="plain-list">
             {sortRows(station.items.filter((item) => item.needed > 0 || item.check_flag), LINE_SORT, sort?.key === 'station' ? null : sort).map((item) => <li key={item.item_id} className="need-row">
               <div>

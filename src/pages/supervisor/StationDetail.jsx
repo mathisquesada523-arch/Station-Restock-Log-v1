@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ClipboardList, PackagePlus, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSupply } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { formatDateTime } from '../../lib/time.js';
@@ -24,6 +24,7 @@ export default function StationDetail() {
   const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
   const address = addresses.data?.[id] || '';
+  const supplier = useSupply(query).suppliers.has(id);
   const [addrDraft, setAddrDraft] = useState(null);
   const saveAddress = async () => {
     setBusy(true);
@@ -141,6 +142,11 @@ export default function StationDetail() {
           ) : (
             <Link to={`/stations/${id}/restock`} className="btn btn-xl">
               <Truck size={22} aria-hidden /> Restock
+            </Link>
+          )}
+          {loc?.type !== 'hub' && supplier && (
+            <Link to={`/stations/${id}/receive`} className="btn btn-xl">
+              <PackagePlus size={22} aria-hidden /> Receive oxygen delivery
             </Link>
           )}
         </div>

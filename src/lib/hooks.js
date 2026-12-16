@@ -45,3 +45,19 @@ export function useItemUnits(query) {
   }, 'item-units');
   return res.data || {};
 }
+
+// Where items are restocked from (Dec 16 update): { ready, byItem: { id: { supply, emptyOf } },
+// suppliers: Set of location ids that supply something }. Empty until that update is live.
+export function useSupply(query) {
+  const res = useAsync(async () => {
+    const rows = await query((sb) => sb.from('items').select('id, supply_location_id, empty_of')
+      .or('supply_location_id.not.is.null,empty_of.not.is.null')).catch(() => null);
+    if (!rows) return { ready: false, byItem: {}, suppliers: new Set() };
+    return {
+      ready: true,
+      byItem: Object.fromEntries(rows.map((r) => [r.id, { supply: r.supply_location_id, emptyOf: r.empty_of }])),
+      suppliers: new Set(rows.map((r) => r.supply_location_id).filter(Boolean)),
+    };
+  }, 'item-supply');
+  return res.data || { ready: false, byItem: {}, suppliers: new Set() };
+}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useSupply } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
@@ -18,11 +18,16 @@ export default function Receive() {
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), `receive-${id}`);
   // Other names/codes (Dec 15 database update); without them invoice lines match by name only.
   const aliasRows = useAsync(() => query((sb) => sb.from('items').select('id, aliases')).catch(() => []), 'receive-aliases');
+  const supply = useSupply(query);
+  const isHub = stock.data?.[0]?.location_type === 'hub';
   const rows = useMemo(() => {
     const aliases = new Map((aliasRows.data || []).map((a) => [a.id, a.aliases || []]));
-    return (stock.data || []).map((r) => ({ ...r, aliases: aliases.get(r.item_id) || [] }));
-  }, [stock.data, aliasRows.data]);
-  const hubName = rows[0]?.location_name || 'Hub';
+    // A station that supplies items (Station 32 for oxygen) receives only those items.
+    return (stock.data || [])
+      .filter((r) => isHub || (supply.byItem[r.item_id]?.supply === id && !supply.byItem[r.item_id]?.emptyOf))
+      .map((r) => ({ ...r, aliases: aliases.get(r.item_id) || [] }));
+  }, [stock.data, aliasRows.data, isHub, supply, id]);
+  const hubName = stock.data?.[0]?.location_name || 'Hub';
 
   const [search, setSearch] = useState('');
   const [item, setItem] = useState(null);
@@ -106,7 +111,7 @@ export default function Receive() {
 
   if (stock.loading && !stock.data) return <Loading />;
   if (stock.error && !stock.data) return <Notice kind="error">{stock.error}</Notice>;
-  if (rows[0] && rows[0].location_type !== 'hub') {
+  if (stock.data?.[0] && !isHub && !supply.suppliers.has(id)) {
     return <Notice kind="info" title="Deliveries go to the hub">Pick the hub on the Stations page.</Notice>;
   }
 

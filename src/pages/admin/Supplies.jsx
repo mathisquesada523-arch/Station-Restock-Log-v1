@@ -13,7 +13,7 @@ const ITEM_COLUMNS = 'id, name, category, pack_note, unit, tracks_expiry, active
 
 async function loadCatalog() {
   const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
-  const [categories, items, templates] = await Promise.all([
+  const [categories, items, templates, supply, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
     // "Freehold only" needs the Dec 15 database update; until then the page works without it.
     loadItems(', hub_only, aliases').then((rows) => ({ rows, hubOnly: true, aliases: true }), async (err) => {
@@ -24,8 +24,13 @@ async function loadCatalog() {
       });
     }),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
+    // "Restocked from" needs the Dec 16 database update; null until then.
+    query((sb) => sb.from('items').select('id, supply_location_id, empty_of')).catch(() => null),
+    query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
   ]);
-  return { categories, items: items.rows, hubOnlyReady: items.hubOnly, aliasesReady: items.aliases, suggested: freeholdOnlySuggestions(templates) };
+  const supplyBy = supply && Object.fromEntries(supply.map((r) => [r.id, r]));
+  return { categories, locations, supplyReady: Boolean(supply),
+    items: items.rows.map((i) => ({ ...i, supply_location_id: supplyBy?.[i.id]?.supply_location_id ?? null, empty_of: supplyBy?.[i.id]?.empty_of ?? null })), hubOnlyReady: items.hubOnly, aliasesReady: items.aliases, suggested: freeholdOnlySuggestions(templates) };
 }
 
 // Items with a target in a Freehold template but in no other template: likely Freehold only.
@@ -43,7 +48,7 @@ const ITEM_SORT = {
   status: (i) => (i.active ? 0 : 1),
 };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -110,6 +115,9 @@ export default function Supplies() {
       },
       });
       const original = items.find((i) => i.id === it.id);
+      if (catalog.data?.supplyReady && (it.supply_location_id || null) !== (original?.supply_location_id || null)) {
+        await rpc('admin_set_item_supply', { p_item_id: saved.id, p_location_id: it.supply_location_id || null });
+      }
       if (catalog.data?.aliasesReady && aliasList.join('|') !== (original?.aliases || []).join('|')) {
         await rpc('admin_set_item_aliases', { p_item_id: saved.id, p_aliases: aliasList });
       }
@@ -161,7 +169,7 @@ export default function Supplies() {
     if (done) setOrderEdit(null);
   };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -259,6 +267,7 @@ export default function Supplies() {
                         <td>
                           {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                           <UnitNote unit={i.unit} />
+                          {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: counted, not logged by crews' : ''}</div>}
                           {i.pack_note && <div className="muted small">{i.pack_note}</div>}
                           {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
                         </td>
@@ -333,6 +342,13 @@ export default function Supplies() {
               <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
               <span className="muted small">"each" = count one by one. Pick "roll", "box"... when nobody counts what is inside: PAR, counts, restocks and crew entries for this item are then in {unitPlural(itemEdit.unit || 'each')}.</span>
             </label>
+            {catalog.data?.supplyReady && <label className="field"><span>Restocked from</span>
+              <select value={itemEdit.supply_location_id} onChange={(e) => setItemEdit({ ...itemEdit, supply_location_id: e.target.value })}>
+                <option value="">Freehold (normal)</option>
+                {(catalog.data.locations || []).filter((l) => l.type !== 'hub').map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+              <span className="muted small">For oxygen tanks: Station 32. That station then receives deliveries of this item and Needs lists it in its own load list.</span>
+            </label>}
             <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
               <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
             </label>
