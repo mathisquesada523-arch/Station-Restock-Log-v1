@@ -39,6 +39,20 @@ export default function StationDetail() {
     }
   };
   const [needMsg, setNeedMsg] = useState(null);
+  const makeMain = async () => {
+    if (!window.confirm(`Make ${loc.name} the main station of the ${loc.region_name || ''} region?\n\nThe current main becomes a sub, and every sub in the region restocks from ${loc.name}. You can switch back any time.`)) return;
+    setBusy(true);
+    setNeedMsg(null);
+    try {
+      await rpc('admin_set_region_main', { p_location_id: id });
+      setNeedMsg({ kind: 'ok', text: `${loc.name} is now the main station of its region.` });
+      summary.reload();
+    } catch (err) {
+      setNeedMsg({ kind: 'error', text: /function|schema cache/i.test(err.message) ? 'Switching the main station needs the Dec 16 database update first.' : err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const removeNeed = async (n) => {
     const reason = removeNeedPrompt(loc?.name || 'this station', n.item_name, n.remaining);
@@ -78,6 +92,7 @@ export default function StationDetail() {
           <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
           <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
           {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
+          {can('admin.manage') && loc.type === 'sub' && <button type="button" className="link-btn small" disabled={busy} onClick={makeMain}>Make this the main station</button>}
           {addrDraft === null ? (
             <span className="row-wrap">
               {address ? <span>{address}</span> : can('admin.manage') ? <span className="muted">No address yet</span> : null}
