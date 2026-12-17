@@ -44,7 +44,7 @@ Not you? Press **Not you?** at the top right. Made a mistake? Tell a supervisor,
 
 After you sign in, open **Station report**:
 1. Pick any station. Your home station is marked "(home)".
-2. Under **On-hand counts**, type what's on the shelf. Under **Needs**, type what the station is short. Skip anything you didn't check.
+2. Count what's on the shelf for **every item** and type the number. Type 0 when there are none. The screen shows "X of Y items counted", and supervisors can see whether it was a full count.
 3. Add a note for the supervisors if you want (broken closet, expired items, anything).
 4. Press **Send to supervisors**.
 
@@ -86,7 +86,7 @@ Once a station gets a real count, switch Needs back to **By PAR levels**.
 - **Storage spots**: name the spots and choose which items live in each, so counting follows the room.
 - **Directions**: opens Apple or Google Maps to the station's address. The app remembers which one you picked.
 
-**FTO reports:** what FTOs sent, with who sent it and when. **Accept and save** turns it into a station count (saved under your name, noting the FTO), and its needs go on Needs. You can undo it in Activity > Counts. **Dismiss** (or **Mark read** for a note only) keeps it on file and changes nothing. Old reports are under **Reviewed**.
+**FTO reports:** on-hand counts and notes FTOs sent, with who sent them, when, and whether it was a full or partial count. **Accept and save** turns it into a station count (saved under your name, noting the FTO), and Needs works out shortages from PAR. You can undo it in Activity > Counts. **Dismiss** (or **Mark read** for a note only) keeps it on file and changes nothing. Old reports are under **Reviewed**.
 
 **Needs:**
 - **By PAR levels**: the real shortages (PAR minus what's on hand, plus written requests), by region, then station.

@@ -9,14 +9,14 @@ import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
 import { Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
-// FTO station report: a count and/or needs plus a note for ANY station. It goes to the
+// FTO station report: an on-hand count plus a note for ANY station (counts only: needs
+// come from PAR minus the count). It goes to the
 // supervisors' "FTO reports" list; stock changes only when a supervisor accepts it.
 export default function StationReport() {
   const { profile } = useAuth();
   const data = useAsync(() => Promise.all([rpc('public_locations'), rpc('public_items')]), 'fto-report');
   const [stationId, setStationId] = useState(null);
   const station = stationId ?? profile?.home_location_id ?? '';
-  const [mode, setMode] = useState('count');
   const [entries, setEntries] = useState({});
   const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
@@ -28,7 +28,7 @@ export default function StationReport() {
 
   const [locations, items] = data.data || [[], []];
   const byRegion = useMemo(() => groupBy(locations, (l) => l.region_name || 'Other'), [locations]);
-  const lines = walkthroughLines(entries).map(({ item_id, count, need }) => ({ item_id, count, need }));
+  const lines = walkthroughLines(entries).filter((l) => l.count != null).map(({ item_id, count }) => ({ item_id, count }));
   const stationName = locations.find((l) => l.id === station)?.name;
 
   const edit = (itemId, patch) => {
@@ -73,12 +73,12 @@ export default function StationReport() {
   }
 
   const shown = items.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
-    && (!onlyEntered || entries[r.id]?.count != null || entries[r.id]?.need != null));
+    && (!onlyEntered || entries[r.id]?.count != null));
   const grouped = [...groupBy(shown, (r) => r.category).entries()];
 
   return (
     <div className="stack walkthrough">
-      <PageHeader eyebrow="FTO" title="Station report" sub="Count a station, write what it needs, or leave a note. It goes to the supervisors to review." />
+      <PageHeader eyebrow="FTO" title="Station report" sub="Count what is on the shelves at a station and leave a note. It goes to the supervisors to review." />
 
       <label className="field">
         <span>Station</span>
@@ -93,12 +93,9 @@ export default function StationReport() {
       </label>
 
       {station && <>
-        <div className="segmented" role="radiogroup" aria-label="What are you entering?">
-          <button type="button" role="radio" aria-checked={mode === 'count'} className={mode === 'count' ? 'seg on' : 'seg'} onClick={() => setMode('count')}>On-hand counts</button>
-          <button type="button" role="radio" aria-checked={mode === 'need'} className={mode === 'need' ? 'seg on' : 'seg'} onClick={() => setMode('need')}>Needs</button>
-        </div>
-        <p className="muted small">
-          {mode === 'count' ? 'Type what is on the shelf now. Leave an item blank to skip it.' : 'Type how many the station needs. Leave blank to skip.'}
+        <p className="muted small">Type what is on the shelf now for every item. Type 0 if there are none. A full count means every item has a number.</p>
+        <p className={lines.length === items.length ? 'small' : 'muted small'} aria-live="polite">
+          <strong>{lines.length} of {items.length}</strong> items counted{lines.length === items.length && items.length > 0 ? ': full count' : ''}
         </p>
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
         <div className="search-row">
@@ -112,17 +109,13 @@ export default function StationReport() {
             <ul className="item-list">
               {list.map((r) => {
                 const e = entries[r.id] || {};
-                const val = mode === 'count' ? e.count ?? null : e.need ?? null;
                 return (
-                  <li key={r.id} className={e.count != null || e.need != null ? 'item-row on' : 'item-row'}>
+                  <li key={r.id} className={e.count != null ? 'item-row on' : 'item-row'}>
                     <div className="item-name static">
                       <span>{r.name}</span>
-                      {(e.count != null || e.need != null) && <span className="muted small">
-                        {e.count != null && `counted ${e.count}`}{e.count != null && e.need != null && ' · '}{e.need != null && `need ${e.need}`}
-                      </span>}
                     </div>
-                    <Stepper allowBlank value={val} label={`${mode} for ${r.name}`}
-                      onChange={(v) => edit(r.id, mode === 'count' ? { count: v } : { need: v })} />
+                    <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
+                      onChange={(v) => edit(r.id, { count: v })} />
                   </li>
                 );
               })}
@@ -138,7 +131,7 @@ export default function StationReport() {
           <textarea rows={2} value={note} maxLength={1000} onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
         </label>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
-          {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count, need or note'
+          {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
             : `Send to supervisors${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
         </button>
       </div>

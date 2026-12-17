@@ -18,8 +18,8 @@ beforeAll(async () => {
 }, 60000);
 
 describe('FTO reports', () => {
-  test('an FTO sends a count, need and note for a station that is not theirs', async () => {
-    const lines = [{ item_id: L.items[0].id, count: 7, need: 3 }, { item_id: L.items[1].id, count: null, need: null }];
+  test('an FTO sends a count and note for a station that is not theirs', async () => {
+    const lines = [{ item_id: L.items[0].id, count: 7 }, { item_id: L.items[1].id, count: null }];
     const r = await call(db, fto, 'submit_fto_report', [L.station[41], j(lines), ' Closet door broken ', 'fto-1']);
     expect(r.error).toBeUndefined();
     expect(r.value.lines).toBe(1);
@@ -36,6 +36,8 @@ describe('FTO reports', () => {
     const dup = [{ item_id: L.items[0].id, count: 1 }, { item_id: L.items[0].id, need: 1 }];
     expect((await call(db, fto, 'submit_fto_report', [L.station[32], j(dup), null, sid()])).error).toBeDefined();
     expect((await call(db, fto, 'submit_fto_report', [L.station[32], j([{ item_id: L.items[0].id, count: 1.5 }]), null, sid()])).error).toBeDefined();
+    // Counts only: a need is refused.
+    expect((await call(db, fto, 'submit_fto_report', [L.station[32], j([{ item_id: L.items[0].id, need: 2 }]), null, sid()])).error).toBeDefined();
   });
 
   test('anon cannot send; the table is closed to direct reads', async () => {
@@ -51,11 +53,12 @@ describe('FTO reports', () => {
     expect(list.rows).toHaveLength(2);
     const first = list.rows.find((r) => r.note === 'Closet door broken');
     expect(first).toMatchObject({ submitted_by_name: 'Fay FTO', status: 'open' });
-    expect(first.lines[0]).toMatchObject({ count: 7, need: 3, item_name: L.items[0].name });
+    expect(first.lines[0]).toMatchObject({ count: 7, item_name: L.items[0].name });
+    expect(first.items_total).toBeGreaterThan(50);
     expect((await call(db, fto, 'review_fto_report', [first.id, 'accept', null])).error).toBeDefined();
   });
 
-  test('accept saves the count and need under the supervisor, with the FTO named', async () => {
+  test('accept saves the count under the supervisor, with the FTO named', async () => {
     const list = await as(db, sup, `select * from public.fto_reports_list('open')`);
     const rep = list.rows.find((r) => r.note === 'Closet door broken');
     const r = await call(db, sup, 'review_fto_report', [rep.id, 'accept', null]);
@@ -64,8 +67,6 @@ describe('FTO reports', () => {
     const batch = (await db.query(`select note, actor_user_id from public.batches where client_submission_id = $1`, [`fto-report-${rep.id}`])).rows[0];
     expect(batch.note).toContain('FTO report from Fay FTO');
     expect(batch.actor_user_id).toBe(sup.userId);
-    const need = (await db.query(`select quantity_needed as quantity from public.needs where location_id = $1 and item_id = $2 and cancelled_at is null`, [L.station[41], L.items[0].id])).rows[0];
-    expect(need.quantity).toBe(3);
     expect((await call(db, sup, 'review_fto_report', [rep.id, 'dismiss', null])).error).toBeDefined();
     const done = await as(db, sup, `select * from public.fto_reports_list('accepted')`);
     expect(done.rows[0]).toMatchObject({ reviewed_by_name: 'Sam Super', status: 'accepted' });

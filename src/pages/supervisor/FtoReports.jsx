@@ -5,7 +5,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } from '../../components/ui.jsx';
 
-// Supervisors: counts, needs and notes FTOs sent from stations. Accept saves the lines as a
+// Supervisors: on-hand counts and notes FTOs sent from stations. Accept saves the lines as a
 // station count (under your sign-in, naming the FTO); Dismiss / Mark read keeps it on file only.
 export default function FtoReports() {
   const [view, setView] = useState('open');
@@ -36,7 +36,7 @@ export default function FtoReports() {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Supervisors" title="FTO reports" sub="Counts, needs and notes FTOs sent from stations. Stock changes only when you accept one.">
+      <PageHeader eyebrow="Supervisors" title="FTO reports" sub="On-hand counts and notes FTOs sent from stations. Stock changes only when you accept one.">
         <RefreshButton source={list} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Which reports">
@@ -50,8 +50,8 @@ export default function FtoReports() {
           {view === 'open' ? 'When an FTO sends a station report, it shows here.' : 'Accepted and dismissed reports show here.'}
         </EmptyState>
       ) : rows.map((r) => {
-        const counts = r.lines.filter((l) => l.count != null).length;
-        const needs = r.lines.filter((l) => l.need != null).length;
+        const counts = r.lines.length;
+        const full = r.items_total != null && counts >= r.items_total;
         return (
           <article key={r.id} className="card stack-sm">
             <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
@@ -60,16 +60,19 @@ export default function FtoReports() {
             </div>
             <p className="small">
               From <strong>{r.submitted_by_name}</strong>{r.submitted_by_badge ? ` (${r.submitted_by_badge})` : ''} · sent <strong>{formatDateTime(r.submitted_at)}</strong>
-              {r.lines.length > 0 && ` · ${counts} count${counts === 1 ? '' : 's'}, ${needs} need${needs === 1 ? '' : 's'}`}
             </p>
+            {counts > 0 && <p className="small">
+              <Badge kind={full ? 'ok' : 'warn'}>{full ? 'Full count' : 'Partial count'}</Badge> {counts}{r.items_total ? ` of ${r.items_total}` : ''} items counted
+            </p>}
+            {counts === 0 && <p className="muted small">Note only, no counts.</p>}
             {r.note && <blockquote className="card small" style={{ margin: 0 }}>{r.note}</blockquote>}
             {r.lines.length > 0 && (
               <details open={r.lines.length <= 8}>
                 <summary className="small">Items ({r.lines.length})</summary>
                 <table className="table small">
-                  <thead><tr><th>Item</th><th>Counted</th><th>Needs</th></tr></thead>
+                  <thead><tr><th>Item</th><th className="num">On hand</th></tr></thead>
                   <tbody>{r.lines.map((l) => (
-                    <tr key={l.item_id}><td>{l.item_name}</td><td>{l.count ?? '—'}</td><td>{l.need ?? '—'}</td></tr>
+                    <tr key={l.item_id}><td>{l.item_name}</td><td className="num">{l.count}</td></tr>
                   ))}</tbody>
                 </table>
               </details>
@@ -95,7 +98,7 @@ export default function FtoReports() {
         </>}>
         {error && <Notice kind="error">{error}</Notice>}
         {pending?.action === 'accept'
-          ? <p>The counts replace {pending.report.location_name}’s on-hand numbers, and the needs go on the Needs list. It is saved under your name with a note that {pending.report.submitted_by_name} sent it. You can undo it in Activity &gt; Counts.</p>
+          ? <p>The counts replace {pending.report.location_name}’s on-hand numbers, and Needs works out what is short from PAR. It is saved under your name with a note that {pending.report.submitted_by_name} sent it. You can undo it in Activity &gt; Counts.</p>
           : <p>Nothing changes in stock. The report stays under Reviewed.</p>}
       </Modal>
     </div>

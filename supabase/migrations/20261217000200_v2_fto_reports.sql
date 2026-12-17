@@ -1,5 +1,6 @@
 -- FTO station reports (owner, Dec 17, 2026).
--- An FTO signs in and sends a full count and/or needs plus a note for ANY station
+-- An FTO signs in and sends an on-hand count plus a note for ANY station (counts only:
+-- needs come from PAR minus the count, so FTOs don't guess them)
 -- (not Freehold). Nothing changes stock until a supervisor reviews it:
 --   Accept  -> the lines are saved as a normal station count (record_walkthrough) under the
 --              supervisor's sign-in, with a note naming the FTO and when they sent it.
@@ -21,6 +22,7 @@ create table public.fto_reports (
   client_submission_id text,
   note text check (note is null or char_length(note) <= 1000),
   lines jsonb not null check (jsonb_typeof(lines) = 'array'),
+  items_total int check (items_total is null or items_total >= 0),
   status text not null default 'open' check (status in ('open', 'accepted', 'dismissed')),
   reviewed_by uuid references public.app_users (id),
   reviewed_at timestamptz,
@@ -33,7 +35,7 @@ create index fto_reports_open on public.fto_reports (organization_id, status, su
 alter table public.fto_reports enable row level security;
 revoke all on public.fto_reports from public, anon, authenticated;
 
--- FTO sends a report. Lines: [{item_id, count?, need?}] (whole numbers 0..100000).
+-- FTO sends a report. Lines: [{item_id, count}] (whole numbers 0..100000). Needs are refused.
 create or replace function public.submit_fto_report(
   p_location_id uuid, p_lines jsonb, p_note text default null, p_client_submission_id text default null
 ) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
@@ -46,6 +48,7 @@ declare
   v_id uuid;
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
   v_seen uuid[] := '{}';
+  v_total int;
   v_item uuid;
 begin
   select * into v_loc from public.locations where id = p_location_id and organization_id = v_org and active;
@@ -66,21 +69,23 @@ begin
     v_seen := v_seen || v_item;
     if (v_line ? 'count' and jsonb_typeof(v_line -> 'count') <> 'null'
           and (jsonb_typeof(v_line -> 'count') <> 'number' or (v_line ->> 'count')::numeric not between 0 and 100000 or (v_line ->> 'count')::numeric % 1 <> 0))
-       or (v_line ? 'need' and jsonb_typeof(v_line -> 'need') <> 'null'
-          and (jsonb_typeof(v_line -> 'need') <> 'number' or (v_line ->> 'need')::numeric not between 0 and 100000 or (v_line ->> 'need')::numeric % 1 <> 0)) then
-      raise exception 'Counts and needs must be whole numbers from 0 to 100,000.';
+       then
+      raise exception 'Counts must be whole numbers from 0 to 100,000.';
     end if;
-    if coalesce(jsonb_typeof(v_line -> 'count'), 'null') = 'null' and coalesce(jsonb_typeof(v_line -> 'need'), 'null') = 'null' then
+    if coalesce(jsonb_typeof(v_line -> 'need'), 'null') <> 'null' then
+      raise exception 'FTO reports are on-hand counts only.';
+    end if;
+    if coalesce(jsonb_typeof(v_line -> 'count'), 'null') = 'null' then
       continue;
     end if;
-    v_clean := v_clean || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
-      'item_id', v_line ->> 'item_id', 'count', v_line -> 'count', 'need', v_line -> 'need')));
+    v_clean := v_clean || jsonb_build_array(jsonb_build_object('item_id', v_line ->> 'item_id', 'count', v_line -> 'count'));
   end loop;
   if jsonb_array_length(v_clean) = 0 and v_note is null then
-    raise exception 'Enter a count, a need or a note.';
+    raise exception 'Enter a count or a note.';
   end if;
-  insert into public.fto_reports (organization_id, location_id, submitted_by, client_submission_id, note, lines)
-    values (v_org, p_location_id, v_actor, p_client_submission_id, left(v_note, 1000), v_clean)
+  select count(*) into v_total from public.public_items();
+  insert into public.fto_reports (organization_id, location_id, submitted_by, client_submission_id, note, lines, items_total)
+    values (v_org, p_location_id, v_actor, p_client_submission_id, left(v_note, 1000), v_clean, v_total)
     returning id into v_id;
   return jsonb_build_object('id', v_id, 'duplicate', false, 'lines', jsonb_array_length(v_clean));
 end $$;
@@ -89,7 +94,7 @@ end $$;
 create or replace function public.fto_reports_list(p_status text default 'open')
 returns table (
   id uuid, location_id uuid, location_name text, submitted_by_name text, submitted_by_badge text,
-  submitted_at timestamptz, note text, lines jsonb, status text,
+  submitted_at timestamptz, note text, lines jsonb, items_total int, status text,
   reviewed_by_name text, reviewed_at timestamptz, review_note text
 ) language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -100,7 +105,7 @@ begin
   select r.id, r.location_id, l.name, u.display_name, u.badge, r.submitted_at, r.note,
     coalesce((select jsonb_agg(x || jsonb_build_object('item_name', i.name, 'category', i.category) order by i.category, i.name)
       from jsonb_array_elements(r.lines) x join public.items i on i.id = (x ->> 'item_id')::uuid), '[]'::jsonb),
-    r.status, rv.display_name, r.reviewed_at, r.review_note
+    r.items_total, r.status, rv.display_name, r.reviewed_at, r.review_note
   from public.fto_reports r
   join public.locations l on l.id = r.location_id
   join public.app_users u on u.id = r.submitted_by
