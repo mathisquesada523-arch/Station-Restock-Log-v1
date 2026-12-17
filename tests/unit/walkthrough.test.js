@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { groupForCount } from '../../src/lib/walkthrough.js';
+import { backToParLines, groupForCount } from '../../src/lib/walkthrough.js';
 import { groupBy } from '../../src/lib/usage.js';
 
 const rows = [
@@ -26,5 +26,28 @@ describe('count grouping', () => {
   });
   test('falls back to categories when there are no spots', () => {
     expect(groupForCount(rows, [], 'spot', groupBy)[0][0]).toBe('Assessment');
+  });
+});
+
+describe('backToParLines', () => {
+  test('counts every PAR item at its PAR, clears its request, skips no-PAR items and tanks', () => {
+    const stock = [
+      { item_id: 'a', par: 10, par_set: true, on_hand: 4 },
+      { item_id: 'b', par: 2, par_set: true, on_hand: 2 },
+      { item_id: 'c', par: 0, par_set: false, on_hand: 3 },
+      { item_id: 'tank', par: 4, par_set: true, on_hand: 1 },
+      { item_id: 'z', par: 0, par_set: true, on_hand: 1 },
+    ];
+    const r = backToParLines(stock, ['tank']);
+    expect(r.lines).toEqual([
+      { item_id: 'a', count: 10, need: 0, source: 'entered' },
+      { item_id: 'b', count: 2, need: 0, source: 'entered' },
+      { item_id: 'z', count: 0, need: 0, source: 'entered' },
+    ]);
+    expect(r.changed).toBe(2);
+  });
+
+  test('nothing with PAR gives no lines', () => {
+    expect(backToParLines([{ item_id: 'a', par_set: false, par: 0, on_hand: 0 }])).toEqual({ lines: [], changed: 0 });
   });
 });

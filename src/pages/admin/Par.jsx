@@ -258,7 +258,7 @@ export default function Par() {
                   <tbody>
                     {sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort).map((item) => (
                       <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
-                        <td>{item.name}<UnitNote unit={item.unit} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
+                        <td>{item.name}<UnitNote unit={item.unit} /><PackNote note={item.pack_note} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
                         <td className="num">
                           <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
                             aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
@@ -374,7 +374,7 @@ export default function Par() {
                       const bad = invalid.includes(i.id);
                       return (
                         <tr key={i.id}>
-                          <td>{i.name}<UnitNote unit={i.unit} /></td>
+                          <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={i.pack_note} /></td>
                           <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
                           <td className="num">
                             {editing ? (
@@ -408,4 +408,9 @@ export default function Par() {
         }} />}
     </div>
   );
+}
+
+// Box/unit note under the item name ("box of 10"), so PAR is set in the right unit.
+function PackNote({ note }) {
+  return note ? <div className="muted small pack-note">{note}</div> : null;
 }

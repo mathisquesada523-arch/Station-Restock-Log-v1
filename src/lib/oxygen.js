@@ -1,7 +1,10 @@
-// Oxygen tanks: "D Tank (full)" -> "D". Any other name is kept as is.
+// Oxygen tanks: "(D) Portable Tank" or the older "D Tank (full)" -> "D". Any other name is kept as is.
 export function tankSize(name) {
-  const short = (name || '').replace(/\s*tank\s*\(full\)\s*$/i, '').trim();
-  return short || name || '';
+  const n = name || '';
+  const lead = n.match(/^\(([A-Z])\)\s.*tank\s*$/i);
+  if (lead) return lead[1].toUpperCase();
+  const short = n.replace(/\s*tank\s*\(full\)\s*$/i, '').trim();
+  return short || n;
 }
 
 // "2 D tanks", "1 M tank".

@@ -8,6 +8,9 @@ describe('oxygen helpers', () => {
     expect(tankSize('Oxygen bottle')).toBe('Oxygen bottle');
     expect(tankCount(1, 'D Tank (full)')).toBe('1 D tank');
     expect(tankCount(3, 'M Tank (full)')).toBe('3 M tanks');
+    expect(tankSize('(D) Portable Tank')).toBe('D');
+    expect(tankSize('(M) Main Tank')).toBe('M');
+    expect(tankCount(2, '(M) Main Tank')).toBe('2 M tanks');
   });
 
   test('fulls to drop: one per empty, or up to PAR if more are missing', () => {

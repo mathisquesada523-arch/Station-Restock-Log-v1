@@ -8,7 +8,6 @@ import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, 
 import { formatTime } from '../../lib/time.js';
 import { Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
-import { countedIn, unitPlural } from '../../lib/units.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -218,8 +217,8 @@ export default function UsageLog({ requireBadge = false }) {
   return (
     <div className="usage stack">
       <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
-        <button type="button" className="chip-btn" onClick={() => setPickingStation(true)}>
-          <strong>{station.name}</strong> <span className="muted small">Change</span>
+        <button type="button" className="who-station" onClick={() => setPickingStation(true)}>
+          <strong>{station.name}</strong> <span className="who-change">Change</span>
         </button>
       </WhoBar>
 
@@ -274,9 +273,11 @@ export default function UsageLog({ requireBadge = false }) {
 function WhoBar({ badge, onChange, children }) {
   return (
     <div className="who-bar">
-      <span>Badge <strong className="who-badge">{badge}</strong></span>
-      <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
       {children}
+      <span className="who-me">
+        <span>Badge <strong className="who-badge">{badge}</strong></span>
+        <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
+      </span>
     </div>
   );
 }
@@ -290,8 +291,6 @@ function ItemList({ items, cart, setQty }) {
           <li key={i.id} className={q > 0 ? 'item-row on' : 'item-row'}>
             <button type="button" className="item-name" onClick={() => setQty(i.id, q + 1)} aria-label={`Add one ${i.name}`}>
               <span>{i.name}</span>
-              {i.unit && i.unit !== 'each' && <span className="muted small unit-note">{countedIn(i.unit)}: enter {unitPlural(i.unit)} taken</span>}
-              {i.pack_note && <span className="muted small">{i.pack_note}</span>}
             </button>
             {q > 0 ? (
               <Stepper value={q} onChange={(v) => setQty(i.id, v)} max={HARD_MAX} label={i.name} />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ClipboardList, PackagePlus, Truck } from 'lucide-react';
+import { ClipboardList, PackagePlus, RotateCcw, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
@@ -8,12 +8,14 @@ import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { formatDateTime } from '../../lib/time.js';
+import { newSubmissionId } from '../../lib/device.js';
+import { backToParLines } from '../../lib/walkthrough.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
-import { Badge, Loading, MapButtons, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import { Badge, Loading, MapButtons, Modal, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 export default function StationDetail() {
   const { id } = useParams();
-  const { can } = useAuth();
+  const { can, profile } = useAuth();
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const loc = summary.data?.find((l) => l.location_id === id);
@@ -42,6 +44,37 @@ export default function StationDetail() {
       oxygen.reload();
     } catch (err) {
       setNeedMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  // "Back up to PAR": crews forgot to log, a supervisor topped the station up by eye.
+  // Saved as a count at PAR under the supervisor's own sign-in (Activity > Counts can undo it).
+  const [backOpen, setBackOpen] = useState(false);
+  const [backReason, setBackReason] = useState('');
+  const [backMsg, setBackMsg] = useState(null);
+  const [backSid, setBackSid] = useState(null);
+  const back = backToParLines(rows, (oxygen.data || []).map((r) => r.item_id));
+  const openBack = () => { setBackReason(''); setBackMsg(null); setBackSid(newSubmissionId()); setBackOpen(true); };
+  const saveBack = async () => {
+    setBusy(true);
+    setBackMsg(null);
+    try {
+      const why = backReason.trim();
+      await rpc('record_walkthrough', {
+        p_location_id: id,
+        p_lines: back.lines,
+        p_confirm_recount: true,
+        p_client_submission_id: backSid,
+        p_note: `Back up to PAR: numbers were off, restocked to PAR${why ? `. ${why}` : ''}`,
+      });
+      setBackOpen(false);
+      setBackMsg({ kind: 'ok', text: `${loc?.name || 'Station'} is back up to PAR (${back.lines.length} items). Undo it in Activity > Counts if needed.` });
+      stock.reload();
+      summary.reload();
+      openNeeds.reload();
+    } catch (err) {
+      setBackMsg({ kind: 'error', text: err.message });
     } finally {
       setBusy(false);
     }
@@ -180,6 +213,45 @@ export default function StationDetail() {
       {can('walkthrough.write') && loc && loc.type !== 'hub' && (
         <p className="small"><Link to={`/stations/${id}/count?mode=need`} className="link-btn">Jot down needs (temporary, no count needed)</Link></p>
       )}
+      {can('walkthrough.write') && loc && loc.type !== 'hub' && (
+        <section className="card stack-sm" aria-label="Back up to PAR">
+          <div className="card-head">
+            <div>
+              <h2 className="section-title">Numbers off? Back up to PAR</h2>
+              <p className="muted small">Crews forgot to log, and you topped the station up to PAR. This sets every item with a PAR to its PAR.</p>
+            </div>
+            <button type="button" className="btn" disabled={busy || stock.loading || back.lines.length === 0} onClick={openBack}>
+              <RotateCcw size={18} aria-hidden /> Back up to PAR
+            </button>
+          </div>
+          {back.lines.length === 0 && !stock.loading && <p className="muted small">No PAR set here yet, so there is nothing to reset to.</p>}
+          {backMsg && !backOpen && <Notice kind={backMsg.kind}>{backMsg.text}</Notice>}
+        </section>
+      )}
+      <Modal
+        open={backOpen}
+        onClose={() => !busy && setBackOpen(false)}
+        title={`Back up to PAR at ${loc?.name || 'this station'}?`}
+        actions={<>
+          <button type="button" className="btn" disabled={busy} onClick={() => setBackOpen(false)}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={saveBack}>{busy ? 'Saving…' : 'Yes, it is back up to PAR'}</button>
+        </>}
+      >
+        <div className="stack-sm">
+          <p>Use this when the numbers were off (crews forgot to log) and you restocked the station to PAR.</p>
+          <ul className="small">
+            <li>All {back.lines.length} items with a PAR are set to their PAR ({back.changed} change).</li>
+            <li>Open requests for those items are cleared.</li>
+            <li>Oxygen tanks and items without a PAR are not touched. Freehold stock is not changed.</li>
+            <li>Saved under your name{profile?.badge ? ` (badge ${profile.badge})` : ''}. Undo it any time in Activity &gt; Counts.</li>
+          </ul>
+          <label className="field">
+            <span>What happened? (optional)</span>
+            <input type="text" maxLength={300} value={backReason} onChange={(e) => setBackReason(e.target.value)} />
+          </label>
+          {backMsg && <Notice kind={backMsg.kind}>{backMsg.text}</Notice>}
+        </div>
+      </Modal>
 
       {oxyRows.length > 0 && (
         <section className="card stack-sm" aria-label="Oxygen tanks">

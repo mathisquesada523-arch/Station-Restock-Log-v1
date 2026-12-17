@@ -72,3 +72,19 @@ export function groupForCount(rows, spots, mode, groupBy) {
   for (const [cat, list] of groupBy(rest, (r) => r.category)) groups.push([`Not in a spot yet · ${cat}`, list]);
   return groups;
 }
+
+// "Back up to PAR": a supervisor restocked a station by eye because crews forgot to log.
+// Every item with a PAR at the station is counted at its PAR, and its open request is
+// cleared (need 0). Items without a PAR, and oxygen tanks (own swap flow), are left alone.
+// Returns record_walkthrough lines plus how many items actually change.
+export function backToParLines(stock, skipIds = []) {
+  const skip = new Set(skipIds);
+  const lines = [];
+  let changed = 0;
+  for (const r of stock || []) {
+    if (!r.par_set || skip.has(r.item_id) || !Number.isInteger(r.par) || r.par < 0) continue;
+    lines.push({ item_id: r.item_id, count: r.par, need: 0, source: 'entered' });
+    if (r.on_hand !== r.par) changed += 1;
+  }
+  return { lines, changed };
+}
