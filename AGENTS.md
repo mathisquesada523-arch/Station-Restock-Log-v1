@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 17 (save, after notes went live):** no half-done work. `rebuild-v2` live at `876b69b`; notes commits after it are local only (notes only). **Next:** the owner tries the Dec 17 pieces on the test site: station page > Back up to PAR (Cancel if only looking; undo in Activity > Counts), crew log on a phone (station left, badge right, tank names, no unit notes), Admin PAR box notes. Then the older waiting items: jot down needs + "Temporarily: Inventory Needs", oxygen swap, People email, Counted in units, tank PAR per station, Freehold full count before the pilot.
+
 **Claude, Dec 17 (owner's notes, 4 pieces), LIVE (owner yes): migration `20261217000100_v2_tank_names` applied to `restock-v2` (tanks now "(D) Portable Tank", "(M) Main Tank" + "(empty)" twins), `rebuild-v2` pushed at `876b69b`; https://restock-v2.netlify.app/ and the branch deploy serve it (UsageLog, Par, StationDetail checked), `main` site 200. Next: owner tries Back up to PAR on a station and the crew log on a phone.** Built at `7be9dae`: (1) Crew log shows only item names (no unit/box notes). Tanks renamed by new migration `20261217000100_v2_tank_names.sql` to "(D) Portable Tank" / "(M) Main Tank" (empties "... (empty)"), **not applied**. (2) Crew top bar: station + Change on the left, bigger; badge + Not you? on the right (checked in the local app on a phone, anon, no submit). (3) Admin PAR shows box/unit notes under names. (4) Station page "Back up to PAR" (supervisors): a count at PAR for every item with a PAR, open requests cleared, tanks and no-PAR items skipped, saved under the supervisor's sign-in, undo in Activity > Counts; front end only, uses `record_walkthrough`. 209 tests pass, lint clean, build OK. Pieces 3-4 **not checked in a browser** (signed-in pages). Live check Dec 17 13:21 UTC: owner set up Supplies order, ~106 PAR values and a "Traction Device" item today; still no counts/needs/restocks since Dec 15.
 
 **Claude, Dec 17 (save, 05:05 UTC):** no code changes. Read-only check of `restock-v2`: still 20 batches, 22 stock events, 3 needs, 0 tank events; nothing new since Dec 15 10:36 UTC, so the owner has not tested yet. **Next:** unchanged, the owner's tests below (jot down needs + "Temporarily: Inventory Needs", oxygen swap, then the earlier waiting items).
@@ -96,6 +98,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 17, 2026 (live, owner yes): crew log shows names only; crew top bar station-left/badge-right; tanks renamed "(D) Portable Tank"/"(M) Main Tank" (migration 20261217000100); Admin PAR shows box notes; station "Back up to PAR" for supervisors. Pushed at `876b69b`, 209 tests pass.
 - Dec 16, 2026 (night, live, owner yes): "Temporarily: Inventory Needs": jot down station needs without a count, and a Needs switch that lists only written-down needs (no PAR); Restock prefills only those in that mode. Front end only, pushed at `deb622e`, 207 tests pass.
 - Dec 16: Codex reviewed Claude’s handoff and confirmed the local branch status. This was a notes-only handoff.
 
