@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Codex → Claude handoff (Dec 16):** Resume the owner’s oxygen test on the Restock v2 test site, deployed at `352981b` per Claude’s deploy notes. Log a full D tank as used, then go to **Needs → Empty tanks to pick up → Oxygen swap** and save the swap. If these were test entries, reverse both in **Activity**. The owner will report anything that needs fixing.
+
 **Claude → Codex handoff (Dec 16, late):** no code changes since `352981b` (oxygen take 2, live). Nothing half-done. `rebuild-v2` is 3 notes-only commits ahead of GitHub, all on purpose (no push without the owner's yes). Codex: resume from the entry right below. The next step is the owner's own test of the oxygen flow on the test site. Fix whatever they report.
 
 **Claude, Dec 16 (save, late):** oxygen take 2 is LIVE on the test site (below). Notes commits after `352981b` are local only (notes only). **Next:** the owner tries it: crew logs a full D tank used, then Needs > Empty tanks to pick up > Oxygen swap > save; reverse both in Activity if it was only a test. Then the earlier waiting items (People email, Counted in, tank PAR per station, Reverse all on a real restock, Freehold full count before the pilot).
@@ -83,6 +85,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 16: Codex reviewed Claude’s handoff and confirmed the local branch status. This was a notes-only handoff.
 
 - Dec 16, 2026 (live, owner yes): Needs station drop-offs as drop-downs; maps app remembered per device; email box no longer locks while typing; admin picks each region's main (Station 42 now main); storage spots on every station; Supplies Edit order; items Counted in a unit (roll/box); Activity admin Delete for good; oxygen tanks via Station 32 (Restocked from, empties, Load at Station 32, tank drop-off). Migrations 20261216000100-0500, pushed at `6c857c0`, 197 tests pass.
 - Dec 15, 2026 (late, pushed `e5f1aee`): shorter Freehold below-zero warning after a restock; invoice paste box labelled and its close "×" kept on the title line.
