@@ -5,8 +5,10 @@
 export const NAV = [
   { to: '/log', label: 'Log supplies', group: 'crew', show: () => true },
   { to: '/stock', label: 'My station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
+  { to: '/report', label: 'Station report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },
   { to: '/stations', label: 'Stations', group: 'staff', show: (can) => can('stock.read_all') },
   { to: '/needs', label: 'Needs', group: 'staff', show: (can) => can('walkthrough.write') || can('logs.read_all') },
+  { to: '/fto-reports', label: 'FTO reports', group: 'staff', show: (can) => can('walkthrough.write') },
   { to: '/review', label: 'Activity', group: 'staff', show: (can) => can('logs.read_all') },
   { to: '/admin/people', label: 'People', group: 'staff', show: (can) => can('admin.manage') },
   { to: '/admin/supplies', label: 'Supplies', group: 'staff', show: (can) => can('admin.manage') },
@@ -25,5 +27,6 @@ export function navGroups(can, signedIn) {
 export function landingRoute(can, signedIn) {
   if (!signedIn) return '/log';
   if (can('stock.read_all')) return can('walkthrough.write') || can('logs.read_all') ? '/needs' : '/stations';
+  if (can('report.submit')) return '/report';
   return can('stock.read_home') ? '/stock' : '/log';
 }

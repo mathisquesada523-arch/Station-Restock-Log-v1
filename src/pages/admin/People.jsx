@@ -23,7 +23,7 @@ const PEOPLE_SORT = {
 async function loadPeople() {
   const load = (extra = '') => query((sb) => sb
       .from('app_users')
-      .select(`id, badge, display_name, role, email, active, auth_user_id, must_change_password, home:locations!app_users_home_location_id_fkey(name)${extra}`)
+      .select(`id, badge, display_name, role, email, active, auth_user_id, must_change_password, home_location_id, home:locations!app_users_home_location_id_fkey(name)${extra}`)
       .order('active', { ascending: false }).order('badge'));
   try {
     return { rows: await load(', position'), editable: true };
@@ -50,6 +50,7 @@ async function callCreateUser(appUserId, action) {
 export default function People() {
   const { profile } = useAuth();
   const people = useAsync(loadPeople, 'people');
+  const stations = useAsync(() => rpc('public_locations'), 'people-stations');
   const [search, setSearch] = useState('');
   const [showInactive, setShowInactive] = useState(false);
   const [message, setMessage] = useState(null);
@@ -102,10 +103,13 @@ export default function People() {
   const savePerson = (event) => {
     event.preventDefault();
     return act({ id: 'editor' }, async () => {
-      await rpc('admin_save_roster_person', {
+      const id = await rpc('admin_save_roster_person', {
         p_id: draft.id || null, p_name: draft.display_name, p_badge: draft.badge,
         p_position: draft.position || null, p_role: draft.role, p_email: draft.email || null,
       });
+      const before = roster?.find((p) => p.id === draft.id)?.home_location_id || null;
+      const home = draft.home_location_id || null;
+      if (home !== before) await rpc('admin_set_home_station', { p_user_id: draft.id || id, p_location_id: home });
       setDraft(null);
       setMessage('Roster changes saved.');
       people.reload();
@@ -187,6 +191,12 @@ export default function People() {
             onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
             {Object.entries(ROLE_LABELS).map(([role, label]) => <option value={role} key={role}>{label}</option>)}
           </select></label>
+          <label className="field"><span>Home station</span><select value={draft.home_location_id ?? ''}
+            onChange={(event) => setDraft({ ...draft, home_location_id: event.target.value || null })}>
+            <option value="">None</option>
+            {(stations.data || []).map((l) => <option value={l.id} key={l.id}>{l.name}</option>)}
+          </select>
+            <span className="muted small">FTOs see this station's stock on My station.</span></label>
           <label className="field"><span>Email</span><input type="email" value={draft.email ?? ''} required={EMAIL_ROLES.includes(draft.role)}
             onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
             {draft.auth_user_id && <span className="muted small">Badge + PIN sign-ins keep working when this changes; it is contact info only.

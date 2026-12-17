@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
@@ -12,7 +13,7 @@ export default function MyStock() {
   const loc = summary.data?.[0];
 
   if (!profile?.home_location_id) {
-    return <Notice kind="warn" title="No home station set">Ask an admin to set your home station on the roster.</Notice>;
+    return <Notice kind="warn" title="No home station set">Ask an admin to set your home station on People. You can still send a <Link to="/report">Station report</Link> for any station.</Notice>;
   }
   return (
     <div className="stack-lg">

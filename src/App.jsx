@@ -21,6 +21,8 @@ const Restock = lazy(() => import('./pages/supervisor/Restock.jsx'));
 const Review = lazy(() => import('./pages/supervisor/Review.jsx'));
 const Receive = lazy(() => import('./pages/supervisor/Receive.jsx'));
 const OxygenSwap = lazy(() => import('./pages/supervisor/OxygenSwap.jsx'));
+const StationReport = lazy(() => import('./pages/fto/StationReport.jsx'));
+const FtoReports = lazy(() => import('./pages/supervisor/FtoReports.jsx'));
 const People = lazy(() => import('./pages/admin/People.jsx'));
 const Supplies = lazy(() => import('./pages/admin/Supplies.jsx'));
 const Par = lazy(() => import('./pages/admin/Par.jsx'));
@@ -51,6 +53,8 @@ export default function App() {
             <Route path="stations/:id/receive" element={guard('walkthrough.write', <Receive />)} />
             <Route path="stations/:id/oxygen" element={guard('walkthrough.write', <OxygenSwap />)} />
             <Route path="needs" element={guard(['walkthrough.write', 'logs.read_all'], <Needs />)} />
+            <Route path="report" element={guard('report.submit', <StationReport />)} />
+            <Route path="fto-reports" element={guard('walkthrough.write', <FtoReports />)} />
             <Route path="review" element={guard('logs.read_all', <Review />)} />
             <Route path="admin/people" element={guard('admin.manage', <People />)} />
             <Route path="admin/supplies" element={guard('admin.manage', <Supplies />)} />
