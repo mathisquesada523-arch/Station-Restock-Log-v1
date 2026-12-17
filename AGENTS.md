@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 16 (save, night):** "Temporarily: Inventory Needs" is LIVE on the test site (`deb622e`); nothing half-done. Notes commits after `deb622e` are local only (notes only). **Next:** the owner (or a supervisor) tries it: station page > "Jot down needs (temporary, no count needed)" > save, then Needs > "Temporarily: Inventory Needs" > region > Freehold load list / Station drop-offs. Still waiting from before: the oxygen test (crew logs a full D tank used, then Needs > Empty tanks to pick up > Oxygen swap; no tank events in the live DB yet as of Dec 17 04:34 UTC), People email, Counted in, tank PAR per station, Reverse all on a real restock, Freehold full count before the pilot. Decision: the temporary view is a per-device switch (not app-wide); go back to "By PAR levels" once counts are done.
+
 **Claude, Dec 16 (night): "Temporarily: Inventory Needs", LIVE on the test site (owner yes): `rebuild-v2` pushed at `deb622e`; https://restock-v2.netlify.app/ and the branch deploy serve it (Needs and StationDetail chunks checked), `main` site 200. Front end only, no migration.** Owner: PAR is set everywhere but no counts yet, so Needs shows huge numbers. Built: Needs has a small switch "By PAR levels | Temporarily: Inventory Needs" (remembered per device). The temporary view lists only open written-down requests (`open_needs` + `location_summary` → `jottedRows` in `src/lib/needs.js`), with the same region → Freehold load list → station drop-offs; no PAR, no count checks. Each station page has a small link "Jot down needs (temporary, no count needed)" → `/stations/:id/count?mode=need` (needs only, no on-hand/PAR line, no "Fill from PAR"). In that mode Restock prefills only the written-down needs (no PAR top-up). 207 tests pass, lint clean, build OK. **Not checked in a browser** (signed-in pages). **Next:** a supervisor jots needs at a station and opens Needs → Temporarily: Inventory Needs.
 
 **Codex → Claude handoff (Dec 16):** Resume the owner’s oxygen test on the Restock v2 test site, deployed at `352981b` per Claude’s deploy notes. Log a full D tank as used, then go to **Needs → Empty tanks to pick up → Oxygen swap** and save the swap. If these were test entries, reverse both in **Activity**. The owner will report anything that needs fixing.
@@ -88,6 +90,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 16, 2026 (night, live, owner yes): "Temporarily: Inventory Needs": jot down station needs without a count, and a Needs switch that lists only written-down needs (no PAR); Restock prefills only those in that mode. Front end only, pushed at `deb622e`, 207 tests pass.
 - Dec 16: Codex reviewed Claude’s handoff and confirmed the local branch status. This was a notes-only handoff.
 
 - Dec 16, 2026 (live, owner yes): Needs station drop-offs as drop-downs; maps app remembered per device; email box no longer locks while typing; admin picks each region's main (Station 42 now main); storage spots on every station; Supplies Edit order; items Counted in a unit (roll/box); Activity admin Delete for good; oxygen tanks via Station 32 (Restocked from, empties, Load at Station 32, tank drop-off). Migrations 20261216000100-0500, pushed at `6c857c0`, 197 tests pass.
