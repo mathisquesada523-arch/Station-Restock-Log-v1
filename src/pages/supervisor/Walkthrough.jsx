@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemUnits } from '../../lib/hooks.js';
@@ -25,6 +25,9 @@ export default function Walkthrough() {
 
 function CountWalkthrough({ id, draftKey }) {
   const { state } = useLocation();
+  // ?mode=need = "Jot down needs": a quick list of what the station needs, no counting.
+  const [params] = useSearchParams();
+  const jot = params.get('mode') === 'need';
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const units = useItemUnits(query);
   const rows = useMemo(() => naturalByGroup(stock.data || [], (r) => r.category, (r) => r.item_name), [stock.data]);
@@ -36,7 +39,7 @@ function CountWalkthrough({ id, draftKey }) {
   const [groupMode, setGroupModeState] = useState(() => readLocal(groupKey, 'category'));
   const setGroupMode = (m) => { setGroupModeState(m); writeLocal(groupKey, m); };
 
-  const [mode, setMode] = useState('count');
+  const [mode, setMode] = useState(jot ? 'need' : 'count');
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
   const [entries, setEntries] = useState(savedDraft?.entries ?? {});
   const [search, setSearch] = useState('');
@@ -121,11 +124,12 @@ function CountWalkthrough({ id, draftKey }) {
   if (done) {
     return (
       <div className="stack-lg narrow">
-        <Notice kind="ok" title="Count or needs saved">
-          {done.duplicate ? 'This entry was already saved.' : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
+        <Notice kind="ok" title={jot ? 'Needs saved' : 'Count or needs saved'}>
+          {done.duplicate ? 'This entry was already saved.' : jot ? `${done.needs} need${done.needs === 1 ? '' : 's'} written down for ${name}. They show on Needs (Temporarily: Inventory Needs).` : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
           {done.replaced > 0 && ` ${done.replaced} older need${done.replaced === 1 ? ' was' : 's were'} replaced.`}
         </Notice>
-        {!isHub && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
+        {!isHub && !jot && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
+        {jot && <Link to="/needs" className="btn btn-primary btn-xl">Open Needs</Link>}
         {state?.needsSearch && <Link to={{ pathname: '/needs', search: state.needsSearch }} className="btn btn-xl">Back to regional needs</Link>}
         <Link to={`/stations/${id}`} className="btn btn-xl">Back to {name}</Link>
         <button type="button" className="btn" onClick={() => setDone(null)}>Enter more</button>
@@ -141,18 +145,18 @@ function CountWalkthrough({ id, draftKey }) {
   return (
     <div className="stack walkthrough">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader eyebrow={isHub ? 'Hub count' : 'Station count'} title={name} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
+      <PageHeader eyebrow={jot ? 'Jot down needs' : isHub ? 'Hub count' : 'Station count'} title={name} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
 
-      {!isHub && <div className="segmented" role="radiogroup" aria-label="What are you entering?">
+      {!isHub && !jot && <div className="segmented" role="radiogroup" aria-label="What are you entering?">
         <button type="button" role="radio" aria-checked={mode === 'count'} className={mode === 'count' ? 'seg on' : 'seg'} onClick={() => setMode('count')}>On-hand counts</button>
         <button type="button" role="radio" aria-checked={mode === 'need'} className={mode === 'need' ? 'seg on' : 'seg'} onClick={() => setMode('need')}>Needs</button>
       </div>}
       <p className="muted small">
-        {mode === 'count'
+        {jot ? 'Type how many of each item the station needs. No counting needed. 0 clears an open need. Leave the rest blank.' : mode === 'count'
           ? 'Type what is on the shelf now. A count replaces the old number. Leave an item blank to skip it.'
           : 'Type how many the station needs. 0 clears an open need. Leave blank to skip.'}
       </p>
-      {(spots.length > 0 || isHub || mode === 'count') && (
+      {!jot && (spots.length > 0 || isHub || mode === 'count') && (
         <div className="row-wrap">
           {spots.length > 0 && <div className="segmented" role="radiogroup" aria-label="List items">
             <button type="button" role="radio" aria-checked={groupMode !== 'spot'} className={groupMode !== 'spot' ? 'seg on' : 'seg'} onClick={() => setGroupMode('category')}>By category</button>
@@ -161,9 +165,9 @@ function CountWalkthrough({ id, draftKey }) {
           <Link to={`/stations/${id}/spots`} className="link-btn small">{spots.length ? 'Edit storage spots' : 'Set up storage spots (count by where things sit)'}</Link>
         </div>
       )}
-      {spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
+      {!jot && spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
       <div className="row-wrap">
-        {!isHub && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
+        {!isHub && !jot && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
       </div>
       {isHub && draftKey && lines.length > 0 && (
@@ -196,11 +200,11 @@ function CountWalkthrough({ id, draftKey }) {
                   <div className="item-name static">
                     <span>{r.item_name}</span>
                     <UnitNote unit={units[r.item_id]} />
-                    <span className="muted small">
+                    {!jot && <span className="muted small">
                       On hand {r.on_hand}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
                       {mode === 'count' && e.need != null && ` · need ${e.need}`}
                       {mode === 'need' && e.count != null && ` · counted ${e.count}`}
-                    </span>
+                    </span>}
                     {mode === 'count' && r.tracks_expiry && e.count != null && (
                       <label className="inline-field small">
                         Earliest expiry <input type="date" value={e.expiry || ''} onChange={(ev) => edit(r.item_id, { expiry: ev.target.value })} />
@@ -235,7 +239,7 @@ function CountWalkthrough({ id, draftKey }) {
           <input value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
         </label>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={() => send(false)}>
-          {busy ? 'Saving…' : lines.length === 0 ? (isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
+          {busy ? 'Saving…' : lines.length === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
         </button>
       </div>
 

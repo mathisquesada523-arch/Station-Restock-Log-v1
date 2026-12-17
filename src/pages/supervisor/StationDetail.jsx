@@ -177,6 +177,9 @@ export default function StationDetail() {
           )}
         </div>
       )}
+      {can('walkthrough.write') && loc && loc.type !== 'hub' && (
+        <p className="small"><Link to={`/stations/${id}/count?mode=need`} className="link-btn">Jot down needs (temporary, no count needed)</Link></p>
+      )}
 
       {oxyRows.length > 0 && (
         <section className="card stack-sm" aria-label="Oxygen tanks">

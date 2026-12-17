@@ -22,3 +22,26 @@ test('empty input', () => {
   expect(rollupNeeds([])).toEqual([]);
   expect(rollupNeeds(null)).toEqual([]);
 });
+
+test('jotted needs ignore PAR, skip the hub and roll up like PAR needs', async () => {
+  const { jottedRows } = await import('../../src/lib/needs.js');
+  const places = [
+    { location_id: 'hub', name: 'Freehold', type: 'hub', region_name: null, sort_order: 0 },
+    { location_id: 's12', name: 'Station 12', type: 'main', region_name: 'West', sort_order: 2 },
+    { location_id: 's21', name: 'Station 21', type: 'sub', region_name: 'South', sort_order: 5 },
+  ];
+  const open = [
+    { location_id: 's21', item_id: 'i2', item_name: 'Tape', category: 'Wound', remaining: 2 },
+    { location_id: 's12', item_id: 'i1', item_name: 'Gauze', category: 'Wound', remaining: 3 },
+    { location_id: 's12', item_id: 'i1', item_name: 'Gauze', category: 'Wound', remaining: 1 },
+    { location_id: 's12', item_id: 'i3', item_name: 'Filled', category: 'Wound', remaining: 0 },
+    { location_id: 'hub', item_id: 'i1', item_name: 'Gauze', category: 'Wound', remaining: 9 },
+  ];
+  const rows = jottedRows(open, places);
+  expect(rows.map((r) => [r.location_name, r.item_name, r.needed, r.check_flag])).toEqual([
+    ['Station 12', 'Gauze', 4, false], ['Station 21', 'Tape', 2, false],
+  ]);
+  const out = rollupNeeds(rows);
+  expect(out.map((g) => [g.name, g.needed, g.checks])).toEqual([['West', 4, 0], ['South', 2, 0]]);
+  expect(jottedRows(null, null)).toEqual([]);
+});

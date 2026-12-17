@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
-import { removeNeedPrompt } from '../../lib/needs.js';
+import { JOTTED, NEEDS_MODE_KEY, jottedRows, removeNeedPrompt } from '../../lib/needs.js';
+import { readLocal, writeLocal } from '../../lib/device.js';
 import { useAsync, useSort, useSupply } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
@@ -17,7 +18,13 @@ const REGIONS = ['West', 'South', 'Central', 'Bayshore'];
 
 export default function Needs() {
   const { can } = useAuth();
-  const needs = useAsync(() => rpc('station_needs'), 'station-needs');
+  // Temporarily: Inventory Needs (remembered per device) = only what supervisors wrote down, no PAR maths.
+  const [needsMode, setNeedsModeState] = useState(() => readLocal(NEEDS_MODE_KEY, 'par') === JOTTED ? JOTTED : 'par');
+  const jotted = needsMode === JOTTED;
+  const setNeedsMode = (m) => { setNeedsModeState(m); writeLocal(NEEDS_MODE_KEY, m); };
+  const needs = useAsync(() => jotted
+    ? Promise.all([rpc('open_needs'), rpc('location_summary')]).then(([open, summary]) => jottedRows(open, summary))
+    : rpc('station_needs'), `station-needs-${needsMode}`);
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
   const { sort, onSort } = useSort();
@@ -95,19 +102,26 @@ export default function Needs() {
         sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
         <RefreshButton source={needs} />
       </PageHeader>
+      <div className="row-wrap needs-mode">
+        <div className="segmented" role="radiogroup" aria-label="How needs are worked out">
+          <button type="button" role="radio" aria-checked={!jotted} className={!jotted ? 'seg on' : 'seg'} onClick={() => setNeedsMode('par')}>By PAR levels</button>
+          <button type="button" role="radio" aria-checked={jotted} className={jotted ? 'seg on' : 'seg'} onClick={() => setNeedsMode(JOTTED)}>Temporarily: Inventory Needs</button>
+        </div>
+      </div>
+      {jotted && <p className="muted small">Shows only what supervisors wrote down at each station (station page → Jot down needs). PAR levels and counts are ignored until the full counts are done.</p>}
       {needs.data && !selected && (
         <div className="stats">
           <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.needed, 0).toLocaleString()} hint="across all regions" tone="primary" />
           <Stat label="Stops" value={groups.reduce((sum, g) => sum + g.stations.filter((st) => st.needed > 0).length, 0)} hint="stations needing supplies" />
           <Stat label="Supply lines" value={groups.reduce((sum, g) => sum + g.totals.length, 0)} hint="item × region" />
-          <Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />
+          {!jotted && <Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />}
         </div>
       )}
       {needs.data && selected && region && (
         <div className="stats">
           <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply lines`} tone="primary" />
           <Stat label="Stops" value={stops.length} hint="stations on this run" />
-          <Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />
+          {!jotted && <Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />}
         </div>
       )}
       {needs.error && <Notice kind="error">{needs.error}</Notice>}
@@ -129,7 +143,7 @@ export default function Needs() {
               <span className="region-card-nums">
                 <div><b>{(group?.needed ?? 0).toLocaleString()}</b><span>units</span></div>
                 <div><b>{stationCount}</b><span>stop{stationCount === 1 ? '' : 's'}</span></div>
-                <div className={group?.checks ? 'warn' : ''}><b>{group?.checks ?? 0}</b><span>to check</span></div>
+                {!jotted && <div className={group?.checks ? 'warn' : ''}><b>{group?.checks ?? 0}</b><span>to check</span></div>}
               </span>
               <span className="region-card-cta">{stationCount ? 'Open load list' : 'Nothing to load'} <ArrowRight size={16} aria-hidden /></span>
             </Link>;
@@ -143,8 +157,8 @@ export default function Needs() {
             <button className={tab === value ? 'seg on' : 'seg'} type="button" key={value}
               aria-pressed={tab === value} onClick={() => setParams({ region: selected, view: value })}>{label}</button>)}
         </div>
-        {tab === 'load' && stops.length === 0 && <EmptyState title="No quantities calculated for this region">
-          {hasChecks ? 'Open Station drop-offs to see which supplies were used and where. Set a stock target or enter a request to calculate what to bring.'
+        {tab === 'load' && stops.length === 0 && <EmptyState title={jotted ? 'Nothing written down for this region' : 'No quantities calculated for this region'}>
+          {jotted ? 'Open a station and press Jot down needs to add what it needs.' : hasChecks ? 'Open Station drop-offs to see which supplies were used and where. Set a stock target or enter a request to calculate what to bring.'
             : 'Supplies appear when a station has an open request or falls below a stock target.'}
         </EmptyState>}
         {tab === 'load' && stops.length > 0 && loadLists.map(([from, totals]) => (
@@ -168,7 +182,7 @@ export default function Needs() {
           </section>
         ))}
         {tab === 'stops' && stationRows.length === 0 && <EmptyState title="No station drop-offs to plan">
-          No open requests, calculated shortages, or below-zero stock balances in this region.
+          {jotted ? 'No station in this region has needs written down.' : 'No open requests, calculated shortages, or below-zero stock balances in this region.'}
         </EmptyState>}
         {(stops.length > 0 || stationRows.length > 0) && <SortBar sort={sort} onSort={onSort}
           options={tab === 'load' ? [['item', 'Item'], ['qty', 'Quantity']] : [['station', 'Station'], ['qty', 'Quantity'], ['item', 'Item']]} />}
@@ -224,7 +238,7 @@ export default function Needs() {
                 <strong>{item.item_name}</strong>
                 {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}
                 {item.requested > 0 && <div className="muted small">
-                  Requested on a count: {item.requested}{item.shortfall > item.requested ? ` · below PAR by ${item.shortfall}` : ''}
+                  {jotted ? 'Written down' : 'Requested on a count'}: {item.requested}{item.shortfall > item.requested ? ` · below PAR by ${item.shortfall}` : ''}
                   {can('walkthrough.write') && <> · <button type="button" className="link-btn" disabled={busyKey === `${station.id}:${item.item_id}`}
                     onClick={() => removeNeed(station, item)}>Remove request</button></>}
                 </div>}

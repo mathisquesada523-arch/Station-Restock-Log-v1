@@ -38,3 +38,35 @@ export function removeNeedPrompt(stationName, itemName, qty) {
     + 'It stops showing in Needs and on the station. The record of who entered it is kept.');
   return ok ? 'Removed from Needs' : null;
 }
+
+// "Temporarily: Inventory Needs" (until every station has a full count): the Needs page shows only
+// what supervisors wrote down at the station, and ignores PAR and on-hand counts.
+export const NEEDS_MODE_KEY = 'restock.needs-mode';
+export const JOTTED = 'jotted';
+
+// Turns open_needs() rows into station_needs()-shaped rows so rollupNeeds() can group them.
+// `places` is location_summary(): it gives each station's region, type and sort order. The hub is skipped.
+export function jottedRows(openNeeds, places) {
+  const byId = new Map((places || []).map((p) => [p.location_id, p]));
+  const rows = [];
+  for (const n of openNeeds || []) {
+    const place = byId.get(n.location_id);
+    if (place?.type === 'hub' || !(n.remaining > 0)) continue;
+    rows.push({
+      location_id: n.location_id, location_name: place?.name || n.location_name, location_type: place?.type || null,
+      location_sort: place?.sort_order ?? 9999, region_name: place?.region_name || null,
+      item_id: n.item_id, item_name: n.item_name, category: n.category, pack_note: n.pack_note,
+      on_hand: null, par: null, par_set: false, shortfall: 0,
+      requested: n.remaining, needed: n.remaining, check_flag: false,
+    });
+  }
+  // Two open requests for the same station and item (rare) become one line.
+  const merged = new Map();
+  for (const r of rows) {
+    const k = `${r.location_id}:${r.item_id}`;
+    const prev = merged.get(k);
+    if (prev) { prev.requested += r.requested; prev.needed += r.needed; } else merged.set(k, r);
+  }
+  return [...merged.values()].sort((a, b) => a.location_sort - b.location_sort
+    || (a.category || '').localeCompare(b.category || '') || a.item_name.localeCompare(b.item_name));
+}

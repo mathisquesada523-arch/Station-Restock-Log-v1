@@ -3,7 +3,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
-import { newSubmissionId } from '../../lib/device.js';
+import { newSubmissionId, readLocal } from '../../lib/device.js';
+import { JOTTED, NEEDS_MODE_KEY } from '../../lib/needs.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
 import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
@@ -29,7 +30,8 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
       rpc('open_needs', { p_location: id }),
       rpc('stock_levels', { p_location: id }),
     ]);
-    return restockNeeds(requests, stock);
+    // Temporarily: Inventory Needs mode (set on the Needs page) brings only what was written down, no PAR top-up.
+    return readLocal(NEEDS_MODE_KEY, 'par') === JOTTED ? restockNeeds(requests, []) : restockNeeds(requests, stock);
   }, id);
   const catalog = useAsync(() => rpc('public_items'), 'items');
   const units = useItemUnits(query);
