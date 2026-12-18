@@ -25,14 +25,17 @@ const loadItems = () => {
 };
 
 async function loadBase() {
-  const [locations, categories, items] = await Promise.all([
+  const [locations, categories, items, links] = await Promise.all([
     query((sb) => sb.from('locations').select('id, name, type, station_number, ambulance_count, sort_order, region:regions(name, sort_order)').eq('active', true).order('sort_order')),
     query((sb) => sb.from('categories').select('name, sort_order').order('sort_order')),
     loadItems(),
+    // Which template each station follows (needs the Dec 18 database update; null until then).
+    query((sb) => sb.from('locations').select('id, par_template_id').eq('active', true)).catch(() => null),
   ]);
   const catSort = new Map(categories.map((c) => [c.name, c.sort_order]));
   items.sort((a, b) => (catSort.get(a.category) ?? 1e9) - (catSort.get(b.category) ?? 1e9) || a.sort_order - b.sort_order || a.name.localeCompare(b.name));
-  return { locations, items };
+  const linkBy = links && Object.fromEntries(links.map((l) => [l.id, l.par_template_id]));
+  return { locations: locations.map((l) => ({ ...l, par_template_id: linkBy?.[l.id] ?? null })), items, linksReady: Boolean(links) };
 }
 
 export default function Par() {
@@ -45,6 +48,7 @@ export default function Par() {
   const [templateError, setTemplateError] = useState(null);
   const [templateMessage, setTemplateMessage] = useState(null);
   const [locId, setLocId] = useState('');
+  const [pendingLink, setPendingLink] = useState(null); // template id picked with Use template, linked on Save
   const overrides = useAsync(
     async () => ({
       location: locId,
@@ -66,6 +70,9 @@ export default function Par() {
   const locations = useMemo(() => base.data?.locations || [], [base.data]);
   const allItems = useMemo(() => base.data?.items || [], [base.data]);
   const loc = locations.find((l) => l.id === locId);
+  const linksReady = Boolean(base.data?.linksReady);
+  const templateById = useMemo(() => new Map((templates.data || []).map((t) => [t.id, t])), [templates.data]);
+  const followers = (templateIdToFind) => locations.filter((l) => l.par_template_id === templateIdToFind);
   // A station's PAR list: active items, minus Freehold-only ones (Freehold sees those too).
   const items = useMemo(() => allItems.filter((i) => i.active && (loc?.type === 'hub' || !i.hub_only)), [allItems, loc?.type]);
   const hubDefaults = useAsync(async () => {
@@ -95,6 +102,7 @@ export default function Par() {
 
   const pick = (id) => {
     setLocId(id);
+    setPendingLink(null);
     setEditing(null);
     setError(null);
     setMessage(null);
@@ -133,9 +141,11 @@ export default function Par() {
     ])));
     const used = items.filter((item) => targets.has(item.id)).length;
     const missing = items.length - used;
+    setPendingLink(template.id);
     setMessage(`"${template.name}" filled in ${used} of the ${items.length} items at ${loc.name}.`
       + (missing ? ` ${missing} item${missing === 1 ? ' is' : 's are'} not in the template and keep${missing === 1 ? 's' : ''} ${missing === 1 ? 'its' : 'their'} current target (tick "Only items with a PAR here" off to find them).` : '')
-      + ' Change any number you want, then press Save.');
+      + ' Change any number you want, then press Save.'
+      + (linksReady ? ` After Save, ${loc.name} follows "${template.name}": editing that template later updates ${loc.name} too.` : ''));
     setError(null);
   };
 
@@ -182,9 +192,12 @@ export default function Par() {
       } else {
         await rpc('admin_create_par_template', { p_name: templateDraft.name.trim(), p_lines: editedTemplateLines });
       }
-      setTemplateMessage(`Saved template "${templateDraft.name.trim()}".`);
+      const using = templateDraft.id && linksReady ? followers(templateDraft.id) : [];
+      setTemplateMessage(`Saved template "${templateDraft.name.trim()}".`
+        + (using.length ? ` Changed items were updated at the ${using.length} station${using.length === 1 ? '' : 's'} that follow it: ${using.map((l) => l.name).join(', ')}.` : ''));
       setTemplateDraft(null);
       templates.reload();
+      overrides.reload();
     } catch (err) {
       setTemplateError(err.message);
     } finally {
@@ -197,7 +210,14 @@ export default function Par() {
     setError(null);
     try {
       const r = await rpc('admin_set_par', { p_location_id: locId, p_lines: lines });
-      setMessage(`Saved ${loc.name}: ${r.set} PAR value${r.set === 1 ? '' : 's'} set${r.cleared ? `, ${r.cleared} back to default` : ''}.`);
+      let linked = '';
+      if (pendingLink && linksReady) {
+        await rpc('admin_link_par_template', { p_location_id: locId, p_template_id: pendingLink });
+        linked = ` ${loc.name} now follows "${templateById.get(pendingLink)?.name}".`;
+        base.reload();
+      }
+      setMessage(`Saved ${loc.name}: ${r.set} PAR value${r.set === 1 ? '' : 's'} set${r.cleared ? `, ${r.cleared} back to default` : ''}.${linked}`);
+      setPendingLink(null);
       setEditing(null);
       overrides.reload();
     } catch (err) {
@@ -231,7 +251,8 @@ export default function Par() {
           <ul className="plain-list">
             {templates.data.map((entry) => (
               <li className="need-row" key={entry.id}>
-                <span><strong>{entry.name}</strong> <span className="muted small">{entry.lines.length} item{entry.lines.length === 1 ? '' : 's'}</span></span>
+                <span><strong>{entry.name}</strong> <span className="muted small">{entry.lines.length} item{entry.lines.length === 1 ? '' : 's'}
+                  {linksReady && ` · ${followers(entry.id).length ? `used by ${followers(entry.id).map((l) => l.name.replace(/^Station /, '')).join(', ')}` : 'no station follows it'}`}</span></span>
                 <span className="row-wrap">
                   <button type="button" className="btn btn-sm" disabled={busy || Boolean(editing)} onClick={() => openTemplate(entry)}>Edit</button>
                   <button type="button" className="btn btn-sm btn-ghost" disabled={busy || Boolean(editing)} onClick={() => deleteTemplate(entry)}>Delete</button>
@@ -319,13 +340,26 @@ export default function Par() {
               <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready || Boolean(templateDraft) || busy}><Pencil size={18} aria-hidden /> Edit PAR levels</button>
             ) : (
               <span className="row-wrap">
-                <button type="button" className="btn" onClick={() => { setEditing(null); setError(null); }} disabled={busy}>Cancel</button>
+                <button type="button" className="btn" onClick={() => { setEditing(null); setPendingLink(null); setError(null); }} disabled={busy}>Cancel</button>
                 <button type="button" className="btn btn-primary" onClick={save} disabled={busy || lines.length === 0 || invalid.length > 0}>
                   {busy ? 'Saving…' : `Save${lines.length ? ` (${lines.length})` : ''}`}
                 </button>
               </span>
             )}
           </div>
+          {linksReady && !templateDraft && (
+            <p className="small">
+              {loc.par_template_id && templateById.get(loc.par_template_id)
+                ? <>Follows template <strong>{templateById.get(loc.par_template_id).name}</strong>. Editing that template updates {loc.name} too (only the items you change in it).{' '}
+                  {!editing && <button type="button" className="link-btn" disabled={busy} onClick={async () => {
+                    if (!window.confirm(`Stop ${loc.name} following "${templateById.get(loc.par_template_id).name}"? Its PAR numbers stay as they are.`)) return;
+                    setBusy(true);
+                    try { await rpc('admin_link_par_template', { p_location_id: locId, p_template_id: null }); base.reload(); }
+                    catch (err) { setError(err.message); } finally { setBusy(false); }
+                  }}>Stop following</button>}</>
+                : <span className="muted">Does not follow a template. Use a template below and Save to link it.</span>}
+            </p>
+          )}
           {!editing && !templateDraft && templates.data?.length > 0 && (
             <div className="row-wrap">
               <label className="field"><span>Or use a saved template on {loc.name}</span>

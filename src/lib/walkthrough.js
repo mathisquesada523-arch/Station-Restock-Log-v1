@@ -88,3 +88,15 @@ export function backToParLines(stock, skipIds = []) {
   }
   return { lines, changed };
 }
+
+// Where an unfinished count (or jotted needs list) is kept on this device, per signed-in
+// person and station, so a count can be left (a call comes in) and finished later.
+export function countDraftKey(userId, locationId, jot = false) {
+  return userId ? `restock.count-draft.${userId}.${locationId}${jot ? '.need' : ''}` : null;
+}
+
+// How many items an unfinished count holds (counts or needs typed in).
+export function draftItemCount(draft) {
+  if (!draft?.entries) return 0;
+  return Object.values(draft.entries).filter((e) => e && (e.count != null || e.need != null)).length;
+}

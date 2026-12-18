@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardList, PackagePlus, RotateCcw, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
@@ -8,14 +8,18 @@ import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { formatDateTime } from '../../lib/time.js';
-import { newSubmissionId } from '../../lib/device.js';
-import { backToParLines } from '../../lib/walkthrough.js';
+import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
+import { backToParLines, countDraftKey, draftItemCount } from '../../lib/walkthrough.js';
 import StockView, { LastCounted } from '../../components/StockView.jsx';
 import { Badge, Loading, MapButtons, Modal, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 export default function StationDetail() {
   const { id } = useParams();
-  const { can, profile } = useAuth();
+  const { can, profile, session } = useAuth();
+  const { state: navState } = useLocation();
+  // An unfinished count on this device (see Walkthrough): offer Continue count / Start over.
+  const draftKey = countDraftKey(session?.user?.id, id);
+  const [draftItems, setDraftItems] = useState(() => draftItemCount(draftKey ? readLocal(draftKey, null) : null));
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const loc = summary.data?.find((l) => l.location_id === id);
@@ -184,10 +188,15 @@ export default function StationDetail() {
         </section>
       )}
 
+      {navState?.draftKept > 0 && draftItems > 0 && (
+        <Notice kind="ok">Count kept on this device ({draftItems} item{draftItems === 1 ? '' : 's'}). Press Continue count when you are back. Stock has not changed yet.</Notice>
+      )}
       {can('walkthrough.write') && (
         <div className="action-grid">
           <Link to={`/stations/${id}/count`} className="btn btn-primary btn-xl">
-            <ClipboardList size={22} aria-hidden /> {loc?.type === 'hub' ? 'Hub count' : 'Count'}
+            <ClipboardList size={22} aria-hidden /> {draftItems > 0
+              ? `Continue count (${draftItems} item${draftItems === 1 ? '' : 's'} entered)`
+              : loc?.type === 'hub' ? 'Hub count' : 'Count'}
           </Link>
           {loc?.type === 'hub' ? (
             <Link to={`/stations/${id}/receive`} className="btn btn-xl">
@@ -209,6 +218,15 @@ export default function StationDetail() {
             </Link>
           )}
         </div>
+      )}
+      {can('walkthrough.write') && draftItems > 0 && (
+        <p className="small">
+          <button type="button" className="link-btn" onClick={() => {
+            if (!window.confirm(`Throw away the unfinished count (${draftItems} item${draftItems === 1 ? '' : 's'}) and start a new one? Nothing saved to stock is affected.`)) return;
+            writeLocal(draftKey, null);
+            setDraftItems(0);
+          }}>Start a new count instead</button>
+        </p>
       )}
       {can('walkthrough.write') && loc && loc.type !== 'hub' && (
         <p className="small"><Link to={`/stations/${id}/count?mode=need`} className="link-btn">Jot down needs (temporary, no count needed)</Link></p>

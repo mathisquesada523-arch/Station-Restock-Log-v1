@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemUnits } from '../../lib/hooks.js';
@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { groupForCount, walkthroughLines } from '../../lib/walkthrough.js';
+import { countDraftKey, draftItemCount, groupForCount, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -19,12 +19,14 @@ import { Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../com
 export default function Walkthrough() {
   const { id } = useParams();
   const { session } = useAuth();
-  const key = session?.user?.id ? `restock.count-draft.${session.user.id}.${id}` : null;
+  const [params] = useSearchParams();
+  const key = countDraftKey(session?.user?.id, id, params.get('mode') === 'need');
   return <CountWalkthrough key={key ?? id} id={id} draftKey={key} />;
 }
 
 function CountWalkthrough({ id, draftKey }) {
   const { state } = useLocation();
+  const navigate = useNavigate();
   // ?mode=need = "Jot down needs": a quick list of what the station needs, no counting.
   const [params] = useSearchParams();
   const jot = params.get('mode') === 'need';
@@ -54,11 +56,13 @@ function CountWalkthrough({ id, draftKey }) {
   const [looseItem, setLooseItem] = useState(null);
   const [looseDraft, setLooseDraft] = useState('');
 
+  // Every number typed is kept on this device as it is typed (a save point), so a count
+  // can be left for a call and finished later. Nothing changes stock until Save.
   useEffect(() => {
-    if (isHub && draftKey) {
-      writeLocal(draftKey, Object.keys(entries).length || note ? { entries, note, submissionId } : null);
-    }
-  }, [isHub, draftKey, entries, note, submissionId]);
+    if (!draftKey) return;
+    const keep = draftItemCount({ entries }) > 0 || note.trim() !== '';
+    writeLocal(draftKey, keep ? { entries, note, submissionId, savedAt: new Date().toISOString() } : null);
+  }, [draftKey, entries, note, submissionId]);
 
   const lines = walkthroughLines(entries);
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
@@ -170,10 +174,13 @@ function CountWalkthrough({ id, draftKey }) {
         {!isHub && !jot && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
       </div>
-      {isHub && draftKey && lines.length > 0 && (
+      {savedDraft && draftItemCount(savedDraft) > 0 && (
+        <Notice kind="ok">Picked up where you left off: {draftItemCount(savedDraft)} item{draftItemCount(savedDraft) === 1 ? '' : 's'} already entered{savedDraft.savedAt ? ` (${formatDateTime(savedDraft.savedAt)})` : ''}. Keep going, then press Save.</Notice>
+      )}
+      {draftKey && lines.length > 0 && (
         <details className="card small">
-          <summary>Count draft saved on this device</summary>
-          <p>Return to Freehold’s count on this device and sign in with the same account to finish. Stock updates when you save the count.</p>
+          <summary>Your count is kept on this device as you type</summary>
+          <p>Every number you type is kept as you go. If you have to leave, press "Save and finish later" (or just close the app). Come back to this station on this device, signed in as you, and press Continue count. Stock only changes when you press Save.</p>
           <button type="button" className="link-btn" disabled={busy} onClick={() => {
             setEntries({});
             setNote('');
@@ -241,6 +248,11 @@ function CountWalkthrough({ id, draftKey }) {
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={() => send(false)}>
           {busy ? 'Saving…' : lines.length === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${lines.length} item${lines.length === 1 ? '' : 's'}`}
         </button>
+        {draftKey && lines.length > 0 && (
+          <button type="button" className="btn" disabled={busy} onClick={() => navigate(`/stations/${id}`, { state: { draftKept: lines.length } })}>
+            Save and finish later
+          </button>
+        )}
       </div>
 
       {boxItem && (
