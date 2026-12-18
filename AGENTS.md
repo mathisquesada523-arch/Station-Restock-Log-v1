@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 18 (09:15 UTC, read-only check):** real counts have started on `restock-v2`. Since Dec 15: count batches at Stations 35, 34, 32, 31 (Mathis) and 42, 41, 12 (Benjamin Perrin), plus a Freehold hub count (Benjamin, 83 lines, 09:03-09:09 UTC, maybe still going). Now 43 batches / 802 stock events, none voided. Still 0 FTO reports and no home stations set. These are real counts, not test data: never delete them. **Next:** unchanged; once the counts are done, Needs can go back to "By PAR levels". No code changes.
+
 **Claude, Dec 18 (save):** no code changes. Read-only check of `restock-v2` (Dec 17 14:38 UTC): 0 FTO reports, no home stations set, still 20 batches / 22 stock events (last Dec 15 10:36 UTC), so the owner has not tested yet. **Next:** unchanged, the owner's FTO report test and the waiting items in the entry below.
 
 **Claude, Dec 17 (save, after FTO reports went live):** no half-done work. `rebuild-v2` live at `8d7e3c9`; notes commits after it are local only (notes only). Staff email draft (FTOs/Supervisors/Admins how-to + Feedback push) in `docs/staff-email-draft.md`, not sent; it needs the owner's name and how the shared PIN is shared. Feedback on the live test site goes to a Netlify form (owner's email), not the DB. **Next:** owner tries FTO reports (set a home station on People, FTO sends a Station report, supervisor accepts or dismisses in FTO reports), reviews the email draft, then the older waiting items (Back up to PAR, crew log on a phone, jot down needs, oxygen swap, Counted in, tank PAR per station, Freehold full count before the pilot).
