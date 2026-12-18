@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ClipboardList, PackagePlus, RotateCcw, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
@@ -17,6 +17,8 @@ export default function StationDetail() {
   const { id } = useParams();
   const { can, profile, session } = useAuth();
   const { state: navState } = useLocation();
+  const navigate = useNavigate();
+  const [askContinue, setAskContinue] = useState(false);
   // An unfinished count on this device (see Walkthrough): offer Continue count / Start over.
   const draftKey = countDraftKey(session?.user?.id, id);
   const [draftItems, setDraftItems] = useState(() => draftItemCount(draftKey ? readLocal(draftKey, null) : null));
@@ -148,7 +150,12 @@ export default function StationDetail() {
 
       {loc && (
         <div className="meta-card">
-          <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
+          <span className="row-wrap">
+            <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
+            {can('walkthrough.write') && loc.last_count_at && (
+              <button type="button" className="btn btn-sm" onClick={() => setAskContinue(true)}>Edit</button>
+            )}
+          </span>
           <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
           {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
           {can('admin.manage') && loc.type === 'sub' && <button type="button" className="link-btn small" disabled={busy} onClick={makeMain}>Make this the main station</button>}
@@ -290,6 +297,13 @@ export default function StationDetail() {
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
+      <Modal open={askContinue} onClose={() => setAskContinue(false)} title="Continue count?"
+        actions={<>
+          <button type="button" className="btn" onClick={() => setAskContinue(false)}>No</button>
+          <button type="button" className="btn btn-primary" onClick={() => navigate(`/stations/${id}/count?continue=1`)}>Yes, continue</button>
+        </>}>
+        <p>Open the count from <strong>{loc?.last_count_at ? formatDateTime(loc.last_count_at) : ''}</strong>{loc?.last_count_by_name ? <> by <strong>{loc.last_count_by_name}</strong></> : null} with its numbers filled in. Count the items that were missed, fix any number, then press Save. Only new or changed numbers are saved.</p>
+      </Modal>
     </div>
   );
 }

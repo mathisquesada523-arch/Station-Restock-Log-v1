@@ -100,3 +100,26 @@ export function draftItemCount(draft) {
   if (!draft?.entries) return 0;
   return Object.values(draft.entries).filter((e) => e && (e.count != null || e.need != null)).length;
 }
+
+// "Continue count": the station's latest count session as count entries. A session is
+// every count saved at the station within 12 hours of the latest one (a count saved in
+// parts). Each item keeps its newest number; `prev` marks it as already counted.
+export function lastCountEntries(events) {
+  const live = (events || []).filter((e) => !e.is_void && e.event_type === 'count');
+  if (!live.length) return { entries: {}, at: null };
+  const latest = live.reduce((m, e) => (e.recorded_at > m ? e.recorded_at : m), live[0].recorded_at);
+  const from = new Date(new Date(latest).getTime() - 12 * 3600 * 1000).toISOString();
+  const entries = {};
+  for (const e of [...live].sort((a, b) => (a.recorded_at < b.recorded_at ? 1 : -1))) {
+    if (new Date(e.recorded_at) < new Date(from) || entries[e.item_id]) continue;
+    entries[e.item_id] = { count: e.quantity, prev: e.quantity, ...(e.expiry_date ? { expiry: e.expiry_date } : {}) };
+  }
+  return { entries, at: latest };
+}
+
+// Only numbers that are new or changed: an item still at the number it was counted at
+// earlier is not saved again.
+export function changedEntries(entries) {
+  return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
+    !(e?.prev != null && e.count === e.prev && e.need == null)));
+}
