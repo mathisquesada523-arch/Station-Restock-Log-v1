@@ -20,20 +20,20 @@ Owner's goal: put the paper EOM online. No expired equipment on any ambulance, a
 | Shift | Piece | For |
 |---|---|---|
 | 25th Day | Oxygen (airway) bag | unit kit |
-| 25th Night | Jump bag + key dates | unit kit |
+| 25th Night | Jump bag | unit kit |
 | 26th Day | Driver side exterior | vehicle (UI items in it only if the vehicle has a unit) |
 | 26th Night | Driver side interior | vehicle |
-| 27th Day | Passenger side exterior + glove box / windshield checks | vehicle |
-| 27th Night | Passenger side interior + OB kit date | vehicle |
+| 27th Day | Passenger side exterior | vehicle |
+| 27th Night | Passenger side interior | vehicle |
 
 A vehicle without a unit does only the 4 vehicle pieces. A kit without a vehicle does only the 2 bag pieces.
 
 ## How a piece is done
 
 1. Badge, then pick the SO vehicle and (for the bag pieces, or when it has one) the unit kit in it. The app suggests last time's pairing.
-2. Each section from the inspection sheet (the highlighted items) gets **All good** or **Found something**. A "See list" button shows what is in that section (read-only for now). Interior pieces are one checked yes/no each.
-3. Found something: pick or type the item, enter its month/year, and say whether it was replaced and where from: a station (taken off that station's stock if the item is in Supplies) or **Needs a supervisor** (locked items such as meds), which puts it on the supervisors' list.
-4. Key dates are always typed (month/year): Narcan, Epi Pen Adult, Epi Pen Pediatric, Albuterol, Leave behind kit, AED pads x3 (on the AED + 2 spares), OB kit. Vehicle: registration exp, inspection exp, insurance card present.
+2. **Key dates first** (owner, Dec 19), right after picking, before the sections. Unit kit picked: Narcan, Epi Pen Adult, Epi Pen Pediatric, Albuterol, Leave behind kit, AED pads x3. Vehicle picked: registration exp, inspection exp, insurance card present, OB kit. Asked once per month per vehicle/kit: if already entered this month they show filled in with "Still right?" and can be changed. So they belong to no single piece.
+3. Each section from the inspection sheet (the highlighted items) gets **All good** or **Found something**. A "See list" button shows what is in that section (read-only for now). Interior pieces are one checked yes/no each.
+4. Found something: pick or type the item, enter its month/year, and say whether it was replaced and where from: a station (taken off that station's stock if the item is in Supplies) or **Needs a supervisor** (locked items such as meds), which puts it on the supervisors' list.
 5. Saved with badge and time. Notes box.
 
 ## Screens
@@ -45,8 +45,7 @@ A vehicle without a unit does only the 4 vehicle pieces. A kit without a vehicle
 
 ## Open questions
 
-- Which piece covers the AED pads? (Draft: 25th Night with the jump bag.)
-- Glove box / windshield checks are in the 27th Day piece in this draft. OK?
+- None left; waiting for the owner to approve the plan.
 
 ## Build order (after owner approves)
 
