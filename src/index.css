@@ -774,3 +774,14 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 /* Activity: admin Delete for good */
 .danger-text { color: var(--danger); }
 .event-actions { align-items: flex-end; gap: 6px; }
+
+/* Oxygen tanks in a count: Full and Empty side by side */
+.stepper-md .step-btn { width: 44px; height: 46px; }
+.stepper-md .step-input { height: 46px; min-width: 48px; font-size: 1.1rem; }
+.tank-steppers { display: flex; gap: 14px; flex: none; }
+.tank-box { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tank-box > span { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+@media (max-width: 600px) {
+  .tank-row { flex-wrap: wrap; }
+  .tank-row .tank-steppers { width: 100%; justify-content: space-between; }
+}

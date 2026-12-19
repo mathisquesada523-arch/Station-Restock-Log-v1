@@ -98,7 +98,7 @@ export function countDraftKey(userId, locationId, jot = false) {
 // How many items an unfinished count holds (counts or needs typed in).
 export function draftItemCount(draft) {
   if (!draft?.entries) return 0;
-  return Object.values(draft.entries).filter((e) => e && (e.count != null || e.need != null)).length;
+  return Object.values(draft.entries).filter((e) => e && (e.count != null || e.need != null || e.empty != null)).length;
 }
 
 // "Continue count": the station's latest count session as count entries. A session is
@@ -121,5 +121,17 @@ export function lastCountEntries(events) {
 // earlier is not saved again.
 export function changedEntries(entries) {
   return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
-    !(e?.prev != null && e.count === e.prev && e.need == null)));
+    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null)));
+}
+
+// Oxygen in a count: each tank size has a Full box (the normal count line) and an Empty box.
+// Empties are not stock (no PAR, no needs); a typed Empty number only fixes the pickup count.
+// Returns [{ item_id: <full tank item>, qty }] for every Empty box that differs from today.
+export function emptyTankChanges(entries, oxyRows) {
+  const out = [];
+  for (const r of oxyRows || []) {
+    const v = entries?.[r.item_id]?.empty;
+    if (Number.isInteger(v) && v >= 0 && v !== r.empties) out.push({ item_id: r.item_id, qty: v });
+  }
+  return out;
 }

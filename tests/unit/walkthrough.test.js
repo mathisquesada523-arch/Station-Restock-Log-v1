@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { backToParLines, groupForCount } from '../../src/lib/walkthrough.js';
+import { backToParLines, changedEntries, draftItemCount, emptyTankChanges, groupForCount, walkthroughLines } from '../../src/lib/walkthrough.js';
 import { groupBy } from '../../src/lib/usage.js';
 
 const rows = [
@@ -49,5 +49,23 @@ describe('backToParLines', () => {
 
   test('nothing with PAR gives no lines', () => {
     expect(backToParLines([{ item_id: 'a', par_set: false, par: 0, on_hand: 0 }])).toEqual({ lines: [], changed: 0 });
+  });
+});
+
+describe('emptyTankChanges', () => {
+  const oxy = [{ item_id: 'd', empties: 2 }, { item_id: 'm', empties: 0 }];
+  test('returns only Empty boxes that differ from today', () => {
+    expect(emptyTankChanges({ d: { count: 4, empty: 2 }, m: { empty: 1 } }, oxy)).toEqual([{ item_id: 'm', qty: 1 }]);
+  });
+  test('ignores blank boxes and items that are not tanks', () => {
+    expect(emptyTankChanges({ d: { count: 4 }, x: { empty: 3 } }, oxy)).toEqual([]);
+  });
+  test('allows 0 to clear empties', () => {
+    expect(emptyTankChanges({ d: { empty: 0 } }, oxy)).toEqual([{ item_id: 'd', qty: 0 }]);
+  });
+  test('keeps an Empty-only entry in the draft and in changed entries', () => {
+    expect(draftItemCount({ entries: { d: { empty: 1 } } })).toBe(1);
+    expect(Object.keys(changedEntries({ d: { prev: 4, count: 4, empty: 1 } }))).toEqual(['d']);
+    expect(walkthroughLines({ d: { empty: 1 } })).toEqual([]);
   });
 });
