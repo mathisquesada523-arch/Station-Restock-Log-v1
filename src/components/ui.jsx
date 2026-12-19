@@ -203,12 +203,25 @@ export function MapButtons({ address, label = 'Directions' }) {
     <span className="map-buttons" role="group" aria-label={`${label} to ${address}`}>
       {app ? <>
         {link(app)}
-        <button type="button" className="link-btn small" onClick={() => remember(other)}>Use {MAPS[other][0]} instead</button>
+        <button type="button" className="link-btn small" onClick={() => remember(other)}>Use {MAPS[other][0]}</button>
       </> : <>
         {link('apple')}{link('google')}
-        <span className="muted small">Your pick is remembered on this device.</span>
       </>}
     </span>
+  );
+}
+
+// A tidy label / value / action list (station page "Last counted", address, ...).
+export function InfoList({ children }) {
+  return <dl className="info-list">{children}</dl>;
+}
+export function InfoRow({ label, children, action }) {
+  return (
+    <div className="info-row">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+      {action && <div className="info-action">{action}</div>}
+    </div>
   );
 }
 

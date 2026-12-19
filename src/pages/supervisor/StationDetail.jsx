@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardList, PackagePlus, RotateCcw, Truck } from 'lucide-react';
+import { ClipboardList, Cylinder, MapPin, NotebookPen, PackagePlus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
@@ -10,8 +10,8 @@ import { tankSize } from '../../lib/oxygen.js';
 import { formatDateTime } from '../../lib/time.js';
 import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { backToParLines, countDraftKey, draftItemCount } from '../../lib/walkthrough.js';
-import StockView, { LastCounted } from '../../components/StockView.jsx';
-import { Badge, Loading, MapButtons, Modal, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import StockView, { WhenBy } from '../../components/StockView.jsx';
+import { Badge, InfoList, InfoRow, Loading, MapButtons, Modal, Notice, PageHeader, Stat } from '../../components/ui.jsx';
 
 export default function StationDetail() {
   const { id } = useParams();
@@ -149,31 +149,33 @@ export default function StationDetail() {
       )}
 
       {loc && (
-        <div className="meta-card">
-          <span className="row-wrap">
-            <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
-            {can('walkthrough.write') && loc.last_count_at && (
-              <button type="button" className="btn btn-sm" onClick={() => setAskContinue(true)}>Edit</button>
-            )}
-          </span>
-          <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
-          {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
-          {can('admin.manage') && loc.type === 'sub' && <button type="button" className="link-btn small" disabled={busy} onClick={makeMain}>Make this the main station</button>}
-          {addrDraft === null ? (
-            <span className="row-wrap">
-              {address ? <span>{address}</span> : can('admin.manage') ? <span className="muted">No address yet</span> : null}
-              <MapButtons address={address} />
-              {can('admin.manage') && <button type="button" className="link-btn small" onClick={() => setAddrDraft(address)}>{address ? 'Edit address' : 'Add address for directions'}</button>}
-            </span>
-          ) : (
-            <form className="row-wrap" onSubmit={(e) => { e.preventDefault(); saveAddress(); }}>
-              <label className="field"><span>Street address (used for Apple and Google Maps)</span>
-                <input value={addrDraft} maxLength={200} autoFocus onChange={(e) => setAddrDraft(e.target.value)} /></label>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Save</button>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAddrDraft(null)}>Cancel</button>
-            </form>
+        <InfoList>
+          <InfoRow label="Last counted"
+            action={can('walkthrough.write') && loc.last_count_at
+              ? <button type="button" className="btn btn-sm" onClick={() => setAskContinue(true)}>Edit</button> : null}>
+            <WhenBy at={loc.last_count_at} by={loc.last_count_by_name} />
+          </InfoRow>
+          <InfoRow label="Last restocked">
+            <WhenBy at={loc.last_restock_at} by={loc.last_restock_by_name} />
+          </InfoRow>
+          {(address || can('admin.manage') || addrDraft !== null) && (
+            <InfoRow label="Address" action={addrDraft === null ? <MapButtons address={address} /> : null}>
+              {addrDraft === null ? <>
+                {address ? <span className="info-main">{address}</span> : <span className="muted">No address yet</span>}
+                {can('admin.manage') && <button type="button" className="link-btn small info-link" onClick={() => setAddrDraft(address)}>{address ? 'Edit address' : 'Add address for directions'}</button>}
+              </> : (
+                <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); saveAddress(); }}>
+                  <label className="field"><span>Street address (used for Apple and Google Maps)</span>
+                    <input value={addrDraft} maxLength={200} autoFocus onChange={(e) => setAddrDraft(e.target.value)} /></label>
+                  <span className="row-wrap">
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Save</button>
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAddrDraft(null)}>Cancel</button>
+                  </span>
+                </form>
+              )}
+            </InfoRow>
           )}
-        </div>
+        </InfoList>
       )}
 
       {needMsg && <Notice kind={needMsg.kind}>{needMsg.text}</Notice>}
@@ -199,60 +201,59 @@ export default function StationDetail() {
         <Notice kind="ok">Count kept on this device ({draftItems} item{draftItems === 1 ? '' : 's'}). Press Continue count when you are back. Stock has not changed yet.</Notice>
       )}
       {can('walkthrough.write') && (
-        <div className="action-grid">
-          <Link to={`/stations/${id}/count`} className="btn btn-primary btn-xl">
-            <ClipboardList size={22} aria-hidden /> {draftItems > 0
-              ? `Continue count (${draftItems} item${draftItems === 1 ? '' : 's'} entered)`
-              : loc?.type === 'hub' ? 'Hub count' : 'Count'}
-          </Link>
-          {loc?.type === 'hub' ? (
-            <Link to={`/stations/${id}/receive`} className="btn btn-xl">
-              <PackagePlus size={22} aria-hidden /> Receive delivery
+        <section className="actions-panel" aria-label="Station actions">
+          <div className="action-grid">
+            <Link to={`/stations/${id}/count`} className="btn btn-primary btn-xl">
+              <ClipboardList size={20} aria-hidden /> {draftItems > 0
+                ? `Continue count (${draftItems})`
+                : loc?.type === 'hub' ? 'Hub count' : 'Count'}
             </Link>
-          ) : (
-            <Link to={`/stations/${id}/restock`} className="btn btn-xl">
-              <Truck size={22} aria-hidden /> Restock
-            </Link>
-          )}
-          {oxyRows.length > 0 && (
-            <Link to={`/stations/${id}/oxygen`} className="btn btn-xl">
-              <Truck size={22} aria-hidden /> Oxygen swap
-            </Link>
-          )}
-          {loc?.type !== 'hub' && supplier && (
-            <Link to={`/stations/${id}/receive`} className="btn btn-xl">
-              <PackagePlus size={22} aria-hidden /> Receive oxygen delivery
-            </Link>
-          )}
-        </div>
-      )}
-      {can('walkthrough.write') && draftItems > 0 && (
-        <p className="small">
-          <button type="button" className="link-btn" onClick={() => {
-            if (!window.confirm(`Throw away the unfinished count (${draftItems} item${draftItems === 1 ? '' : 's'}) and start a new one? Nothing saved to stock is affected.`)) return;
-            writeLocal(draftKey, null);
-            setDraftItems(0);
-          }}>Start a new count instead</button>
-        </p>
-      )}
-      {can('walkthrough.write') && loc && loc.type !== 'hub' && (
-        <p className="small"><Link to={`/stations/${id}/count?mode=need`} className="link-btn">Jot down needs (temporary, no count needed)</Link></p>
-      )}
-      {can('walkthrough.write') && loc && loc.type !== 'hub' && (
-        <section className="card stack-sm" aria-label="Back up to PAR">
-          <div className="card-head">
-            <div>
-              <h2 className="section-title">Numbers off? Back up to PAR</h2>
-              <p className="muted small">Crews forgot to log, and you topped the station up to PAR. This sets every item with a PAR to its PAR.</p>
-            </div>
-            <button type="button" className="btn" disabled={busy || stock.loading || back.lines.length === 0} onClick={openBack}>
-              <RotateCcw size={18} aria-hidden /> Back up to PAR
-            </button>
+            {loc?.type === 'hub' ? (
+              <Link to={`/stations/${id}/receive`} className="btn btn-xl">
+                <PackagePlus size={20} aria-hidden /> Receive delivery
+              </Link>
+            ) : (
+              <Link to={`/stations/${id}/restock`} className="btn btn-xl">
+                <Truck size={20} aria-hidden /> Restock
+              </Link>
+            )}
+            {oxyRows.length > 0 && (
+              <Link to={`/stations/${id}/oxygen`} className="btn btn-xl">
+                <Cylinder size={20} aria-hidden /> Oxygen swap
+              </Link>
+            )}
+            {loc?.type !== 'hub' && supplier && (
+              <Link to={`/stations/${id}/receive`} className="btn btn-xl">
+                <PackagePlus size={20} aria-hidden /> Receive oxygen
+              </Link>
+            )}
           </div>
-          {back.lines.length === 0 && !stock.loading && <p className="muted small">No PAR set here yet, so there is nothing to reset to.</p>}
-          {backMsg && !backOpen && <Notice kind={backMsg.kind}>{backMsg.text}</Notice>}
+          {loc && (
+            <div className="tool-row">
+              {draftItems > 0 && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => {
+                  if (!window.confirm(`Throw away the unfinished count (${draftItems} item${draftItems === 1 ? '' : 's'}) and start a new one? Nothing saved to stock is affected.`)) return;
+                  writeLocal(draftKey, null);
+                  setDraftItems(0);
+                }}><RotateCcw size={15} aria-hidden /> Start a new count instead</button>
+              )}
+              {loc.type !== 'hub' && (
+                <Link to={`/stations/${id}/count?mode=need`} className="btn btn-sm btn-ghost"><NotebookPen size={15} aria-hidden /> Jot down needs</Link>
+              )}
+              {loc.type !== 'hub' && (
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy || stock.loading || back.lines.length === 0}
+                  title={back.lines.length === 0 && !stock.loading ? 'No PAR set here yet' : 'Crews forgot to log and you topped the station up to PAR'}
+                  onClick={openBack}><Undo2 size={15} aria-hidden /> Back up to PAR</button>
+              )}
+              <Link to={`/stations/${id}/spots`} className="btn btn-sm btn-ghost"><MapPin size={15} aria-hidden /> Storage spots</Link>
+              {can('admin.manage') && loc.type === 'sub' && (
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={makeMain}><Star size={15} aria-hidden /> Make main station</button>
+              )}
+            </div>
+          )}
         </section>
       )}
+      {backMsg && !backOpen && <Notice kind={backMsg.kind}>{backMsg.text}</Notice>}
       <Modal
         open={backOpen}
         onClose={() => !busy && setBackOpen(false)}
@@ -292,9 +293,6 @@ export default function StationDetail() {
         </section>
       )}
 
-      {can('walkthrough.write') && loc && (
-        <p className="small"><Link to={`/stations/${id}/spots`} className="link-btn">Storage spots: count {loc.type === 'hub' ? 'Freehold' : loc.name} by where things sit</Link></p>
-      )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
       <Modal open={askContinue} onClose={() => setAskContinue(false)} title="Continue count?"

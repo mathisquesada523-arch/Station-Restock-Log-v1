@@ -83,6 +83,17 @@ export default function StockView({ rows }) {
 }
 
 // "Last counted: Mon Dec 14, 11:40 PM by J. Smith (3 h ago)"
+// Value for an InfoRow: "Fri, Dec 18, 5:33 AM" and "by Name · 23 h ago" underneath.
+export function WhenBy({ at, by }) {
+  if (!at) return <span className="muted">Never</span>;
+  return (
+    <>
+      <span className="info-main">{formatDateTime(at)}</span>
+      <span className="info-sub">{by ? `${by} · ` : ''}{formatAge(at)} ago</span>
+    </>
+  );
+}
+
 export function LastCounted({ at, by, label = 'Last counted' }) {
   if (!at) return <span className="muted">{label}: never</span>;
   return (

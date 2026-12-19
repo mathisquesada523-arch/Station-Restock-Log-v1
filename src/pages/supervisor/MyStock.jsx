@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import StockView, { LastCounted } from '../../components/StockView.jsx';
-import { Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import StockView, { WhenBy } from '../../components/StockView.jsx';
+import { InfoList, InfoRow, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 
 // FTO view: read-only stock for the home station (stock.read_home).
 export default function MyStock() {
@@ -19,10 +19,10 @@ export default function MyStock() {
     <div className="stack-lg">
       <PageHeader eyebrow="My station" title={profile.home_location_name || 'My station'} sub="Read-only stock for your home station." />
       {loc && (
-        <div className="meta-card">
-          <LastCounted at={loc.last_count_at} by={loc.last_count_by_name} />
-          <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
-        </div>
+        <InfoList>
+          <InfoRow label="Last counted"><WhenBy at={loc.last_count_at} by={loc.last_count_by_name} /></InfoRow>
+          <InfoRow label="Last restocked"><WhenBy at={loc.last_restock_at} by={loc.last_restock_by_name} /></InfoRow>
+        </InfoList>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
