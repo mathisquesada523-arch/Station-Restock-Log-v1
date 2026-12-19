@@ -29,7 +29,8 @@ export default function EomCheck() {
   });
   const [badgeDraft, setBadgeDraft] = useState('');
   const [editingBadge, setEditingBadge] = useState(false);
-  const pair = useMemo(() => readLocal(PAIR_KEY, {}), []);
+  // Read fresh each time so "Check another" sees the pairing just saved.
+  const pair = readLocal(PAIR_KEY, {});
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
   const [kitId, setKitId] = useState(null);
   const [step, setStep] = useState('vehicle'); // vehicle, kit, dates, pieces, check, done
@@ -114,7 +115,8 @@ export default function EomCheck() {
   if (step === 'vehicle' || step === 'kit') {
     const isKit = step === 'kit';
     const list = isKit ? kits : vehicles;
-    const suggested = isKit ? pair.kitId : pair.vehicleId;
+    // Kit: the one last paired with this truck on this device (None counts too).
+    const suggested = isKit ? (vehicleId && vehicleId !== NONE ? pair.byVehicle?.[vehicleId] : null) : pair.vehicleId;
     const pick = (id) => {
       if (isKit) {
         if (id === NONE && vehicleId === NONE) {
@@ -161,8 +163,8 @@ export default function EomCheck() {
         </p>
         {error && <Notice kind="error">{error}</Notice>}
         <div className="station-grid eom-pick">
-          <button type="button" className="station-btn" onClick={() => pick(NONE)}>
-            None<span className="small">{isKit ? 'No unit kit' : 'Kit only'}</span>
+          <button type="button" className={suggested === NONE ? 'station-btn on' : 'station-btn'} onClick={() => pick(NONE)}>
+            None<span className="small">{isKit ? 'No unit kit' : 'Kit only'}{suggested === NONE ? ' Last time' : ''}</span>
           </button>
           {list.map((x) => (
             <button key={x.id} type="button" className={x.id === suggested ? 'station-btn on' : 'station-btn'} onClick={() => pick(x.id)}>
@@ -186,7 +188,9 @@ export default function EomCheck() {
     if (kit) groups.push({ title: `${kit.label}: unit kit`, defs: KIT_DATES });
     const bad = Object.entries(dateText).filter(([, t]) => parseMonthText(t) === null);
     const next = () => {
-      writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null });
+      const byVehicle = { ...(pair.byVehicle || {}) };
+      if (vehicle) byVehicle[vehicle.id] = kit?.id ?? NONE;
+      writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null, byVehicle });
       setStep('pieces');
     };
     return (
