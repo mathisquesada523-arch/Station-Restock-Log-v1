@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 19 (EOM crew view), LOCAL, not pushed:** EMTs (no sign-in) and FTOs now see only Vehicles / Unit kits and Start a check on the EOM tab: no month switcher, stats, Expiring, Supervisor items, Reviewed or Key dates columns, and rows do not open details. Supervisors, Directors and Admins (`logs.read_all`) keep the full board. Front end only (`src/pages/eom/Eom.jsx`). Checked as anon in the local browser; 271 tests pass, lint clean, build OK. **Next:** owner says push → `git push origin rebuild-v2`.
+
 **Claude, Dec 19 (EOM role tests), LIVE (owner "Apply and push"): migration `20261219000200_v2_eom_guard` applied to `restock-v2` (batches 60 / events 1061 / PAR 1119 / people 21 / EOM checks 0 unchanged; anon still can submit, cannot delete), `rebuild-v2` pushed.** Built as: new `tests/db/eom-roles.test.js` (24 tests: EMT badge-only, FTO, Supervisor, Director, Admin; every piece, all 12 dates, refusals roll back whole, rate limit, review/resolve/delete, delete keeps stock use, replacement reversible in Activity). Found: the DB accepted an EOM replacement "from Freehold", a Freehold-only item or an empty tank (screens never offer them). Fix = new migration `20261219000200_v2_eom_guard.sql` (**not applied**, same rules as the crew log). Front end: Save now says why it is grey (no station for Replaced, bad exp, no item name); found-item suggestions no longer list names twice; SO number no longer wraps on a phone. Crew check walked in the local browser against live (no Save pressed). Not tested: signed-in Roster/Print/Mark reviewed in a browser (needs the owner's sign-in; covered by DB tests). 271 tests pass, lint clean, build OK. **Next:** owner signs in as admin on the test site and tries Roster, Mark reviewed, Supervisor items, Print. Ideas offered (not built): no default on Replaced/Not replaced, require key dates once a month, grace days for late checks, compact phone grid, Spare tag on kit picker.
 
 **Claude, Dec 19 (save):** nothing half-done. `rebuild-v2` pushed at `7695235` (owner "Push it"): EOM kit suggestion per truck is live on both test-site URLs (checked in the restock-v2 bundle); `main` site 200. EOM migration live, EOM tables empty after the 70999 test cleanup. **Next:** owner signs in as admin on the test site and tries Mark reviewed, Supervisor items "Replaced", Roster edits, Print, Delete check. Open small items: Save greys out without saying why (Replaced with no station); admin edit of a saved check not built. Still waiting from before: South region counts, FTO report test.
@@ -124,6 +126,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 19, 2026 (local): EOM tab for EMTs/FTOs shows only Vehicles, Unit kits and Start a check.
 - Dec 19, 2026 (local): EOM role tests (24), DB guard migration 20261219000200 (live), Save explains why it is grey, de-duplicated item suggestions.
 - Dec 19, 2026 (local, not live): EOM End of month checklist tab (migration 20261219000100 not applied); admin print, one page per vehicle/kit.
 - Dec 19, 2026 (local, not pushed): station page info box and action buttons tidied (`8afccf9`); oxygen tanks counted as Full + Empty boxes (`d2639fc`).

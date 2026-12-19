@@ -21,6 +21,8 @@ export default function Eom() {
   const { can } = useAuth();
   const isSup = can('walkthrough.write');
   const isAdmin = can('admin.manage');
+  // EMTs (no sign-in) and FTOs only see Vehicles / Unit kits and Start a check.
+  const isStaff = can('logs.read_all');
   const [month, setMonth] = useState(null);
   const board = useAsync(() => rpc('eom_board', { p_month: month }), `eom-${month}`);
   const [view, setView] = useState('vehicles');
@@ -76,14 +78,14 @@ export default function Eom() {
   return (
     <div className="stack-lg eom-page">
       <PageHeader eyebrow="EOM" title="End of month checklist"
-        sub="Every vehicle and unit kit once a month. Usual window 25th–27th; overdue after 7am on the 28th.">
-        <RefreshButton source={board} />
+        sub={isStaff ? 'Every vehicle and unit kit once a month. Usual window 25th–27th; overdue after 7am on the 28th.' : null}>
+        {isStaff && <RefreshButton source={board} />}
         {isSup && <Link className="btn" to="/eom/roster"><Settings2 size={18} aria-hidden /> Roster</Link>}
         {isAdmin && <Link className="btn" to={`/eom/print?month=${b.month}`}><Printer size={18} aria-hidden /> Print</Link>}
         {isCurrent && <Link className="btn btn-primary" to="/eom/check"><ClipboardCheck size={18} aria-hidden /> Start a check</Link>}
       </PageHeader>
 
-      <div className="eom-month">
+      {isStaff && <div className="eom-month">
         <button type="button" className="icon-btn" aria-label="Previous month" onClick={() => setMonth(shiftMonth(b.month, -1))}>
           <ChevronLeft size={20} aria-hidden />
         </button>
@@ -93,20 +95,20 @@ export default function Eom() {
           <ChevronRight size={20} aria-hidden />
         </button>
         {!isCurrent && <button type="button" className="link-btn" onClick={() => setMonth(null)}>This month</button>}
-      </div>
+      </div>}
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="stats">
+      {isStaff && <div className="stats">
         <Stat label="Vehicles done" value={`${vehiclesDone}/${vehicles.length}`} />
         <Stat label="Unit kits done" value={`${kitsDone}/${kits.length}`} />
         <Stat label="Overdue pieces" value={overdue} tone={overdue ? 'danger' : 'neutral'} hint={pastDue ? null : 'After 7am on the 28th'} />
         <Stat label="Expiring" value={expiring.length} tone={expiring.some((e) => e.tone === 'now') ? 'warn' : 'neutral'} hint="This month and next" />
-      </div>
+      </div>}
 
       <div className="segmented" role="tablist">
-        {[['vehicles', 'Vehicles'], ['kits', 'Unit kits'], ['expiring', `Expiring (${expiring.length})`],
-          ['supervisor', `Supervisor items (${openSup.length})`]].map(([k, label]) => (
+        {[['vehicles', 'Vehicles'], ['kits', 'Unit kits'],
+          ...(isStaff ? [['expiring', `Expiring (${expiring.length})`], ['supervisor', `Supervisor items (${openSup.length})`]] : [])].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'seg on' : 'seg'}
             onClick={() => setView(k)}>{label}</button>
         ))}
@@ -119,12 +121,12 @@ export default function Eom() {
               <tr>
                 <th>Vehicle</th>
                 {VEHICLE_PIECES.map((p) => <th key={p.key}>{p.label}<div className="tiny muted">{p.shift}</div></th>)}
-                <th>Reviewed</th>
+                {isStaff && <th>Reviewed</th>}
               </tr>
             </thead>
             <tbody>
               {vehicles.map((v) => (
-                <tr key={v.id} className="eom-row" onClick={() => setOpen({ type: 'vehicle', row: v })}>
+                <tr key={v.id} className={isStaff ? 'eom-row' : undefined} onClick={isStaff ? () => setOpen({ type: 'vehicle', row: v }) : undefined}>
                   <td>
                     <strong>{v.label}</strong>
                     {!v.in_service && <div><Badge kind="warn">Out of service</Badge></div>}
@@ -133,7 +135,7 @@ export default function Eom() {
                   {VEHICLE_PIECES.map((p) => (
                     <Cell key={p.key} {...cellStatus(b.checks, p.key, 'vehicle_id', v.id, pastDue && v.in_service)} />
                   ))}
-                  <td>{reviewed('vehicle_id', v.id) ? <Badge kind="ok">Reviewed</Badge> : <span className="muted">—</span>}</td>
+                  {isStaff && <td>{reviewed('vehicle_id', v.id) ? <Badge kind="ok">Reviewed</Badge> : <span className="muted">—</span>}</td>}
                 </tr>
               ))}
             </tbody>
@@ -148,8 +150,8 @@ export default function Eom() {
               <tr>
                 <th>Unit kit</th>
                 {KIT_PIECES.map((p) => <th key={p.key}>{p.label}<div className="tiny muted">{p.shift}</div></th>)}
-                <th>Key dates</th>
-                <th>Reviewed</th>
+                {isStaff && <th>Key dates</th>}
+                {isStaff && <th>Reviewed</th>}
               </tr>
             </thead>
             <tbody>
@@ -157,17 +159,19 @@ export default function Eom() {
                 const dates = b.dates.filter((d) => d.kit_id === k.id);
                 const warn = dates.some((d) => expiryTone(d.value_month, b.month));
                 return (
-                  <tr key={k.id} className="eom-row" onClick={() => setOpen({ type: 'kit', row: k })}>
+                  <tr key={k.id} className={isStaff ? 'eom-row' : undefined} onClick={isStaff ? () => setOpen({ type: 'kit', row: k }) : undefined}>
                     <td>
                       <strong>{k.label}</strong> {k.is_spare && <Badge>Spare</Badge>}
                       <div className="tiny muted">{k.home_name || 'No home station'}</div>
                     </td>
                     {KIT_PIECES.map((p) => <Cell key={p.key} {...cellStatus(b.checks, p.key, 'kit_id', k.id, pastDue)} />)}
-                    <td>
-                      {dates.filter((d) => d.this_month).length}/{KIT_DATES.length} this month
-                      {warn && <div><Badge kind="warn">Expiring</Badge></div>}
-                    </td>
-                    <td>{reviewed('kit_id', k.id) ? <Badge kind="ok">Reviewed</Badge> : <span className="muted">—</span>}</td>
+                    {isStaff && (
+                      <td>
+                        {dates.filter((d) => d.this_month).length}/{KIT_DATES.length} this month
+                        {warn && <div><Badge kind="warn">Expiring</Badge></div>}
+                      </td>
+                    )}
+                    {isStaff && <td>{reviewed('kit_id', k.id) ? <Badge kind="ok">Reviewed</Badge> : <span className="muted">—</span>}</td>}
                   </tr>
                 );
               })}
@@ -176,7 +180,7 @@ export default function Eom() {
         </div>
       )}
 
-      {view === 'expiring' && (
+      {isStaff && view === 'expiring' && (
         expiring.length === 0 ? (
           <EmptyState title="Nothing expiring this month or next">Dates come from checks sent this month.</EmptyState>
         ) : (
@@ -201,7 +205,7 @@ export default function Eom() {
         )
       )}
 
-      {view === 'supervisor' && (
+      {isStaff && view === 'supervisor' && (
         supItems.length === 0 ? (
           <EmptyState title="No supervisor items">Locked items (meds) a crew could not replace show here.</EmptyState>
         ) : (
