@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ClipboardCheck, Settings2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, Printer, Settings2 } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
@@ -79,6 +79,7 @@ export default function Eom() {
         sub="Every vehicle and unit kit once a month. Usual window 25th–27th; overdue after 7am on the 28th.">
         <RefreshButton source={board} />
         {isSup && <Link className="btn" to="/eom/roster"><Settings2 size={18} aria-hidden /> Roster</Link>}
+        {isAdmin && <Link className="btn" to={`/eom/print?month=${b.month}`}><Printer size={18} aria-hidden /> Print</Link>}
         {isCurrent && <Link className="btn btn-primary" to="/eom/check"><ClipboardCheck size={18} aria-hidden /> Start a check</Link>}
       </PageHeader>
 
@@ -272,6 +273,11 @@ function Detail({ open, onClose, board, isSup, isAdmin, busy, reviewed, onReview
       actions={(
         <>
           <button type="button" className="btn" onClick={onClose}>Close</button>
+          {isAdmin && (
+            <Link className="btn" to={`/eom/print?month=${board.month}&${open.type}=${open.row.id}`}>
+              <Printer size={18} aria-hidden /> Print
+            </Link>
+          )}
           {isSup && (
             <button type="button" className={reviewed ? 'btn' : 'btn btn-primary'} disabled={busy} onClick={() => onReview(!reviewed)}>
               {reviewed ? 'Undo reviewed' : 'Mark reviewed'}

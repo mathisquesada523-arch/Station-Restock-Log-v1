@@ -1,4 +1,4 @@
-# EOM (End of Month checklist) tab: plan (approved Dec 19; slices 1-3 built locally, print not built)
+# EOM (End of Month checklist) tab: plan (approved Dec 19; slices 1-3 and admin print built locally)
 
 Owner's goal: put the paper EOM online. No expired equipment on any ambulance, and a heads-up on what expires next month so it can be ordered ahead.
 

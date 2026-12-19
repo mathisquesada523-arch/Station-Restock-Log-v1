@@ -815,3 +815,25 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .eom-item-input { flex: 1; min-width: 0; }
 .eom-finding .inline-field input { width: 96px; }
 .eom-row { cursor: pointer; }
+
+/* EOM admin print: one sheet per vehicle / unit kit */
+.eom-sheet { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+.eom-sheet-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid var(--text, #111); padding-bottom: 8px; }
+.eom-sheet-head h2 { margin: 2px 0; font-size: 1.5rem; }
+.eom-sheet-meta { text-align: right; }
+.eom-sheet .section-title { margin: 8px 0 0; }
+.eom-sheet-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.eom-sheet-table th, .eom-sheet-table td { border: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; }
+.eom-sheet-table th { font-weight: 600; background: var(--surface-2, transparent); }
+.eom-sheet-foot { margin-top: auto; padding-top: 14px; font-size: 0.9rem; }
+
+@media print {
+  @page { size: letter portrait; margin: 0.5in; }
+  .topbar, .tabs, .skip-link, .no-print { display: none !important; }
+  body, .shell, main { background: #fff !important; color: #000 !important; }
+  .eom-print { gap: 0 !important; }
+  .eom-sheet { border: 0; border-radius: 0; padding: 0; break-after: page; page-break-after: always; color: #000; background: #fff; }
+  .eom-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .eom-sheet-table th, .eom-sheet-table td { border-color: #999; }
+  .eom-sheet .muted, .eom-sheet .tiny { color: #333 !important; }
+}

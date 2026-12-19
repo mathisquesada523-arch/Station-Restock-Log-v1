@@ -29,6 +29,7 @@ const Par = lazy(() => import('./pages/admin/Par.jsx'));
 const Eom = lazy(() => import('./pages/eom/Eom.jsx'));
 const EomCheck = lazy(() => import('./pages/eom/EomCheck.jsx'));
 const EomRoster = lazy(() => import('./pages/eom/EomRoster.jsx'));
+const EomPrint = lazy(() => import('./pages/eom/EomPrint.jsx'));
 
 const guard = (perm, el) => (
   <RequireAccess perm={perm}>
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="eom" element={<Suspense fallback={<Loading />}><Eom /></Suspense>} />
             <Route path="eom/check" element={<Suspense fallback={<Loading />}><EomCheck /></Suspense>} />
             <Route path="eom/roster" element={guard('walkthrough.write', <EomRoster />)} />
+            <Route path="eom/print" element={guard('admin.manage', <EomPrint />)} />
             <Route path="change-password" element={guard(null, <ChangePassword />)} />
             <Route path="stock" element={guard('stock.read_home', <MyStock />)} />
             <Route path="stations" element={guard('stock.read_all', <Stations />)} />

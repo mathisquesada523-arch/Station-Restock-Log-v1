@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   PIECES, SECTIONS, cellStatus, currentShiftPiece, datesPayload, expiringList, expiryTone, formatMonth,
-  isPastDue, monthsUntil, parseMonthText, toMonthInput, KIT_DATES, VEHICLE_DATES,
+  isPastDue, monthsUntil, parseMonthText, summaryFor, toMonthInput, KIT_DATES, VEHICLE_DATES,
 } from '../../src/lib/eom.js';
 
 const at = (iso) => new Date(iso);
@@ -78,5 +78,45 @@ describe('EOM helpers', () => {
     expect(datesPayload(VEHICLE_DATES, { registration: '2027-06', insurance_card: false, ob_kit: '' }))
       .toEqual([{ key: 'registration', month: '2027-06' }, { key: 'insurance_card', present: false }]);
     expect(datesPayload(KIT_DATES, {})).toEqual([]);
+  });
+});
+
+describe('EOM print summary', () => {
+  const board = {
+    month: '2026-12-01',
+    checks: [
+      { id: 'c1', piece: 'driver_ext', vehicle_id: 'v1', kit_id: 'k1', all_ok: true },
+      { id: 'c2', piece: 'jump_bag', vehicle_id: 'v1', kit_id: 'k1', all_ok: false },
+      { id: 'c3', piece: 'driver_ext', vehicle_id: 'v1', kit_id: null, all_ok: false },
+    ],
+    dates: [
+      { vehicle_id: 'v1', key: 'registration', value_month: '2026-12-01' },
+      { vehicle_id: 'v1', key: 'insurance_card', value_bool: false },
+      { kit_id: 'k1', key: 'narcan', value_month: '2027-01-01' },
+    ],
+    findings: [{ id: 'f1', check_id: 'c2', item: 'Narcan' }, { id: 'f2', check_id: 'c3', item: 'Tape' }],
+    reviews: [{ kit_id: 'k1', reviewed_at: 'x' }],
+  };
+
+  test('vehicle: only vehicle pieces, latest check wins, dates toned', () => {
+    const s = summaryFor(board, 'vehicle', { id: 'v1' });
+    expect(s.total).toBe(4);
+    expect(s.done).toBe(1);
+    const ext = s.pieces.find((p) => p.key === 'driver_ext');
+    expect(ext.check.id).toBe('c3');
+    expect(ext.count).toBe(2);
+    expect(s.findings.map((f) => f.id)).toEqual(['f2']);
+    expect(s.dates.find((d) => d.key === 'registration').tone).toBe('now');
+    expect(s.dates.find((d) => d.key === 'insurance_card').missing).toBe(true);
+    expect(s.review).toBeNull();
+  });
+
+  test('kit: bag pieces only, its findings and review', () => {
+    const s = summaryFor(board, 'kit', { id: 'k1' });
+    expect(s.total).toBe(2);
+    expect(s.done).toBe(1);
+    expect(s.findings.map((f) => f.id)).toEqual(['f1']);
+    expect(s.dates.find((d) => d.key === 'narcan').tone).toBe('soon');
+    expect(s.review).not.toBeNull();
   });
 });

@@ -206,3 +206,25 @@ export function datesPayload(defs, values) {
   }
   return out;
 }
+
+// One vehicle's or kit's month on one page (admin print). type = 'vehicle' | 'kit'.
+export function summaryFor(board, type, row) {
+  const field = type === 'vehicle' ? 'vehicle_id' : 'kit_id';
+  const pieceDefs = type === 'vehicle' ? VEHICLE_PIECES : KIT_PIECES;
+  const dateDefs = type === 'vehicle' ? VEHICLE_DATES : KIT_DATES;
+  const checks = (board.checks || []).filter((c) => c[field] === row.id && Boolean(PIECE[c.piece]?.kit) === (type === 'kit'));
+  const pieces = pieceDefs.map((p) => {
+    const done = checks.filter((c) => c.piece === p.key);
+    return { ...p, check: done[done.length - 1] || null, count: done.length };
+  });
+  const dates = dateDefs.map((d) => {
+    const v = (board.dates || []).find((x) => x[field] === row.id && x.key === d.key) || null;
+    return { ...d, value: v, tone: v && !d.bool ? expiryTone(v.value_month, board.month) : null,
+      missing: Boolean(d.bool && v && v.value_bool === false) };
+  });
+  const ids = new Set(checks.map((c) => c.id));
+  const findings = (board.findings || []).filter((f) => ids.has(f.check_id));
+  const review = (board.reviews || []).find((r) => r[field] === row.id) || null;
+  return { type, row, pieces, dates, checks, findings, review,
+    done: pieces.filter((p) => p.check).length, total: pieces.length };
+}
