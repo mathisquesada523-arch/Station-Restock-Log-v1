@@ -32,6 +32,12 @@ export default function StationDetail() {
   const noPar = rows.filter((r) => !r.par_set).length;
   const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
+  // The note typed at the bottom of the latest count that had one.
+  const countNote = useAsync(() => (can('logs.read_all') ? query((sb) => sb.from('batches')
+    .select('note, started_at, actor:app_users(display_name)')
+    .eq('location_id', id).in('type', ['walkthrough', 'hub_count']).not('note', 'is', null)
+    .order('started_at', { ascending: false }).limit(1)).catch(() => []) : []), `count-note-${id}`);
+  const lastNote = countNote.data?.[0];
   const address = addresses.data?.[id] || '';
   const supplier = useSupply(query).suppliers.has(id);
   // Oxygen tanks from Station 32: fulls here and empties waiting for pickup (none until the update is live).
@@ -156,6 +162,7 @@ export default function StationDetail() {
               <button type="button" className="btn btn-sm" onClick={() => setAskContinue(true)}>Edit</button>
             )}
           </span>
+          {lastNote && <span><strong>Count note:</strong> {lastNote.note} <span className="muted small">({formatDateTime(lastNote.started_at)}{lastNote.actor?.display_name ? `, ${lastNote.actor.display_name}` : ''})</span></span>}
           <LastCounted at={loc.last_restock_at} by={loc.last_restock_by_name} label="Last restocked" />
           {loc.open_needs > 0 && <span><strong>{loc.open_needs}</strong> open need{loc.open_needs === 1 ? '' : 's'}</span>}
           {can('admin.manage') && loc.type === 'sub' && <button type="button" className="link-btn small" disabled={busy} onClick={makeMain}>Make this the main station</button>}

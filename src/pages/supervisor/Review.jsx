@@ -382,7 +382,16 @@ function EventIcon({ type }) {
 // Recent counts at every station. "Undo count" takes a whole count back: its numbers stop
 // counting, Last counted goes back to the count before it, and the needs it created close.
 function CountsList({ can }) {
-  const counts = useAsync(() => rpc('recent_counts', { p_days: DAYS }), 'recent-counts');
+  // The note typed at the bottom of a count is kept on the count itself (batches.note).
+  const counts = useAsync(async () => {
+    const list = await rpc('recent_counts', { p_days: DAYS });
+    const ids = list.map((c) => c.batch_id);
+    const notes = ids.length
+      ? await query((sb) => sb.from('batches').select('id, note').in('id', ids).not('note', 'is', null)).catch(() => [])
+      : [];
+    const noteBy = new Map(notes.map((n) => [n.id, n.note]));
+    return list.map((c) => ({ ...c, note: noteBy.get(c.batch_id) || null }));
+  }, 'recent-counts');
   const [undoing, setUndoing] = useState(null);
   const [reason, setReason] = useState('Example or training');
   const [busy, setBusy] = useState(false);
@@ -430,6 +439,7 @@ function CountsList({ can }) {
                 {' · '}{c.count_lines} item{c.count_lines === 1 ? '' : 's'} counted
                 {c.need_lines > 0 && <>, {c.need_lines} need{c.need_lines === 1 ? '' : 's'} entered ({c.open_needs} still open)</>}
               </div>
+              {c.note && <div className="small">Note: {c.note}</div>}
             </div>
             <div className="stack-xs event-actions">
               {can('events.void') && !c.undone && (c.count_lines > 0 || c.open_needs > 0) && (
