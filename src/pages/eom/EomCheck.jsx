@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/context.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
-  INTERIOR_LIST, KIT_DATES, PIECES, SECTIONS, VEHICLE_DATES, currentShiftPiece, datesPayload,
+  INTERIOR_LIST, KIT_DATES, PIECE, PIECES, SECTIONS, VEHICLE_DATES, currentShiftPiece, datesPayload,
   expiryTone, parseMonthText, toMonthInput,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
@@ -311,8 +311,16 @@ export default function EomCheck() {
   const stations = d.locations;
   const itemByName = new Map(d.items.map((i) => [i.name.toLowerCase(), i]));
   const missing = pieces.flatMap((pk) => SECTIONS[pk].filter((s) => answers[`${pk}:${s.key}`] === undefined).map((s) => s.title));
-  const badFinding = pieces.some((pk) => (findings[pk] || []).some((f) => !f.item.trim() || parseMonthText(f.expText) === null
-    || (f.outcome === 'replaced' && !f.from)));
+  // Why Save is not ready yet, in plain words (shown under the form).
+  const findingProblems = pieces.flatMap((pk) => (findings[pk] || []).flatMap((f) => {
+    const name = f.item.trim() || 'an item';
+    const out = [];
+    if (!f.item.trim()) out.push(`Type the name of each item found (${PIECE[pk].label}).`);
+    if (parseMonthText(f.expText) === null) out.push(`Fix the exp date for ${name}: use MM/YY.`);
+    if (f.outcome === 'replaced' && !f.from) out.push(`Pick the station the ${f.item.trim() ? `${f.item.trim()} ` : ''}replacement came from, or choose Not replaced.`);
+    return out;
+  }));
+  const badFinding = findingProblems.length > 0;
 
   const setFinding = (pk, i, patch) => setFindings((s) => ({ ...s, [pk]: s[pk].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
   const addFinding = (pk) => setFindings((s) => ({ ...s, [pk]: [...(s[pk] || []), { item: '', expText: '', qty: 1, outcome: 'replaced', from: '' }] }));
@@ -448,7 +456,7 @@ export default function EomCheck() {
       })}
       <datalist id="eom-items">
         {[...new Set([...Object.values(SECTIONS).flatMap((ss) => ss.flatMap((s) => s.items)), ...INTERIOR_LIST.flatMap((g) => g.items)]
-          .map((it) => (typeof it === 'string' ? it : it.name))), ...d.items.map((i) => i.name)].map((n) => <option key={n} value={n} />)}
+          .map((it) => (typeof it === 'string' ? it : it.name)), ...d.items.map((i) => i.name))].map((n) => <option key={n} value={n} />)}
       </datalist>
       <label className="field">
         <span>Notes <span className="muted small">(optional)</span></span>
@@ -456,6 +464,7 @@ export default function EomCheck() {
       </label>
       {error && <Notice kind="error">{error}</Notice>}
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
+      {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
       <div className="row-wrap">
         <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('pieces')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>

@@ -791,6 +791,7 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .eom-month strong { font-size: 1.1rem; min-width: 90px; text-align: center; }
 .eom-table th { white-space: nowrap; }
 .eom-table td.eom-cell { white-space: nowrap; }
+.eom-table td:first-child strong { white-space: nowrap; }
 .eom-pick { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 .eom-pick .station-btn { min-height: 76px; font-size: 1.25rem; }
 .eom-dates li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
