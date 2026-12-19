@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, CircleCheck, ClipboardList, Plus, Search, X } from 'lucide-react';
+import { CalendarCheck, ChevronRight, CircleCheck, ClipboardList, Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
@@ -131,6 +131,7 @@ export default function UsageLog({ requireBadge = false }) {
             Continue <ChevronRight size={20} aria-hidden />
           </button>
           {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
+          <Link to="/eom" className="btn"><CalendarCheck size={18} aria-hidden /> End of month check (EOM)</Link>
         </div>
       </form>
     );
@@ -189,6 +190,9 @@ export default function UsageLog({ requireBadge = false }) {
             <span className="page-eyebrow">Step 2 of 3</span>
             <h1>Which station?</h1>
             <p className="muted">Pick the station you took supplies from.</p>
+          </div>
+          <div className="page-header-actions">
+            <Link to="/eom" className="btn"><CalendarCheck size={18} aria-hidden /> EOM check</Link>
           </div>
         </div>
         {[...byRegion.entries()].map(([region, list]) => (
