@@ -30,7 +30,7 @@ A vehicle without a unit does only the 4 vehicle pieces. A kit without a vehicle
 
 ## How a piece is done
 
-1. Badge, then pick the SO vehicle and (for the bag pieces, or when it has one) the unit kit in it. The app suggests last time's pairing.
+1. Badge, then pick the **vehicle first, then the unit kit** (owner, Dec 19). Each list has **None** ("don't have one"): a kit checked on its own = vehicle None; a truck with no kit = kit None. At least one must be picked. The app suggests last time's pairing.
 2. **Key dates first** (owner, Dec 19), right after picking, before the sections. Unit kit picked: Narcan, Epi Pen Adult, Epi Pen Pediatric, Albuterol, Leave behind kit, AED pads x3. Vehicle picked: registration exp, inspection exp, insurance card present, OB kit. Asked once per month per vehicle/kit: if already entered this month they show filled in with "Still right?" and can be changed. So they belong to no single piece.
 3. Each section from the inspection sheet (the highlighted items) gets **All good** or **Found something**. A "See list" button shows what is in that section (read-only for now). Interior pieces are one checked yes/no each.
 4. Found something: pick or type the item, enter its month/year, and say whether it was replaced and where from: a station (taken off that station's stock if the item is in Supplies) or **Needs a supervisor** (locked items such as meds), which puts it on the supervisors' list.
@@ -38,7 +38,7 @@ A vehicle without a unit does only the 4 vehicle pieces. A kit without a vehicle
 
 ## Screens
 
-- **EOM tab** (everyone): this month's grid of vehicles and kits by piece: done, waiting, overdue (past the end of its shift). Expiring soon list (this month = replace now, next month = order ahead).
+- **EOM tab** (everyone): this month's grid of vehicles and kits by piece: done or waiting. The goal is that every vehicle and kit is checked once a month; the 25th-27th is the usual window and the shift column is a guide, not a lock. Anything not done by 7am on the 28th shows as overdue. Expiring soon list (this month = replace now, next month = order ahead).
 - **Roster** (supervisor/admin): vehicles (SO-##, in service / OOS), unit kits (label, home station, spare, active).
 - **Review** (supervisor): Reviewed (Receiving Supervisor); open "Needs a supervisor" items.
 - **Admin**: edit or delete entries, print a one-page summary per vehicle/kit per month.
