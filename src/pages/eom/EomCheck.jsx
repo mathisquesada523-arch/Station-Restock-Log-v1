@@ -1,0 +1,471 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, CircleCheck, ClipboardCheck, Plus, X } from 'lucide-react';
+import { rpc } from '../../lib/supabase.js';
+import { useAsync } from '../../lib/hooks.js';
+import { useAuth } from '../../auth/context.js';
+import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
+import { cleanBadge, isValidBadge } from '../../lib/badge.js';
+import {
+  INTERIOR_LIST, KIT_DATES, PIECES, SECTIONS, VEHICLE_DATES, currentShiftPiece, datesPayload,
+  expiryTone, parseMonthText, toMonthInput,
+} from '../../lib/eom.js';
+import { Badge, Loading, Notice } from '../../components/ui.jsx';
+
+const PAIR_KEY = 'restock.eom.pair';
+const NONE = 'none';
+
+async function load() {
+  const [board, locations, items] = await Promise.all([rpc('eom_board', {}), rpc('public_locations'), rpc('public_items')]);
+  return { board, locations, items };
+}
+
+export default function EomCheck() {
+  const { profile } = useAuth();
+  const data = useAsync(load, 'eom-check');
+  const [badge, setBadge] = useState(() => {
+    const saved = readLocal('restock.badge', '');
+    return isValidBadge(saved) ? saved : '';
+  });
+  const [badgeDraft, setBadgeDraft] = useState('');
+  const [editingBadge, setEditingBadge] = useState(false);
+  const pair = useMemo(() => readLocal(PAIR_KEY, {}), []);
+  const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
+  const [kitId, setKitId] = useState(null);
+  const [step, setStep] = useState('vehicle'); // vehicle, kit, dates, pieces, check, done
+  const [dateValues, setDateValues] = useState({});
+  const [dateText, setDateText] = useState({});
+  const [pieces, setPieces] = useState([]);
+  const [answers, setAnswers] = useState({}); // `${piece}:${section}` -> true (all good) | false (found)
+  const [findings, setFindings] = useState({}); // piece -> [finding]
+  const [note, setNote] = useState('');
+  const [ids, setIds] = useState({}); // piece -> submission id (kept for safe retry)
+  const [sent, setSent] = useState({}); // piece -> result
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const effectiveBadge = badge || (isValidBadge(profile?.badge) ? profile.badge : '');
+  const d = data.data;
+  const vehicles = useMemo(() => (d?.board.vehicles || []).filter((v) => v.active), [d]);
+  const kits = useMemo(() => (d?.board.kits || []).filter((k) => k.active), [d]);
+  const vehicle = vehicles.find((v) => v.id === vehicleId) || null;
+  const kit = kits.find((k) => k.id === kitId) || null;
+
+  if (!effectiveBadge || editingBadge) {
+    const save = (e) => {
+      e.preventDefault();
+      if (!isValidBadge(badgeDraft)) return;
+      setBadge(badgeDraft);
+      writeLocal('restock.badge', badgeDraft);
+      setEditingBadge(false);
+      setBadgeDraft('');
+    };
+    return (
+      <form className="stack narrow card badge-cover" onSubmit={save}>
+        <div className="cover-head">
+          <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
+          <h1>EOM check</h1>
+          <p>Check a vehicle or unit kit for expired and missing items. No sign-in needed.</p>
+          <div className="cover-steps" aria-hidden>
+            <span className="now"><b>1</b>Badge</span>
+            <span><b>2</b>Vehicle + kit</span>
+            <span><b>3</b>Check</span>
+          </div>
+        </div>
+        <div className="cover-body">
+          <label className="field">
+            <span>Badge number <span className="muted small">(5 digits)</span></span>
+            <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
+              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} />
+          </label>
+          <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
+            Continue <ChevronRight size={20} aria-hidden />
+          </button>
+          {effectiveBadge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {effectiveBadge}</button>}
+        </div>
+      </form>
+    );
+  }
+
+  if (!d && data.loading) return <Loading label="Loading vehicles and kits…" />;
+  if (!d) return <Notice kind="error" title="Could not load">{data.error}</Notice>;
+
+  const board = d.board;
+  const doneFor = (piece) => board.checks.some((c) => c.piece === piece.key
+    && (piece.kit ? c.kit_id === kitId : c.vehicle_id === vehicleId));
+  const available = PIECES.filter((p) => (p.kit ? kit : vehicle));
+  const latest = (field, id, key) => board.dates.find((x) => x[field] === id && x.key === key);
+
+  const whoBar = (
+    <div className="who-bar">
+      <span className="who-station">
+        {vehicle ? vehicle.label : vehicleId === NONE ? 'No vehicle' : ''}
+        {(vehicle || vehicleId === NONE) && (kit || kitId === NONE) ? ' · ' : ''}
+        {kit ? kit.label : kitId === NONE ? 'No kit' : ''}
+      </span>
+      <span className="who-me">
+        <span>Badge <strong className="who-badge">{effectiveBadge}</strong></span>
+        <button type="button" className="link-btn" onClick={() => setEditingBadge(true)}>Not you?</button>
+      </span>
+    </div>
+  );
+
+  // ---------- step: vehicle, then kit
+  if (step === 'vehicle' || step === 'kit') {
+    const isKit = step === 'kit';
+    const list = isKit ? kits : vehicles;
+    const suggested = isKit ? pair.kitId : pair.vehicleId;
+    const pick = (id) => {
+      if (isKit) {
+        if (id === NONE && vehicleId === NONE) {
+          setError('Pick a vehicle or a unit kit. Both can’t be None.');
+          return;
+        }
+        setKitId(id);
+        // Prefill dates from what is on file (latest value up to this month).
+        const values = {};
+        const text = {};
+        const fill = (defs, field, targetId) => {
+          for (const def of defs) {
+            const v = latest(field, targetId, def.key);
+            if (!v) continue;
+            if (def.bool) values[def.key] = v.value_bool;
+            else if (v.value_month) {
+              values[def.key] = toMonthInput(v.value_month);
+              text[def.key] = formatShort(v.value_month);
+            }
+          }
+        };
+        if (vehicleId !== NONE) fill(VEHICLE_DATES, 'vehicle_id', vehicleId);
+        if (id !== NONE) fill(KIT_DATES, 'kit_id', id);
+        setDateValues(values);
+        setDateText(text);
+        const now = currentShiftPiece(new Date(), board.timezone);
+        const avail = PIECES.filter((p) => (p.kit ? id !== NONE : vehicleId !== NONE));
+        setPieces(avail.some((p) => p.key === now) ? [now] : []);
+        setStep('dates');
+      } else {
+        setVehicleId(id);
+        // A truck usually carries the same kit: suggest last time's pairing.
+        setStep('kit');
+      }
+      setError(null);
+    };
+    return (
+      <div className="stack narrow">
+        {whoBar}
+        <h1>{isKit ? 'Which unit kit?' : 'Which vehicle?'}</h1>
+        <p className="muted">
+          {isKit ? 'The unitized items (jump bag, oxygen bag, AED…). Pick None if this truck has no unit.'
+            : 'The SO number. Pick None if you are only checking a unit kit.'}
+        </p>
+        {error && <Notice kind="error">{error}</Notice>}
+        <div className="station-grid eom-pick">
+          <button type="button" className="station-btn" onClick={() => pick(NONE)}>
+            None<span className="small">{isKit ? 'No unit kit' : 'Kit only'}</span>
+          </button>
+          {list.map((x) => (
+            <button key={x.id} type="button" className={x.id === suggested ? 'station-btn on' : 'station-btn'} onClick={() => pick(x.id)}>
+              {x.label}
+              <span className="small">
+                {isKit ? (x.home_name || '') : (x.in_service ? '' : 'Out of service')}
+                {x.id === suggested ? ' Last time' : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+        {isKit && <button type="button" className="btn" onClick={() => setStep('vehicle')}>Back</button>}
+      </div>
+    );
+  }
+
+  // ---------- step: key dates first
+  if (step === 'dates') {
+    const groups = [];
+    if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES });
+    if (kit) groups.push({ title: `${kit.label}: unit kit`, defs: KIT_DATES });
+    const bad = Object.entries(dateText).filter(([, t]) => parseMonthText(t) === null);
+    const next = () => {
+      writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null });
+      setStep('pieces');
+    };
+    return (
+      <div className="stack narrow">
+        {whoBar}
+        <h1>Key dates</h1>
+        <p className="muted">Month and year, like 3/27. Dates already on file are filled in: change any that are wrong.</p>
+        {groups.map((g) => (
+          <section key={g.title} className="card stack-sm">
+            <h2 className="section-title">{g.title}</h2>
+            {g.defs.map((def) => {
+              if (def.bool) {
+                const v = dateValues[def.key];
+                return (
+                  <div key={def.key} className="eom-date-row">
+                    <span>{def.label}</span>
+                    <div className="segmented">
+                      <button type="button" className={v === true ? 'seg on' : 'seg'}
+                        onClick={() => setDateValues((s) => ({ ...s, [def.key]: true }))}>Yes</button>
+                      <button type="button" className={v === false ? 'seg on' : 'seg'}
+                        onClick={() => setDateValues((s) => ({ ...s, [def.key]: false }))}>Missing</button>
+                    </div>
+                  </div>
+                );
+              }
+              const t = dateText[def.key] ?? '';
+              const parsed = parseMonthText(t);
+              const tone = parsed ? expiryTone(`${parsed}-01`, board.month) : null;
+              return (
+                <label key={def.key} className="eom-date-row">
+                  <span>{def.label}{def.hint && <span className="tiny muted"> · {def.hint}</span>}</span>
+                  <span className="eom-date-input">
+                    <input inputMode="numeric" placeholder="MM/YY" value={t} maxLength={7}
+                      aria-invalid={parsed === null}
+                      onChange={(e) => {
+                        const text = e.target.value;
+                        setDateText((s) => ({ ...s, [def.key]: text }));
+                        const p = parseMonthText(text);
+                        setDateValues((s) => ({ ...s, [def.key]: p || '' }));
+                      }} />
+                    {tone && <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{tone === 'now' ? 'Replace now' : 'Next month'}</Badge>}
+                    {parsed === null && <span className="tiny danger-text">Use MM/YY</span>}
+                  </span>
+                </label>
+              );
+            })}
+          </section>
+        ))}
+        <div className="row-wrap">
+          <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
+          <button type="button" className="btn btn-primary" disabled={bad.length > 0} onClick={next}>
+            Next <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- step: which pieces
+  if (step === 'pieces') {
+    const now = currentShiftPiece(new Date(), board.timezone);
+    const toggle = (k) => setPieces((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+    return (
+      <div className="stack narrow">
+        {whoBar}
+        <h1>What are you checking?</h1>
+        <p className="muted">Pick one or more. Doing an extra piece, or all of them, is fine.</p>
+        <ul className="plain-list stack-xs">
+          {available.map((p) => (
+            <li key={p.key}>
+              <label className="eom-piece">
+                <input type="checkbox" checked={pieces.includes(p.key)} onChange={() => toggle(p.key)} />
+                <span>
+                  <strong>{p.label}</strong>
+                  <span className="tiny muted"> · usually {p.shift}</span>
+                  {p.key === now && <> <Badge kind="accent">This shift</Badge></>}
+                  {doneFor(p) && <> <Badge kind="ok">Done this month</Badge></>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="row-wrap">
+          <button type="button" className="btn" onClick={() => setStep('dates')}>Back</button>
+          <button type="button" className="btn btn-primary" disabled={pieces.length === 0} onClick={() => setStep('check')}>
+            Start <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- step: done
+  if (step === 'done') {
+    return (
+      <div className="stack narrow">
+        <div className="receipt card stack-sm">
+          <CircleCheck size={32} aria-hidden />
+          <h1>Saved</h1>
+          <p>
+            {pieces.map((k) => PIECES.find((p) => p.key === k).label).join(', ')} for{' '}
+            {[vehicle?.label, kit?.label].filter(Boolean).join(' with ')}.
+          </p>
+          {Object.values(sent).some((r) => r.used > 0) && <p className="small muted">Replacements taken from a station were logged as used there.</p>}
+        </div>
+        <div className="row-wrap">
+          <Link className="btn" to="/eom">See the EOM board</Link>
+          <button type="button" className="btn btn-primary" onClick={() => {
+            setStep('vehicle'); setVehicleId(null); setKitId(null); setPieces([]); setAnswers({}); setFindings({});
+            setNote(''); setIds({}); setSent({}); data.reload();
+          }}>Check another</button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- step: the check itself
+  const stations = d.locations;
+  const itemByName = new Map(d.items.map((i) => [i.name.toLowerCase(), i]));
+  const missing = pieces.flatMap((pk) => SECTIONS[pk].filter((s) => answers[`${pk}:${s.key}`] === undefined).map((s) => s.title));
+  const badFinding = pieces.some((pk) => (findings[pk] || []).some((f) => !f.item.trim() || parseMonthText(f.expText) === null
+    || (f.outcome === 'replaced' && !f.from)));
+
+  const setFinding = (pk, i, patch) => setFindings((s) => ({ ...s, [pk]: s[pk].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
+  const addFinding = (pk) => setFindings((s) => ({ ...s, [pk]: [...(s[pk] || []), { item: '', expText: '', qty: 1, outcome: 'replaced', from: '' }] }));
+  const removeFinding = (pk, i) => setFindings((s) => ({ ...s, [pk]: s[pk].filter((_, j) => j !== i) }));
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    const dates = [...(vehicle ? datesPayload(VEHICLE_DATES, dateValues) : []), ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
+    const nextIds = { ...ids };
+    try {
+      let first = true;
+      for (const pk of pieces) {
+        if (sent[pk]) { first = false; continue; }
+        nextIds[pk] = nextIds[pk] || newSubmissionId();
+        setIds({ ...nextIds });
+        const r = await rpc('submit_eom_check', {
+          p_badge: effectiveBadge,
+          p_piece: pk,
+          p_vehicle_id: vehicle?.id ?? null,
+          p_kit_id: kit?.id ?? null,
+          p_sections: SECTIONS[pk].map((s) => ({ key: s.key, ok: answers[`${pk}:${s.key}`] })),
+          p_findings: (findings[pk] || []).map((f) => {
+            const match = itemByName.get(f.item.trim().toLowerCase());
+            return {
+              item: f.item.trim(), item_id: match?.id ?? null, qty: f.qty, exp: parseMonthText(f.expText) || null,
+              replaced: f.outcome === 'replaced', from_location_id: f.outcome === 'replaced' ? f.from : null,
+              needs_supervisor: f.outcome === 'supervisor',
+            };
+          }),
+          // Key dates go with the first piece; they belong to the vehicle/kit, not the piece.
+          p_dates: first ? dates : [],
+          p_note: note.trim() || null,
+          p_client_submission_id: nextIds[pk],
+          p_device_label: deviceLabel(),
+        });
+        first = false;
+        setSent((s) => ({ ...s, [pk]: r }));
+      }
+      setStep('done');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack narrow">
+      {whoBar}
+      {pieces.map((pk) => {
+        const piece = PIECES.find((p) => p.key === pk);
+        return (
+          <section key={pk} className="stack">
+            <h1 className="eom-piece-title">{piece.label} {sent[pk] && <Badge kind="ok">Saved</Badge>}</h1>
+            {SECTIONS[pk].map((s) => {
+              const a = answers[`${pk}:${s.key}`];
+              const list = s.interior ? INTERIOR_LIST : [{ title: null, items: s.items }];
+              return (
+                <div key={s.key} className={`card stack-sm eom-section ${a === true ? 'ok' : a === false ? 'found' : ''}`}>
+                  <div className="row-wrap eom-section-head">
+                    <strong>{s.title}</strong>
+                    <details className="eom-list">
+                      <summary className="link-btn">See list</summary>
+                      {list.map((g) => (
+                        <div key={g.title || 'items'} className="small">
+                          {g.title && <div className="strong">{g.title}</div>}
+                          <ul>
+                            {g.items.filter((it) => kit || !it.ui).map((it) => {
+                              const name = typeof it === 'string' ? it : it.name;
+                              return <li key={name}>{name}{it.ui ? <span className="tiny muted"> (unit kit)</span> : ''}</li>;
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </details>
+                  </div>
+                  <div className="segmented">
+                    <button type="button" className={a === true ? 'seg on' : 'seg'} disabled={Boolean(sent[pk])}
+                      onClick={() => setAnswers((x) => ({ ...x, [`${pk}:${s.key}`]: true }))}>All good</button>
+                    <button type="button" className={a === false ? 'seg on' : 'seg'} disabled={Boolean(sent[pk])}
+                      onClick={() => {
+                        setAnswers((x) => ({ ...x, [`${pk}:${s.key}`]: false }));
+                        if (!(findings[pk] || []).length) addFinding(pk);
+                      }}>Found something</button>
+                  </div>
+                </div>
+              );
+            })}
+            {(findings[pk] || []).length > 0 && (
+              <div className="card stack-sm">
+                <strong>Items found ({piece.label})</strong>
+                {findings[pk].map((f, i) => (
+                  <div key={i} className="eom-finding stack-xs">
+                    <div className="row-wrap">
+                      <input className="eom-item-input" list="eom-items" placeholder="Item" value={f.item}
+                        onChange={(e) => setFinding(pk, i, { item: e.target.value })} aria-label="Item" />
+                      <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => removeFinding(pk, i)}><X size={18} /></button>
+                    </div>
+                    <div className="row-wrap">
+                      <label className="inline-field">Exp <input inputMode="numeric" placeholder="MM/YY" maxLength={7} value={f.expText}
+                        aria-invalid={parseMonthText(f.expText) === null}
+                        onChange={(e) => setFinding(pk, i, { expText: e.target.value })} /></label>
+                      <label className="inline-field">How many <input type="number" min={1} max={50} value={f.qty}
+                        onChange={(e) => setFinding(pk, i, { qty: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></label>
+                    </div>
+                    <div className="segmented">
+                      {[['replaced', 'Replaced'], ['supervisor', 'Needs a supervisor'], ['open', 'Not replaced']].map(([k, label]) => (
+                        <button key={k} type="button" className={f.outcome === k ? 'seg on' : 'seg'}
+                          onClick={() => setFinding(pk, i, { outcome: k })}>{label}</button>
+                      ))}
+                    </div>
+                    {f.outcome === 'replaced' && (
+                      <label className="field">
+                        <span>Taken from</span>
+                        <select value={f.from} onChange={(e) => setFinding(pk, i, { from: e.target.value })}>
+                          <option value="">Pick a station…</option>
+                          {stations.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                        </select>
+                        {itemByName.get(f.item.trim().toLowerCase())
+                          ? <span className="tiny muted">Logged as used at that station.</span>
+                          : <span className="tiny muted">Not a Supplies item, so station stock is not changed.</span>}
+                      </label>
+                    )}
+                    {f.outcome === 'supervisor' && <span className="tiny muted">Locked items (meds): goes on the supervisors’ list.</span>}
+                  </div>
+                ))}
+                <button type="button" className="btn btn-sm" onClick={() => addFinding(pk)}><Plus size={16} aria-hidden /> Another item</button>
+              </div>
+            )}
+          </section>
+        );
+      })}
+      <datalist id="eom-items">
+        {[...new Set([...Object.values(SECTIONS).flatMap((ss) => ss.flatMap((s) => s.items)), ...INTERIOR_LIST.flatMap((g) => g.items)]
+          .map((it) => (typeof it === 'string' ? it : it.name))), ...d.items.map((i) => i.name)].map((n) => <option key={n} value={n} />)}
+      </datalist>
+      <label className="field">
+        <span>Notes <span className="muted small">(optional)</span></span>
+        <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && <Notice kind="error">{error}</Notice>}
+      {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
+      <div className="row-wrap">
+        <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('pieces')}>Back</button>
+        <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>
+          {busy ? 'Saving…' : 'Save check'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function formatShort(value) {
+  const ym = toMonthInput(value);
+  if (!ym) return '';
+  const [y, m] = ym.split('-');
+  return `${m}/${y.slice(2)}`;
+}
+

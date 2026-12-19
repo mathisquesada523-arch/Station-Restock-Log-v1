@@ -3,7 +3,8 @@
 // group 'crew' = what everyone uses (left of the bar); 'staff' = locked supervisor/admin
 // screens (right of the bar, behind the lock).
 export const NAV = [
-  { to: '/log', label: 'Log supplies', group: 'crew', show: () => true },
+  { to: '/log', label: 'Log supplies', group: 'crew', show: () => true, public: true },
+  { to: '/eom', label: 'EOM', group: 'crew', show: () => true, public: true },
   { to: '/stock', label: 'My station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
   { to: '/report', label: 'Station report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },
   { to: '/stations', label: 'Stations', group: 'staff', show: (can) => can('stock.read_all') },
@@ -17,7 +18,7 @@ export const NAV = [
 
 // Splits NAV into the two sides of the bar for a signed-in (or signed-out) user.
 export function navGroups(can, signedIn) {
-  const allowed = NAV.filter((n) => n.to === '/log' || (signedIn && n.show(can)));
+  const allowed = NAV.filter((n) => n.public || (signedIn && n.show(can)));
   return {
     crew: allowed.filter((n) => n.group === 'crew'),
     staff: allowed.filter((n) => n.group === 'staff'),

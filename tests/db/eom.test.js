@@ -1,0 +1,170 @@
+// Owner request Dec 19, 2026: EOM (End of Month) checklist. See docs/eom-plan.md.
+import { beforeAll, describe, expect, test } from 'vitest';
+import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+
+let db, L, sup, admin, fto, board;
+const j = (v) => JSON.stringify(v);
+const okSections = j([{ key: 'main', ok: true }, { key: 'exterior', ok: true }]);
+const loadBoard = async (who = ANON) => (await call(db, who, 'eom_board', [null])).value;
+const vehicle = (label) => board.vehicles.find((v) => v.label === label).id;
+const kit = (label) => board.kits.find((k) => k.label === label).id;
+const send = (who, piece, v, k, extra = {}) => call(db, who, 'submit_eom_check', [
+  extra.badge ?? '70100', piece, v, k, extra.sections ?? okSections, j(extra.findings ?? []), j(extra.dates ?? []),
+  extra.note ?? null, extra.sid ?? sid(), null,
+]);
+
+beforeAll(async () => {
+  db = await freshDb();
+  L = await ids(db);
+  sup = await makeUser(db, { badge: 'S1', name: 'Sam Super', role: 'supervisor' });
+  admin = await makeUser(db, { badge: 'A1', name: 'Ada Admin', role: 'admin' });
+  fto = await makeUser(db, { badge: 'F1', name: 'Fay FTO', role: 'fto' });
+  await makeUser(db, { badge: '70100', name: 'Eli EMT', role: 'emt', signIn: false });
+  board = await loadBoard();
+}, 60000);
+
+describe('EOM roster seed and board', () => {
+  test('vehicles SO-50..87 plus SO-90/91 and the 26 unit kits, with home stations', async () => {
+    expect(board.vehicles).toHaveLength(40);
+    expect(board.vehicles[0].label).toBe('SO-50');
+    expect(board.vehicles.at(-1).label).toBe('SO-91');
+    expect(board.kits).toHaveLength(26);
+    const ms321 = board.kits.find((k) => k.label === 'MS321');
+    expect(ms321.home_location_id).toBe(L.station[32]);
+    expect(board.kits.find((k) => k.label === 'MS124').is_spare).toBe(true);
+    expect(board.kits.find((k) => k.label === 'Event 1').home_location_id).toBeNull();
+    expect(board.staff).toBe(false);
+  });
+
+  test('tables are closed to direct reads, even for staff', async () => {
+    for (const t of ['eom_vehicles', 'eom_kits', 'eom_checks', 'eom_findings', 'eom_dates', 'eom_reviews']) {
+      expect((await as(db, ANON, `select * from public.${t}`)).error).toBeDefined();
+      expect((await as(db, sup, `select * from public.${t}`)).error).toBeDefined();
+    }
+  });
+});
+
+describe('crew sends pieces with a badge', () => {
+  test('a kit piece with key dates; names hidden from anon, shown to staff', async () => {
+    const dates = [{ key: 'narcan', month: '2027-03' }, { key: 'aed_pads_1', month: '2027-01' }];
+    const r = await send(ANON, 'jump_bag', vehicle('SO-60'), kit('MS321'), { dates, note: 'Zipper sticks' });
+    expect(r.error).toBeUndefined();
+    expect(r.value).toMatchObject({ duplicate: false, dates: 2, name: 'Eli EMT' });
+    const pub = await loadBoard();
+    const c = pub.checks.find((x) => x.piece === 'jump_bag');
+    expect(c).toMatchObject({ badge: '70100', all_ok: true, name: null, note: null });
+    expect(pub.dates.find((d) => d.key === 'narcan')).toMatchObject({ value_month: '2027-03-01', this_month: true });
+    const staff = await loadBoard(sup);
+    expect(staff.staff).toBe(true);
+    expect(staff.checks.find((x) => x.piece === 'jump_bag')).toMatchObject({ name: 'Eli EMT', note: 'Zipper sticks' });
+  });
+
+  test('the same submission twice is saved once', async () => {
+    const id = sid();
+    const a = await send(ANON, 'oxygen_bag', null, kit('MS322'), { sid: id });
+    const b = await send(ANON, 'oxygen_bag', null, kit('MS322'), { sid: id });
+    expect(b.value).toMatchObject({ id: a.value.id, duplicate: true });
+  });
+
+  test('a later date entry this month replaces the earlier one', async () => {
+    await send(ANON, 'oxygen_bag', null, kit('MS321'), { dates: [{ key: 'narcan', month: '2027-05' }] });
+    const b = await loadBoard();
+    const narcan = b.dates.filter((d) => d.key === 'narcan' && d.kit_id === kit('MS321'));
+    expect(narcan).toHaveLength(1);
+    expect(narcan[0].value_month).toBe('2027-05-01');
+  });
+
+  test('vehicle piece with vehicle dates and insurance card', async () => {
+    const dates = [{ key: 'registration', month: '2027-06' }, { key: 'insurance_card', present: true }, { key: 'ob_kit', month: '2027-02' }];
+    const r = await send(ANON, 'passenger_ext', vehicle('SO-60'), null, { dates });
+    expect(r.error).toBeUndefined();
+    const b = await loadBoard();
+    expect(b.dates.find((d) => d.key === 'insurance_card')).toMatchObject({ value_bool: true, vehicle_id: vehicle('SO-60') });
+  });
+
+  test('refusals: unknown badge, wrong target for the piece, no sections, bad dates, kit date on a vehicle only', async () => {
+    expect((await send(ANON, 'jump_bag', vehicle('SO-61'), kit('MS111'), { badge: '79999' })).error).toMatch(/not on the active roster/);
+    expect((await send(ANON, 'jump_bag', vehicle('SO-61'), null)).error).toMatch(/unit kit/);
+    expect((await send(ANON, 'driver_ext', null, kit('MS111'))).error).toMatch(/vehicle/);
+    expect((await send(ANON, 'driver_ext', null, null)).error).toBeDefined();
+    expect((await send(ANON, 'nope', vehicle('SO-61'), null)).error).toBeDefined();
+    expect((await send(ANON, 'driver_ext', vehicle('SO-61'), null, { sections: '[]' })).error).toMatch(/section/);
+    expect((await send(ANON, 'driver_ext', vehicle('SO-61'), null, { dates: [{ key: 'ob_kit', month: '03/27' }] })).error).toMatch(/month and year/);
+    expect((await send(ANON, 'driver_ext', vehicle('SO-61'), null, { dates: [{ key: 'narcan', month: '2027-03' }] })).error).toMatch(/kit/);
+    expect((await send(ANON, 'driver_ext', vehicle('SO-61'), null, { dates: [{ key: 'bogus', month: '2027-03' }] })).error).toBeDefined();
+    // Nothing half-saved by a refused call.
+    const b = await loadBoard();
+    expect(b.checks.filter((c) => c.vehicle_id === vehicle('SO-61'))).toHaveLength(0);
+  });
+
+  test('found items: replaced from a station logs use there; locked items go to supervisors', async () => {
+    const item = L.items[0];
+    const before = (await db.query(`select count(*)::int n from public.stock_events where location_id = $1 and event_type = 'usage'`, [L.station[32]])).rows[0].n;
+    const findings = [
+      { item: item.name, item_id: item.id, qty: 2, exp: '2026-12', replaced: true, from_location_id: L.station[32] },
+      { item: 'Albuterol', exp: '2027-01', needs_supervisor: true },
+      { item: 'Cravats', exp: '2027-01', replaced: true, from_location_id: L.station[32] },
+    ];
+    const sections = j([{ key: 'cab4', ok: false }, { key: 'cab6', ok: true }]);
+    const r = await send(ANON, 'driver_int', vehicle('SO-62'), null, { findings, sections });
+    expect(r.error).toBeUndefined();
+    expect(r.value).toMatchObject({ findings: 3, used: 1 });
+    const after = (await db.query(`select count(*)::int n from public.stock_events where location_id = $1 and event_type = 'usage'`, [L.station[32]])).rows[0].n;
+    expect(after).toBe(before + 1);
+    const b = await loadBoard();
+    const f = b.findings.filter((x) => x.vehicle_id === vehicle('SO-62'));
+    expect(f).toHaveLength(3);
+    expect(f.find((x) => x.item === 'Albuterol')).toMatchObject({ needs_supervisor: true, replaced: false });
+    expect(f.find((x) => x.item === item.name)).toMatchObject({ qty: 2, exp_month: '2026-12-01', from_name: expect.any(String) });
+    expect(b.checks.find((c) => c.vehicle_id === vehicle('SO-62')).all_ok).toBe(false);
+    // Replaced needs a place.
+    expect((await send(ANON, 'driver_int', vehicle('SO-63'), null, { findings: [{ item: 'Tape', replaced: true }] })).error).toMatch(/where/);
+  });
+});
+
+describe('supervisor and admin tools', () => {
+  test('roster: only supervisors/admins add and edit; duplicates refused', async () => {
+    expect((await call(db, fto, 'eom_save_vehicle', [null, 'SO-88', true, true, null])).error).toBeDefined();
+    expect((await call(db, ANON, 'eom_save_kit', [null, 'MS999', null, false, true])).error).toBeDefined();
+    const v = await call(db, sup, 'eom_save_vehicle', [null, ' so-88 ', true, true, null]);
+    expect(v.error).toBeUndefined();
+    expect((await call(db, sup, 'eom_save_vehicle', [null, 'SO-88', true, true, null])).error).toMatch(/already/);
+    const k = await call(db, admin, 'eom_save_kit', [null, 'ms 214', L.station[21], true, true]);
+    expect(k.error).toBeUndefined();
+    // Out of service and inactive.
+    expect((await call(db, sup, 'eom_save_vehicle', [v.value, 'SO-88', false, false, 'LOF'])).error).toBeUndefined();
+    const pub = await loadBoard();
+    expect(pub.vehicles.find((x) => x.label === 'SO-88')).toBeUndefined();
+    expect(pub.kits.find((x) => x.label === 'MS214')).toMatchObject({ is_spare: true, home_location_id: L.station[21] });
+    const staff = await loadBoard(sup);
+    expect(staff.vehicles.find((x) => x.label === 'SO-88')).toMatchObject({ in_service: false, active: false, note: 'LOF' });
+    // An inactive vehicle can't get new checks.
+    expect((await send(ANON, 'driver_ext', v.value, null)).error).toBeDefined();
+  });
+
+  test('review, resolve, and admin delete', async () => {
+    const month = board.current_month;
+    expect((await call(db, fto, 'eom_set_review', [month, vehicle('SO-62'), null, true])).error).toBeDefined();
+    expect((await call(db, sup, 'eom_set_review', [month, vehicle('SO-62'), null, true])).error).toBeUndefined();
+    expect((await call(db, sup, 'eom_set_review', [month, vehicle('SO-62'), null, true])).error).toBeUndefined();
+    let b = await loadBoard(sup);
+    expect(b.reviews.filter((r) => r.vehicle_id === vehicle('SO-62'))).toHaveLength(1);
+    expect(b.reviews[0].name).toBe('Sam Super');
+    await call(db, sup, 'eom_set_review', [month, vehicle('SO-62'), null, false]);
+    b = await loadBoard(sup);
+    expect(b.reviews).toHaveLength(0);
+
+    const alb = b.findings.find((f) => f.item === 'Albuterol');
+    expect((await call(db, fto, 'eom_resolve_finding', [alb.id, true])).error).toBeDefined();
+    expect((await call(db, sup, 'eom_resolve_finding', [alb.id, true])).error).toBeUndefined();
+    b = await loadBoard(sup);
+    expect(b.findings.find((f) => f.id === alb.id)).toMatchObject({ resolved_by_name: 'Sam Super' });
+
+    const check = b.checks.find((c) => c.vehicle_id === vehicle('SO-62'));
+    expect((await call(db, sup, 'eom_delete_check', [check.id])).error).toBeDefined();
+    expect((await call(db, admin, 'eom_delete_check', [check.id])).error).toBeUndefined();
+    b = await loadBoard(sup);
+    expect(b.checks.find((c) => c.id === check.id)).toBeUndefined();
+    expect(b.findings.filter((f) => f.vehicle_id === vehicle('SO-62'))).toHaveLength(0);
+  });
+});

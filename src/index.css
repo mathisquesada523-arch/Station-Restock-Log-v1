@@ -785,3 +785,33 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .tank-row { flex-wrap: wrap; }
   .tank-row .tank-steppers { width: 100%; justify-content: space-between; }
 }
+
+/* ---------- EOM (End of month checklist) ---------- */
+.eom-month { display: flex; align-items: center; gap: 10px; }
+.eom-month strong { font-size: 1.1rem; min-width: 90px; text-align: center; }
+.eom-table th { white-space: nowrap; }
+.eom-table td.eom-cell { white-space: nowrap; }
+.eom-pick { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.eom-pick .station-btn { min-height: 76px; font-size: 1.25rem; }
+.eom-dates li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.eom-date-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 500; }
+.eom-date-input { display: inline-flex; align-items: center; gap: 8px; }
+.eom-date-input input, .eom-finding input {
+  min-height: var(--tap); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); font-size: 1rem;
+}
+.eom-date-input input { width: 96px; text-align: center; }
+.eom-date-input input[aria-invalid='true'], .eom-finding input[aria-invalid='true'] { border-color: var(--danger, #c0392b); }
+.eom-piece { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.eom-piece input { width: 22px; height: 22px; flex: none; }
+.eom-piece-title { display: flex; align-items: center; gap: 10px; }
+.eom-section.ok { border-color: var(--ok, #2e7d32); }
+.eom-section.found { border-color: var(--warn, #b26a00); }
+.eom-section-head { justify-content: space-between; }
+.eom-list summary { cursor: pointer; list-style: none; }
+.eom-list[open] { flex-basis: 100%; }
+.eom-list ul { margin: 4px 0 8px 18px; padding: 0; }
+.eom-finding { padding-top: 10px; border-top: 1px solid var(--border); }
+.eom-item-input { flex: 1; min-width: 0; }
+.eom-finding .inline-field input { width: 96px; }
+.eom-row { cursor: pointer; }
