@@ -43,9 +43,13 @@ describe('set aside and add', () => {
     const dest = L.station[23];
     const sa = (await list())[0];
     const before = await onHand(dest, item);
-    expect((await call(db, fto, 'add_to_station', [dest, j([{ item_id: item, qty: 5, set_aside_id: sa.id }]), null, sid()])).ok).toBe(false); // more than left
-    expect((await call(db, fto, 'add_to_station', [dest, j([{ item_id: item2, qty: 1, set_aside_id: sa.id }]), null, sid()])).ok).toBe(false); // other item
-    const a = await call(db, fto, 'add_to_station', [dest, j([{ item_id: item, qty: 3, set_aside_id: sa.id }]), null, sid()]);
+    // FTOs cannot add or take lines off the list (owner, Dec 20): supervisors and up only
+    expect((await call(db, fto, 'add_to_station', [dest, j([{ item_id: item, qty: 3, set_aside_id: sa.id }]), null, sid()])).ok).toBe(false);
+    expect((await call(db, fto, 'add_to_station', [dest, j([{ item_id: item, qty: 1 }]), 'Found it', sid()])).ok).toBe(false);
+    expect((await call(db, fto, 'close_set_aside', [sa.id, 'Put back'])).ok).toBe(false);
+    expect((await call(db, sup, 'add_to_station', [dest, j([{ item_id: item, qty: 5, set_aside_id: sa.id }]), null, sid()])).ok).toBe(false); // more than left
+    expect((await call(db, sup, 'add_to_station', [dest, j([{ item_id: item2, qty: 1, set_aside_id: sa.id }]), null, sid()])).ok).toBe(false); // other item
+    const a = await call(db, sup, 'add_to_station', [dest, j([{ item_id: item, qty: 3, set_aside_id: sa.id }]), null, sid()]);
     expect(a.ok, a.error).toBe(true);
     expect(await onHand(dest, item)).toBe(before + 3);
     expect(await onHand(L.station[22], item)).toBe(10); // the source is not touched again
@@ -86,9 +90,9 @@ describe('set aside and add', () => {
     expect((await call(db, sup, 'add_to_station', [st, j([{ item_id: item, qty: 0 }]), null, sid()])).ok).toBe(false);
 
     const sa = (await list())[0];
-    expect((await call(db, fto, 'close_set_aside', [sa.id, 'Put back on the shelf'])).ok).toBe(true);
+    expect((await call(db, sup, 'close_set_aside', [sa.id, 'Put back on the shelf'])).ok).toBe(true);
     expect(await list()).toHaveLength(0);
-    expect((await call(db, fto, 'close_set_aside', [sa.id, 'again'])).ok).toBe(false);
+    expect((await call(db, sup, 'close_set_aside', [sa.id, 'again'])).ok).toBe(false);
   });
 
   test('anon cannot see or run any of it', async () => {
