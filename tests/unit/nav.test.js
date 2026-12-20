@@ -24,9 +24,9 @@ test('FTO with report.submit: Station report, landing there', () => {
 });
 test('supervisor: staff side behind the lock', () => {
   const g = navGroups(perms('stock.read_home', 'stock.read_all', 'logs.read_all', 'walkthrough.write'), true);
-  expect(labels(g)).toEqual({ crew: ['Log supplies', 'EOM'], staff: ['Stations', 'Needs', 'FTO reports', 'Activity'] });
+  expect(labels(g)).toEqual({ crew: ['Log supplies', 'EOM'], staff: ['Stations', 'Needs', 'Oxygen', 'FTO reports', 'Activity'] });
 });
 test('admin: supplies and PAR too', () => {
   const g = navGroups(perms('stock.read_home', 'stock.read_all', 'logs.read_all', 'walkthrough.write', 'admin.manage'), true);
-  expect(g.staff.map((n) => n.label)).toEqual(['Stations', 'Needs', 'FTO reports', 'Activity', 'People', 'Supplies', 'PAR']);
+  expect(g.staff.map((n) => n.label)).toEqual(['Stations', 'Needs', 'Oxygen', 'FTO reports', 'Activity', 'People', 'Supplies', 'PAR']);
 });

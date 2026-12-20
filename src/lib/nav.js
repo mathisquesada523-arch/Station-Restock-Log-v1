@@ -9,6 +9,7 @@ export const NAV = [
   { to: '/report', label: 'Station report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },
   { to: '/stations', label: 'Stations', group: 'staff', show: (can) => can('stock.read_all') },
   { to: '/needs', label: 'Needs', group: 'staff', show: (can) => can('walkthrough.write') || can('logs.read_all') },
+  { to: '/oxygen', label: 'Oxygen', group: 'staff', show: (can) => can('stock.read_all') },
   { to: '/fto-reports', label: 'FTO reports', group: 'staff', show: (can) => can('walkthrough.write') },
   { to: '/review', label: 'Activity', group: 'staff', show: (can) => can('logs.read_all') },
   { to: '/admin/people', label: 'People', group: 'staff', show: (can) => can('admin.manage') },

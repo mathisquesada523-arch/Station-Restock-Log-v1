@@ -1,0 +1,66 @@
+// Oxygen bottle numbers: portable D0001-D0326, main M001-M053. Same rules as the database's
+// _bottle_number(): digits only take the chosen size; leading zeros are added.
+export const BOTTLE_WIDTH = { D: 4, M: 3 };
+
+export function bottleNumber(raw, size = null) {
+  const v = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let s = (size || '').toUpperCase();
+  let digits;
+  const lettered = v.match(/^([DM])(\d+)$/);
+  if (lettered) {
+    if (s && s !== lettered[1]) return null;
+    s = lettered[1];
+    digits = lettered[2];
+  } else if (/^\d+$/.test(v)) {
+    digits = v;
+  } else {
+    return null;
+  }
+  if (!BOTTLE_WIDTH[s]) return null;
+  digits = digits.replace(/^0+/, '');
+  if (!digits || digits.length > BOTTLE_WIDTH[s]) return null;
+  return s + digits.padStart(BOTTLE_WIDTH[s], '0');
+}
+
+// "12, 15 d0300 m7" -> numbers ['D0012', 'D0015', 'D0300', 'M007'] (size D for bare digits),
+// plus what could not be read and numbers typed twice.
+export function parseBottles(text, size = 'D') {
+  const numbers = [];
+  const bad = [];
+  const twice = [];
+  for (const token of String(text ?? '').split(/[\s,;]+/).filter(Boolean)) {
+    // A letter without a mixed size ("D12") keeps its letter; bare digits use the chosen size.
+    const n = /^[a-z]/i.test(token) ? bottleNumber(token) : bottleNumber(token, size);
+    if (!n) bad.push(token);
+    else if (numbers.includes(n)) twice.push(n);
+    else numbers.push(n);
+  }
+  return { numbers, bad, twice };
+}
+
+export const BOTTLE_STATUS = {
+  unknown: 'Not seen yet',
+  full: 'Full',
+  empty: 'Empty',
+  truck: 'On a truck',
+  vendor: 'Out for fill',
+};
+
+// Per station: { D: {full, empty}, M: {full, empty} }, plus totals for the other statuses.
+export function bottleSummary(bottles) {
+  const places = new Map();
+  const other = { truck: 0, vendor: 0, unknown: 0 };
+  for (const b of bottles || []) {
+    if (b.location_id && (b.status === 'full' || b.status === 'empty')) {
+      if (!places.has(b.location_id)) {
+        places.set(b.location_id, { location_id: b.location_id, name: b.location_name, station_number: b.station_number,
+          D: { full: 0, empty: 0 }, M: { full: 0, empty: 0 } });
+      }
+      places.get(b.location_id)[b.size][b.status] += 1;
+    } else if (b.status in other) {
+      other[b.status] += 1;
+    }
+  }
+  const rows = [...places.values()].sort((a, b) => (a.station_number ?? 9999) - (b.station_number ?? 9999) || String(a.name).localeCompare(b.name));
+  return { rows, other };
+}

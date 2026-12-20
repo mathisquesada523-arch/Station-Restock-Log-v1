@@ -8,6 +8,8 @@ import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, 
 import { formatTime } from '../../lib/time.js';
 import { Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
+import { tankSize } from '../../lib/oxygen.js';
+import { bottleNumber } from '../../lib/bottles.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -40,6 +42,7 @@ export default function UsageLog({ requireBadge = false }) {
   const [error, setError] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [recents, setRecents] = useState(loadRecents);
+  const [bottles, setBottles] = useState({}); // { D: { full, empty }, M: {...} }
 
   const stations = useMemo(() => data?.locations ?? [], [data]);
   const items = useMemo(() => data?.items ?? [], [data]);
@@ -49,6 +52,16 @@ export default function UsageLog({ requireBadge = false }) {
 
   const lines = cartLines(cart);
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+  // Oxygen tanks in this entry: ask for the bottle numbers (optional, never blocks the log).
+  const tankSizes = [...new Set(lines.map((l) => {
+    const name = itemById.get(l.item_id)?.name;
+    const sz = tankSize(name);
+    return sz !== name && (sz === 'D' || sz === 'M') ? sz : null;
+  }).filter(Boolean))];
+  const bottleLines = tankSizes
+    .map((size) => ({ size, full: (bottles[size]?.full || '').trim(), empty: (bottles[size]?.empty || '').trim() }))
+    .filter((b) => b.full || b.empty);
+  const setBottle = (size, key, v) => setBottles((b) => ({ ...b, [size]: { ...b[size], [key]: v.replace(/[^0-9a-z]/gi, '').slice(0, 6) } }));
 
   // Any edit after a failed send starts a fresh submission id.
   const touch = () => {
@@ -93,11 +106,20 @@ export default function UsageLog({ requireBadge = false }) {
         p_device_label: deviceLabel(),
         p_used_earlier: usedEarlier,
       });
+      let bottleResult = null;
+      if (bottleLines.length) {
+        try {
+          bottleResult = await rpc('crew_bottle_numbers', { p_badge: badge, p_client_submission_id: sid, p_lines: bottleLines, p_device_label: deviceLabel() });
+        } catch (err) {
+          bottleResult = { error: err.message };
+        }
+      }
       const next = bumpRecents(recents, lines.map((l) => l.item_id));
       saveRecents(next);
       setRecents(next);
-      setReceipt({ ...r, station: station.name, lines: lines.map((l) => ({ ...l, name: itemById.get(l.item_id)?.name })) });
+      setReceipt({ ...r, bottles: bottleResult, station: station.name, lines: lines.map((l) => ({ ...l, name: itemById.get(l.item_id)?.name })) });
       setCart({});
+      setBottles({});
       setSearch('');
       setUsedEarlier(false);
       setSubmissionId(null);
@@ -166,6 +188,11 @@ export default function UsageLog({ requireBadge = false }) {
               {receipt.flagged} line{receipt.flagged === 1 ? ' is' : 's are'} higher than usual, so a supervisor will double-check.
             </Notice>
           )}
+          {receipt.bottles?.saved > 0 && !receipt.bottles.unknown?.length && <p className="muted small">Bottle numbers saved.</p>}
+          {receipt.bottles?.unknown?.length > 0 && (
+            <Notice kind="warn">Not on the bottle list: {receipt.bottles.unknown.join(', ')}. Your supplies were saved; tell a supervisor the right number.</Notice>
+          )}
+          {receipt.bottles?.error && <Notice kind="warn">Your supplies were saved, but the bottle numbers were not: {receipt.bottles.error}</Notice>}
           {receipt.duplicate && <Notice kind="info">This entry was already saved, so it was not counted twice.</Notice>}
         </div>
         <button type="button" className="btn btn-primary btn-xl" onClick={() => setReceipt(null)}>Log more</button>
@@ -261,6 +288,26 @@ export default function UsageLog({ requireBadge = false }) {
             <summary>Review selected supplies ({lines.length})</summary>
             <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} />
           </details>
+        )}
+        {tankSizes.length > 0 && (
+          <section className="card stack-sm" aria-label="Oxygen bottle numbers">
+            <strong>Oxygen bottle numbers <span className="muted small">(optional)</span></strong>
+            {tankSizes.map((size) => (
+              <div key={size} className="row-wrap">
+                <label className="field small">
+                  <span>{size} bottle you took (full)</span>
+                  <input inputMode="numeric" autoComplete="off" value={bottles[size]?.full || ''} placeholder={size === 'D' ? 'e.g. 123' : 'e.g. 7'}
+                    onChange={(e) => setBottle(size, 'full', e.target.value)} aria-invalid={Boolean(bottles[size]?.full) && !bottleNumber(bottles[size].full, size)} />
+                </label>
+                <label className="field small">
+                  <span>{size} empty you left here</span>
+                  <input inputMode="numeric" autoComplete="off" value={bottles[size]?.empty || ''}
+                    onChange={(e) => setBottle(size, 'empty', e.target.value)} aria-invalid={Boolean(bottles[size]?.empty) && !bottleNumber(bottles[size].empty, size)} />
+                </label>
+              </div>
+            ))}
+            <p className="muted small">Numbers only; skip if you do not know them.</p>
+          </section>
         )}
         <label className="check">
           <input type="checkbox" checked={usedEarlier} onChange={(e) => { touch(); setUsedEarlier(e.target.checked); }} />

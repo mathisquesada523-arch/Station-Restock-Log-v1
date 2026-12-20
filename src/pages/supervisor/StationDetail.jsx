@@ -295,6 +295,7 @@ export default function StationDetail() {
             </li>)}
           </ul>
           <p className="muted small">Empties are added when a crew logs a full tank used, and cleared by an Oxygen swap.</p>
+          <p><Link to={`/oxygen?station=${id}`} className="btn btn-sm">Bottles here by number</Link></p>
         </section>
       )}
 
