@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Admin Supplies Docker audit, fixes pending. Duplicate alias failed after saving item, retry hit duplicate name. Edit order expands catalog (13760px), search hides Save/Cancel, deleted selection persists, Airway 34 vs 33 shown, no empty search message. Improve hidden bulk selection review, prevent conflicting Freehold only + Station source, compact long phone lists, confirm deactivation. Two disposable items and categories removed. 11 fingerprints matched, 316 tests passed. Docker only, live 0900 + 1000 and push need approval.
+
 [Codex] People fixes verified locally. Admin Supplies open on orange Docker 5175, audit next. Migrations 0900 and 1000 Docker only. Get approval before live migrations and rebuild-v2 push and compare fingerprints.
 
 [Codex] Admin People audit Docker 5175 complete, fixes pending owner direction. Reproduced Cancel retaining deactivate-missing across CSVs, same file cannot be reselected, CSV accepts badge 123 (rolled back), Add reopens with old duplicate error, search misses displayed EMT fallback, empty results blank. Review import SQL self-role and linked email protections, split person/home saves, confirmation for password resets and deactivation. Roster 4053px on 375px, recommend compact rows and paging. Template link present, download unconfirmed. Disposable add/edit/home, deactivation/reactivation, login creation, password and PIN reset, CSV insert/update, six sorts tested. Removed both QA people and test auth user, original 21 row fingerprint unchanged. No live changes. Next fix People then retest before Supplies. Live 0900 and push still require approval.
