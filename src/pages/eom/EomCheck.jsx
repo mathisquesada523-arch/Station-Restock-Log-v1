@@ -96,7 +96,7 @@ export default function EomCheck() {
   const available = PIECES.filter((p) => (p.kit ? kit : vehicle));
   const latest = (field, id, key) => board.dates.find((x) => x[field] === id && x.key === key);
   // Key dates are asked once a month per vehicle / kit: skip them when already on file this month.
-  const datesSet = (defs, field, id) => defs.every((def) => board.dates.some((x) => x[field] === id && x.key === def.key && x.this_month));
+  const datesSet = (defs, field, id) => defs.filter((def) => !def.piece).every((def) => board.dates.some((x) => x[field] === id && x.key === def.key && x.this_month));
   const datesDoneFor = (vid, kid) => (!vid || vid === NONE || datesSet(VEHICLE_DATES, 'vehicle_id', vid))
     && (!kid || kid === NONE || datesSet(KIT_DATES, 'kit_id', kid));
   const skipDates = datesDoneFor(vehicleId, kitId);
@@ -231,12 +231,37 @@ export default function EomCheck() {
     );
   }
 
+  // One MM/YY date box (Key dates page, and OB kit inside Driver side interior).
+  const monthRow = (def, disabled = false) => {
+    const t = dateText[def.key] ?? '';
+    const parsed = parseMonthText(t);
+    const tone = parsed ? expiryTone(`${parsed}-01`, board.month) : null;
+    return (
+      <label key={def.key} className="eom-date-row">
+        <span>{def.label}{def.hint && <span className="tiny muted"> · {def.hint}</span>}</span>
+        <span className="eom-date-input">
+          <input inputMode="numeric" placeholder="MM/YY" value={t} maxLength={7} disabled={disabled}
+            aria-invalid={parsed === null}
+            onChange={(e) => {
+              const text = e.target.value;
+              setDateText((s) => ({ ...s, [def.key]: text }));
+              const p = parseMonthText(text);
+              setDateValues((s) => ({ ...s, [def.key]: p || '' }));
+            }} />
+          {tone && <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{tone === 'now' ? 'Replace now' : 'Next month'}</Badge>}
+          {parsed === null && <span className="tiny danger-text">Use MM/YY</span>}
+        </span>
+      </label>
+    );
+  };
+
   // ---------- step: key dates first
   if (step === 'dates') {
     const groups = [];
-    if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES });
+    if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES.filter((def) => !def.piece) });
     if (kit) groups.push({ title: `${kit.label}: unit kit`, defs: KIT_DATES });
-    const bad = Object.entries(dateText).filter(([, t]) => parseMonthText(t) === null);
+    const pieceKeys = new Set(VEHICLE_DATES.filter((def) => def.piece).map((def) => def.key));
+    const bad = Object.entries(dateText).filter(([k, t]) => !pieceKeys.has(k) && parseMonthText(t) === null);
     const next = () => {
       const byVehicle = { ...(pair.byVehicle || {}) };
       if (vehicle) byVehicle[vehicle.id] = kit?.id ?? NONE;
@@ -267,26 +292,7 @@ export default function EomCheck() {
                   </div>
                 );
               }
-              const t = dateText[def.key] ?? '';
-              const parsed = parseMonthText(t);
-              const tone = parsed ? expiryTone(`${parsed}-01`, board.month) : null;
-              return (
-                <label key={def.key} className="eom-date-row">
-                  <span>{def.label}{def.hint && <span className="tiny muted"> · {def.hint}</span>}</span>
-                  <span className="eom-date-input">
-                    <input inputMode="numeric" placeholder="MM/YY" value={t} maxLength={7}
-                      aria-invalid={parsed === null}
-                      onChange={(e) => {
-                        const text = e.target.value;
-                        setDateText((s) => ({ ...s, [def.key]: text }));
-                        const p = parseMonthText(text);
-                        setDateValues((s) => ({ ...s, [def.key]: p || '' }));
-                      }} />
-                    {tone && <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{tone === 'now' ? 'Replace now' : 'Next month'}</Badge>}
-                    {parsed === null && <span className="tiny danger-text">Use MM/YY</span>}
-                  </span>
-                </label>
-              );
+              return monthRow(def);
             })}
           </section>
         ))}
@@ -337,7 +343,9 @@ export default function EomCheck() {
     if (f.outcome === 'replaced' && !f.from) out.push(`Pick the station the ${f.item.trim() ? `${f.item.trim()} ` : ''}replacement came from, or choose Not replaced.`);
     return out;
   }));
-  const badFinding = findingProblems.length > 0;
+  const badPieceDate = vehicle && VEHICLE_DATES.some((def) => def.piece && pieces.includes(def.piece)
+    && parseMonthText(dateText[def.key] ?? '') === null);
+  const badFinding = findingProblems.length > 0 || badPieceDate;
 
   const setFinding = (pk, i, patch) => setFindings((s) => ({ ...s, [pk]: s[pk].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
   const addFinding = (pk) => setFindings((s) => ({ ...s, [pk]: [...(s[pk] || []), { item: '', expText: '', qty: 1, outcome: 'replaced', from: '' }] }));
@@ -347,7 +355,10 @@ export default function EomCheck() {
     setBusy(true);
     setError(null);
     const dates = skipDates ? []
-      : [...(vehicle ? datesPayload(VEHICLE_DATES, dateValues) : []), ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
+      : [...(vehicle ? datesPayload(VEHICLE_DATES.filter((def) => !def.piece), dateValues) : []),
+        ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
+    // Dates asked inside a piece (OB kit in Driver side interior) go with that piece.
+    const pieceDates = (pk) => (vehicle ? datesPayload(VEHICLE_DATES.filter((def) => def.piece === pk), dateValues) : []);
     const nextIds = { ...ids };
     try {
       let first = true;
@@ -370,7 +381,7 @@ export default function EomCheck() {
             };
           }),
           // Key dates go with the first piece; they belong to the vehicle/kit, not the piece.
-          p_dates: first ? dates : [],
+          p_dates: [...(first ? dates : []), ...pieceDates(pk)],
           p_note: note.trim() || null,
           p_client_submission_id: nextIds[pk],
           p_device_label: deviceLabel(),
@@ -425,6 +436,7 @@ export default function EomCheck() {
                         if (!(findings[pk] || []).length) addFinding(pk);
                       }}>Found something</button>
                   </div>
+                  {vehicle && VEHICLE_DATES.filter((def) => def.piece === pk).map((def) => monthRow(def, Boolean(sent[pk])))}
                 </div>
               );
             })}
@@ -483,6 +495,7 @@ export default function EomCheck() {
       {error && <Notice kind="error">{error}</Notice>}
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
       {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
+      {badPieceDate && <p className="small text-danger">OB kit exp: use MM/YY, like 6/27.</p>}
       <div className="row-wrap">
         <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('progress')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>

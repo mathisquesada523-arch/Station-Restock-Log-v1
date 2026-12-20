@@ -75,7 +75,8 @@ export const VEHICLE_DATES = [
   { key: 'registration', label: 'Registration exp', hint: 'Glove box' },
   { key: 'inspection', label: 'Inspection exp', hint: 'Windshield sticker, bottom left' },
   { key: 'insurance_card', label: 'Insurance card in glove box', bool: true },
-  { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6' },
+  // Asked inside the Driver side interior check (Cabinet 6), not on the Key dates page.
+  { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int' },
 ];
 export const KIT_DATES = [
   { key: 'narcan', label: 'Narcan' },
