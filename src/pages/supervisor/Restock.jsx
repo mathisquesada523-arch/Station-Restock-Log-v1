@@ -132,7 +132,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
   return (
     <div className="stack restock">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader eyebrow="Restock" title={name} sub="Enter what you actually brought. Anything less stays open on the Needs list." />
+      <PageHeader eyebrow="Restock" title={name} sub="Enter what you brought. Anything short stays on Needs." />
 
       <label className="field field-narrow">
         <span>Taking stock from</span>

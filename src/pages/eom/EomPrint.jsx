@@ -40,7 +40,7 @@ export default function EomPrint() {
     <div className="stack-lg eom-print">
       <div className="no-print stack">
         <PageHeader eyebrow="EOM" title={`Print · ${formatMonth(b.month)}`}
-          sub="One page per vehicle or unitized items. Use your browser's print, or Save as PDF.">
+          sub="One page each. Print or save as PDF.">
           <Link className="btn" to="/eom"><ChevronLeft size={18} aria-hidden /> Back</Link>
           <button type="button" className="btn btn-primary" onClick={() => window.print()} disabled={!pages.length}>
             <Printer size={18} aria-hidden /> Print {pages.length} {pages.length === 1 ? 'page' : 'pages'}

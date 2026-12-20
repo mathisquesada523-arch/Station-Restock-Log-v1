@@ -100,7 +100,7 @@ export default function StationReport() {
 
   return (
     <div className="stack walkthrough">
-      <PageHeader eyebrow="FTO" title="Station report" sub="Count what is on the shelves at a station and leave a note. It goes to the supervisors to review." />
+      <PageHeader title="Station report" sub="Count a station's shelves for the supervisors." />
 
       <label className="field">
         <span>Station</span>
@@ -115,9 +115,8 @@ export default function StationReport() {
       </label>
 
       {station && <>
-        <p className="muted small">Type what is on the shelf now for every item. Type 0 if there are none. A full count means every item has a number.</p>
         <p className={lines.length === items.length ? 'small' : 'muted small'} aria-live="polite">
-          <strong>{lines.length} of {keptCount}</strong> items counted{lines.length >= keptCount && keptCount > 0 ? ': full count' : ''}
+          <strong>{lines.length} of {keptCount}</strong> items counted{lines.length >= keptCount && keptCount > 0 ? ': full count' : ' · type 0 if there are none'}
         </p>
         {keptSet && (
           <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept here</span></label>

@@ -36,7 +36,7 @@ export default function FtoReports() {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Supervisors" title="FTO reports" sub="On-hand counts and notes FTOs sent from stations. Stock changes only when you accept one.">
+      <PageHeader eyebrow="Supervisors" title="FTO reports" sub="Counts and notes from FTOs. Stock changes only when you accept.">
         <RefreshButton source={list} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Which reports">

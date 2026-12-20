@@ -38,7 +38,7 @@ export default function OxygenBottles() {
   return (
     <div className="stack">
       <PageHeader eyebrow="Oxygen" title="Oxygen bottles"
-        sub="Every bottle by number. Mark what you see, move bottles, and do the vendor swap at Station 32.">
+        sub="Every bottle by number: mark, move, vendor swap.">
         <RefreshButton source={bottles} />
       </PageHeader>
 

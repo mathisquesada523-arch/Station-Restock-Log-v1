@@ -44,7 +44,7 @@ export default function EomRoster() {
 
   return (
     <div className="stack-lg">
-      <PageHeader eyebrow="EOM" title="EOM roster" sub="Vehicles and unitized items checked each month. Turn one off instead of deleting it; its history stays.">
+      <PageHeader eyebrow="EOM" title="EOM roster" sub="What gets checked each month. Turn one off to keep its history.">
         <Link className="btn" to="/eom">Back to EOM</Link>
         <button type="button" className="btn btn-primary" onClick={() => {
           setError(null);
