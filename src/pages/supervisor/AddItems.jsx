@@ -82,7 +82,7 @@ export default function AddItems() {
     return (
       <div className="stack-lg narrow">
         <Notice kind="ok" title="Added">
-          {done.duplicate ? 'This was already saved.' : `${done.total} item${done.total === 1 ? '' : 's'} added to ${name}. It shows in Activity, where it can be reversed.`}
+          {done.duplicate ? 'This was already saved.' : `${done.total} item${done.total === 1 ? '' : 's'} added to ${name}. ${can('events.void') ? 'It shows in Activity, where it can be reversed.' : 'If it was a mistake, tell a supervisor: they can reverse it.'}`}
         </Notice>
         <button type="button" className="btn btn-xl" onClick={() => { setDone(null); setSource(null); }}>Add more</button>
         <Link to={back} className="btn btn-xl">Back to {can('stock.read_all') ? name : 'Station report'}</Link>

@@ -96,12 +96,15 @@ export function toMonthInput(value) {
   return m ? `${m[1]}-${m[2]}` : '';
 }
 
-// Free typing like "3/27", "03/2027", "2027-03" -> '2027-03'; '' if empty; null if it can't be read.
+// Free typing like "3/27", "03/2027", "0327", "2027-03" -> '2027-03'; '' if empty; null if it can't be read.
 export function parseMonthText(text) {
   const t = String(text ?? '').trim();
   if (!t) return '';
   let m = t.match(/^(\d{4})-(\d{1,2})$/);
   if (m) return monthOk(+m[1], +m[2]);
+  // Digits only (phone number pad has no "/"): 0627 or 627 -> June 2027, 062027 -> June 2027.
+  m = t.match(/^(\d{1,2})(\d{2})$/) || t.match(/^(\d{2})(\d{4})$/);
+  if (m) return monthOk(m[2].length === 2 ? 2000 + +m[2] : +m[2], +m[1]);
   m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{2}|\d{4})$/);
   if (m) return monthOk(m[2].length === 2 ? 2000 + +m[2] : +m[2], +m[1]);
   return null;

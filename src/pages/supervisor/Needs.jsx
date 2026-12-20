@@ -72,7 +72,8 @@ export default function Needs() {
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [reload]);
-  const groups = rollupNeeds(needs.data);
+  // A station never needs to be brought what it supplies itself (Station 32 and its oxygen tanks).
+  const groups = rollupNeeds((needs.data || []).filter((r) => supply.byItem[r.item_id]?.supply !== r.location_id));
   const region = groups.find((group) => group.name === selected);
   const regionNames = [...new Set([...REGIONS, ...groups.map((group) => group.name)])];
   const title = (name) => REGIONS.includes(name) ? `Region ${REGIONS.indexOf(name) + 1} · ${name}` : name;

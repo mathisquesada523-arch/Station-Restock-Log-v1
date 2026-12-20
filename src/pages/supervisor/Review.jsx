@@ -323,7 +323,7 @@ function Activity({ can, hiddenKey }) {
               <div className="muted small">
                 {e.event_type === 'transfer' ? <>{e.from_location?.name} → {e.location?.name}</> : e.location?.name}
                 {' · '}{formatDateTime(e.occurred_at)}
-                {' · '}{e.actor ? `${e.actor.display_name}${e.event_type === 'usage' ? ` (${e.actor.badge})` : ''}` : 'Unknown'}
+                {' · '}{e.actor ? `${e.actor.display_name}${(e.event_type === 'usage' || /^Added/.test(e.note || '')) && e.actor.badge ? ` (${e.actor.badge})` : ''}` : 'Unknown'}
               </div>
               {e.note && <div className="small">Note: {e.note}</div>}
               {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}

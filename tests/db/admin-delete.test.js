@@ -57,6 +57,17 @@ describe('admin delete entry', () => {
     expect((await call(db, admin, 'admin_delete_entry', [b, 'Test'])).error).toMatch(/Delete that restock first/);
   });
 
+  test('an undone count with requests can still be deleted for good', async () => {
+    const st = L.station[31] || L.station[21];
+    expect((await call(db, sup, 'record_walkthrough', [st, j([{ item_id: item, count: 9 }, { item_id: L.items[2].id, need: 3 }]), true, sid(), null])).ok).toBe(true);
+    const b = await lastBatch('walkthrough');
+    const u = await call(db, sup, 'undo_count', [b, 'Test']);
+    expect(u.ok, u.error).toBe(true);
+    const r = await call(db, admin, 'admin_delete_entry', [b, 'Test entry']);
+    expect(r.ok, r.error).toBe(true);
+    expect(await count('select count(*) n from public.batches where id = $1', [b])).toBe(0);
+  });
+
   test('the ledger is still locked outside the function', async () => {
     await expect(db.query('delete from public.stock_events where id = (select min(id) from public.stock_events)')).rejects.toThrow(/cannot be edited/);
   });

@@ -141,7 +141,7 @@ export default function StationDetail() {
 
       {stock.data && (
         <div className="stats">
-          <Stat label="Below PAR" value={short.length} hint={`${unitsShort} units to reach PAR`} />
+          <Stat label="Below PAR" value={short.length} hint={`${unitsShort.toLocaleString()} units to reach PAR`} />
           <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
           <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from counts" tone="primary" />
           <Stat label="No PAR set" value={noPar} hint={noPar ? `${rows.length - noPar} of ${rows.length} items have a PAR · filter "No PAR" below` : `all ${rows.length} items have a PAR`} />
@@ -217,7 +217,7 @@ export default function StationDetail() {
                 <Truck size={20} aria-hidden /> Restock
               </Link>
             )}
-            {oxyRows.length > 0 && (
+            {oxyRows.length > 0 && !supplier && (
               <Link to={`/stations/${id}/oxygen`} className="btn btn-xl">
                 <Cylinder size={20} aria-hidden /> Oxygen swap
               </Link>

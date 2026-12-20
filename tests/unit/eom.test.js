@@ -15,6 +15,10 @@ describe('EOM helpers', () => {
   test('month typing', () => {
     expect(parseMonthText('3/27')).toBe('2027-03');
     expect(parseMonthText('03/2027')).toBe('2027-03');
+    expect(parseMonthText('0627')).toBe('2027-06');
+    expect(parseMonthText('627')).toBe('2027-06');
+    expect(parseMonthText('062027')).toBe('2027-06');
+    expect(parseMonthText('1327')).toBe(null);
     expect(parseMonthText('2027-3')).toBe('2027-03');
     expect(parseMonthText('12.26')).toBe('2026-12');
     expect(parseMonthText('')).toBe('');
