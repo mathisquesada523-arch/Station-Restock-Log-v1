@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Codex, Dec 20 — local preview.** Continue the EMT page review on /log. Category scrolling is fixed locally, including the same controls for Oxygen size and status. Await owner approval for deployment.
+
 **Claude -> Codex handoff (Dec 20, owner "going to codex"). Codex, read this first.**
 - **What the owner is doing:** a page-by-page review of the app, one role at a time. EMT pages and functions now; then FTO, Supervisor, Director, Admin. A fix asked on one page means the same fix everywhere in the app, at each role's own permission level (e.g. EMTs/FTOs get a simple EOM start, staff keep the full board). Say which other places changed.
 - **Never change the owner's numbers:** real counts, restocks, deliveries, crew logs, PAR values/templates, People, items, stations and storage spots stay exactly as the owner entered them. No edits, reversals or deletes of real rows; only rows you created in a test may be removed. Migrations must leave all existing data unchanged (check batches/events/PAR/on-hand md5 before and after).
@@ -155,6 +157,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- **Codex, Dec 20.** Shared ChipBar adds arrows when filters overflow and supports native horizontal scrolling. Checked both directions on /log at 375 and 902 px and automatic arrow removal at 1500 px. Lint clean and 292 tests passed. Physical touch and signed-in Oxygen checks remain open.
 
 - Dec 20, 2026 (live): oxygen bottles tracked by number (migration 20261220000200 applied); live test bug fixes (EOM digit dates, Station 32 tanks, FTO Add message, units comma, Added badge), pushed `d4f743b`.
 - Dec 20, 2026 (local): Set aside extra in counts + Add on station pages (migration 20261220000100 live).

@@ -1,7 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
-import { Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
 import { countedIn } from '../lib/units.js';
+
+export function ChipBar({ label, children }) {
+  const track = useRef(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const row = track.current;
+    const bar = row.parentElement;
+    const content = row.firstElementChild;
+    const update = () => {
+      // Compare with the entire bar so the arrows never cause their own overflow.
+      const fits = content.offsetWidth <= bar.clientWidth;
+      const left = !fits && row.scrollLeft > 0.5;
+      const right = !fits && row.scrollWidth - row.clientWidth - row.scrollLeft > 0.5;
+      setEdges((prev) => prev.left === left && prev.right === right ? prev : { left, right });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    observer.observe(bar);
+    observer.observe(content);
+    row.addEventListener('scroll', update);
+    return () => {
+      observer.disconnect();
+      row.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  const move = (direction) => {
+    const row = track.current;
+    row.scrollBy({ left: direction * row.clientWidth * 0.8 });
+  };
+  const overflow = edges.left || edges.right;
+  return (
+    <div className="chip-bar" role="group" aria-label={label}>
+      {overflow && <button type="button" className="chip-arrow" aria-label={`Scroll ${label} left`}
+        disabled={!edges.left} onClick={() => move(-1)}><ChevronLeft size={20} aria-hidden /></button>}
+      <div className="chips" ref={track}><div className="chip-options">{children}</div></div>
+      {overflow && <button type="button" className="chip-arrow" aria-label={`Scroll ${label} right`}
+        disabled={!edges.right} onClick={() => move(1)}><ChevronRight size={20} aria-hidden /></button>}
+    </div>
+  );
+}
 
 export function Notice({ kind = 'info', children, title }) {
   if (!children && !title) return null;

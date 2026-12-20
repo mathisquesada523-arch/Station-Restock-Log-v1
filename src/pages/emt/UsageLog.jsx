@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents } from '../../lib/usage.js';
 import { formatTime } from '../../lib/time.js';
-import { Loading, Notice, Stepper } from '../../components/ui.jsx';
+import { ChipBar, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { bottleNumber } from '../../lib/bottles.js';
@@ -267,12 +267,12 @@ export default function UsageLog({ requireBadge = false }) {
           <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setSearch('')}><X size={20} aria-hidden /></button>
         )}
       </div>
-      <div className="chips" role="group" aria-label="Category">
+      <ChipBar label="Category">
         <button type="button" className={!category ? 'chip on' : 'chip'} onClick={() => setCategory('')}>All</button>
         {categories.map((c) => (
           <button key={c} type="button" className={category === c ? 'chip on' : 'chip'} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>
         ))}
-      </div>
+      </ChipBar>
 
       {recent.length > 0 && (
         <section className="stack-sm">

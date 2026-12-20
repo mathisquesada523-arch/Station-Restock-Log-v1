@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { BOTTLE_STATUS, bottleNumber, bottleSummary } from '../../lib/bottles.js';
 import { formatDateTime } from '../../lib/time.js';
-import { EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
+import { ChipBar, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
 const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
 const where = (b) => (b.status === 'full' || b.status === 'empty' ? b.location_name : BOTTLE_STATUS[b.status]);
@@ -88,17 +88,17 @@ export default function OxygenBottles() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Bottle number" aria-label="Find a bottle number" inputMode="text" />
           </label>
         </div>
-        <div className="chips" role="group" aria-label="Size">
+        <ChipBar label="Size">
           {[['', 'All sizes'], ['D', 'D (portable)'], ['M', 'M (main)']].map(([v, l]) => (
             <button key={v} type="button" className={size === v ? 'chip on' : 'chip'} onClick={() => setSize(v)}>{l}</button>
           ))}
-        </div>
-        <div className="chips" role="group" aria-label="Status">
+        </ChipBar>
+        <ChipBar label="Status">
           <button type="button" className={!status ? 'chip on' : 'chip'} onClick={() => setStatus('')}>Any status</button>
           {Object.entries(BOTTLE_STATUS).map(([v, l]) => (
             <button key={v} type="button" className={status === v ? 'chip on' : 'chip'} onClick={() => setStatus(status === v ? '' : v)}>{l}</button>
           ))}
-        </div>
+        </ChipBar>
         {station && (
           <p className="small">Showing bottles at <strong>{stationName}</strong>. <button type="button" className="link-btn" onClick={() => setParams({})}>Show all</button></p>
         )}
