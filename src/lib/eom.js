@@ -90,7 +90,7 @@ export const KIT_DATES = [
   { key: 'leave_behind', label: 'Narcan Leave Behind Kit' },
   { key: 'aed_pads_1', label: 'AED pads (on the AED)' },
   { key: 'aed_pads_2', label: 'AED pads (adult spare)' },
-  { key: 'aed_pads_3', label: 'AED pads (pediatric spare)' },
+  { key: 'aed_pads_3', label: 'AED pads (pediatric)' },
 ];
 export const DATE_LABEL = Object.fromEntries([...VEHICLE_DATES, ...KIT_DATES].map((d) => [d.key, d.label]));
 
