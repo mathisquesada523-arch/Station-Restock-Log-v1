@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Truck } from 'lucide-react';
+import { ArrowRight, ClipboardList, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
 import { JOTTED, NEEDS_MODE_KEY, loadNeeds, removeNeedPrompt } from '../../lib/needs.js';
@@ -109,6 +109,11 @@ export default function Needs() {
           <button type="button" role="radio" aria-checked={!jotted} className={!jotted ? 'seg on' : 'seg'} onClick={() => setNeedsMode('par')}>By PAR levels</button>
           <button type="button" role="radio" aria-checked={jotted} className={jotted ? 'seg on' : 'seg'} onClick={() => setNeedsMode(JOTTED)}>Temporarily: Inventory Needs</button>
         </div>
+        {can('walkthrough.write') && (
+          <Link className="btn needs-reports" to={{ pathname: '/needs/fto-reports', search: params.toString() }}>
+            <ClipboardList size={18} aria-hidden /> FTO reports <ArrowRight size={16} aria-hidden />
+          </Link>
+        )}
       </div>
       {jotted && <p className="muted small">Shows only what supervisors wrote down at each station (station page → Jot down needs). PAR levels and counts are ignored until the full counts are done.</p>}
       {needs.data && !selected && (

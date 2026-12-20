@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Admin audit done, wait for owner to request fixes. Docker 5175 only. Oxygen Move text reused as vendor empties, vendor allows non-32 stations and unknown numbers up to save. PAR offers empty tank targets and Freehold station-supplied tanks, cannot link a matching template (Save disabled), Cancel leaves preview message, station targets and template link saved by separate RPCs, edited rows hidden by search, long Trauma list 5907px on phone. Proposed fixes reviewed in chat. No live changes. Migrations 0900/1000/1100 local only. Before deployment verify current pending migrations, obtain approval, compare live snapshots, push rebuild-v2 only.
+
 [Codex] Admin Supplies ten fixes verified on Docker. PAR audit next on orange 5175. Owner is still testing setup, preserve all existing data. Migrations 0900, 1000 and 1100 local only. Get approval and compare fingerprints before/after live migrations, then push rebuild-v2 only with approval.
 
 [Codex] Admin Supplies Docker audit, fixes pending. Duplicate alias failed after saving item, retry hit duplicate name. Edit order expands catalog (13760px), search hides Save/Cancel, deleted selection persists, Airway 34 vs 33 shown, no empty search message. Improve hidden bulk selection review, prevent conflicting Freehold only + Station source, compact long phone lists, confirm deactivation. Two disposable items and categories removed. 11 fingerprints matched, 316 tests passed. Docker only, live 0900 + 1000 and push need approval.
@@ -213,6 +215,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Moved FTO reports to /needs/fto-reports, guarded walkthrough.write, old address redirects. Return keeps region and stops. Docker Admin browser audit across Log through PAR, 319 tests passed, lint/build OK. Unlinked disposable PAR template created, edited and removed, 11 comparison hashes matched. Audit trail retained. Stock-changing final actions mostly exercised in fixtures rather than browser. No live changes.
 
 [Codex] Supplies LOCAL migration 1100 atomic item/source/aliases and source conflict guard. Review bulk selections including filtered items, confirm deactivation, remove stale selections, correct counts and no-match state, isolated order dialog, eight rows per category page. Docker 319 tests, build and lint passed. Verified desktop and 375px, removed disposable items/categories, 11 data fingerprints unchanged.
 

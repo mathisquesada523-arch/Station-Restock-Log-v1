@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
@@ -9,6 +9,7 @@ import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } 
 // Supervisors: on-hand counts and notes FTOs sent from stations. Accept saves the lines as a
 // station count (under your sign-in, naming the FTO); Dismiss / Mark read keeps it on file only.
 export default function FtoReports() {
+  const { search } = useLocation();
   const [view, setView] = useState('open');
   const list = useAsync(() => rpc('fto_reports_list', { p_status: view === 'open' ? 'open' : null }), `fto-reports-${view}`);
   // Today's on-hand and PAR beside each sent number (waiting reports only: reviewed ones changed stock since).
@@ -47,7 +48,8 @@ export default function FtoReports() {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Supervisors" title="FTO reports" sub="Counts and notes from FTOs. Stock changes only when you accept.">
+      <PageHeader eyebrow="Needs" title="FTO reports" sub="Counts and notes from FTOs. Stock changes only when you accept.">
+        <Link className="btn" to={{ pathname: '/needs', search }}>Back to Needs</Link>
         <RefreshButton source={list} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Which reports">

@@ -753,6 +753,10 @@ details.card[open] > summary { margin-bottom: 10px; }
 .region-card-cta { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-weight: 550; font-size: 0.88rem; }
 
 /* ---------- supervisor / admin workspace ---------- */
+.needs-mode { justify-content: space-between; }
+@media (max-width: 639px) {
+  .needs-mode .needs-reports, .operations-page .needs-mode .segmented { width: 100%; max-width: none; }
+}
 .operations-page .segmented { max-width: 520px; }
 .operations-page .empty { align-items: flex-start; text-align: left; padding: 20px; }
 .operations-page details.card > p { margin-top: 8px; }

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AuthProvider from './auth/AuthProvider.jsx';
 import AppShell from './components/AppShell.jsx';
 import RequireAccess from './components/RequireAccess.jsx';
@@ -68,7 +68,8 @@ export default function App() {
             <Route path="oxygen/move" element={guard('walkthrough.write', <BottleMove />)} />
             <Route path="needs" element={guard(['walkthrough.write', 'logs.read_all'], <Needs />)} />
             <Route path="report" element={guard('report.submit', <StationReport />)} />
-            <Route path="fto-reports" element={guard('walkthrough.write', <FtoReports />)} />
+            <Route path="fto-reports" element={<Navigate replace to="/needs/fto-reports" />} />
+            <Route path="needs/fto-reports" element={guard('walkthrough.write', <FtoReports />)} />
             <Route path="review" element={guard('logs.read_all', <Review />)} />
             <Route path="admin/people" element={guard('admin.manage', <People />)} />
             <Route path="admin/supplies" element={guard('admin.manage', <Supplies />)} />
