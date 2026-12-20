@@ -64,3 +64,26 @@ export function bottleSummary(bottles) {
   const rows = [...places.values()].sort((a, b) => (a.station_number ?? 9999) - (b.station_number ?? 9999) || String(a.name).localeCompare(b.name));
   return { rows, other };
 }
+
+export const bottleWhere = b => b.status === 'full' || b.status === 'empty' ? b.location_name : BOTTLE_STATUS[b.status];
+
+export function filterBottles(all, filters, search, sort, now = Date.now()) {
+  const { number, status, where, changed } = filters;
+  const wanted = bottleNumber(search, number || 'D') || bottleNumber(search) || search.trim().toUpperCase();
+  const rows = all.filter(b => {
+    if (number && b.size !== number || status && b.status !== status || !b.number.includes(wanted)) return false;
+    if (where && where !== (b.status === 'full' || b.status === 'empty' ? b.location_id : b.status)) return false;
+    if (!changed) return true;
+    if (changed === 'never') return !b.updated_at;
+    return !!b.updated_at && Date.parse(b.updated_at) >= now - Number(changed) * 86400000;
+  });
+  if (!sort) return rows;
+  const { column, direction } = sort;
+  const label = b => column === 'where' ? bottleWhere(b) : column === 'status' ? BOTTLE_STATUS[b.status] : b.number;
+  return rows.sort((a, b) => {
+    if (column === 'changed' && !!a.updated_at !== !!b.updated_at) return a.updated_at ? -1 : 1;
+    const diff = column === 'changed' ? Date.parse(a.updated_at) - Date.parse(b.updated_at)
+      : String(label(a)).localeCompare(String(label(b)), 'en', { numeric: true });
+    return direction * diff || a.number.localeCompare(b.number);
+  });
+}

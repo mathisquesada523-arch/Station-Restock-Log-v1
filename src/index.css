@@ -946,3 +946,12 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .event-group > details > summary .tiny { color: var(--link, var(--text-2)); text-decoration: underline; }
 .event-group > details[open] > summary .tiny { display: none; }
 .activity-page .event-list .event-group-lines { margin-top: 10px; box-shadow: none; }
+
+.bottle-table .sort-btn { min-height: 44px; }
+.bottle-table .sort-btn.on { color: var(--primary); font-weight: 700; }
+@media (max-width: 600px) {
+  .bottle-table { table-layout: fixed; }
+  .bottle-table .sort-btn { padding: 6px 3px; gap: 2px; white-space: normal; }
+  .bottle-table .sort-btn svg { flex-shrink: 0; }
+  .bottle-table td { padding-inline: 4px; overflow-wrap: anywhere; }
+}

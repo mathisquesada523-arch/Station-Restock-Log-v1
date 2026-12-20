@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Save, LOCAL.** After /compact and continue, finish Oxygen column filter testing on the orange Docker TEST COPY at http://127.0.0.1:5175/oxygen, then review Admin (skip Director). Docker, Supabase and dev:test restarted, 379 bottles and migration 0900 present. Browser tab 2 at sign-in prepared for owner Admin 70019. Check current tab first, owner enters PIN. Test Bottle, Status, Where and Last changed filters and sorting on desktop and 375px, combined search, no matches, clear, pagination and history. Add fixture tests for dated and placed bottles since test copy previously had all unseen. Rerun tests. Prior 307 passes predate filters. No live changes. Get approval before live 0900 and rebuild-v2 push, compare snapshots.
+
 **[Codex] Dec 20 Supervisor follow-ups complete, LOCAL. Admin next, owner signs in as 70019 on orange Docker copy port 5175.** All four follow-ups below resolved. No live changes. Migration 0900 remains Docker only. Get approval before live migration and push, compare data fingerprints before/after.
 
 **[Codex] Dec 20 Supervisor fixes LOCAL. Next role is Admin, skip Director per Mathis.** All seven audit findings addressed. Migration 0900 applied ONLY to Docker 5175, 12 data fingerprints unchanged. No push or live DB changes. Before deploying, get owner approval, compare live snapshots before/after 0900 and push rebuild-v2 only. Browser access restored. Owner signs in. Follow-ups for review: long Oxygen list (379 bottles) and Freehold storage spots, West says Freehold load even when only Station 32 tanks are needed, FTO acceptance dialog has wrong accessible name. Keep tests on Docker only.
@@ -201,6 +203,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Oxygen column menus implemented locally in OxygenBottles.jsx, bottles.js and index.css. Size and status moved into headings, location and time filters added, active filter removal, sorting and number search retained. Lint and build passed. Docker and browser checks pending.
 
 - [Codex] Dec 20 Supervisor follow-ups. Oxygen uses 8 per page, storage spots open one at a time, Needs labels pickups by source, shared dialogs use unique title IDs. Tested on Docker as 70998: 379 distinct bottles across 48 pages, search/filter/history, all 7 Freehold spots + unplaced, West Station 32 only and South mixed, FTO accept/dismiss dialogs correctly named and canceled. At 375px Oxygen height 31,238 to 1,724px, Freehold spots 10,704 to 1,060px. Docker 307 passed, lint and build clean. Frontend only.
 

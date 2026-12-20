@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import { BOTTLE_STATUS, bottleNumber, bottleSummary } from '../../lib/bottles.js';
+import { BOTTLE_STATUS, bottleSummary, filterBottles, bottleWhere } from '../../lib/bottles.js';
 import { formatDateTime } from '../../lib/time.js';
-import { ChipBar, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
+import { Modal, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
 const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
-const where = (b) => (b.status === 'full' || b.status === 'empty' ? b.location_name : BOTTLE_STATUS[b.status]);
+const titles = { number: 'Bottle', status: 'Status', where: 'Where', changed: 'Last changed' };
 
 // Every oxygen bottle by number: where it is, full or empty, and its history.
 export default function OxygenBottles() {
@@ -17,15 +17,36 @@ export default function OxygenBottles() {
   const [params, setParams] = useSearchParams();
   const station = params.get('station') || '';
   const bottles = useAsync(() => rpc('oxygen_bottles'), 'oxygen-bottles');
-  const [size, setSize] = useState('');
-  const [status, setStatus] = useState('');
+  const [filters, setFilters] = useState({});
+  const [column, setColumn] = useState(null);
+  const [sort, setSort] = useState(null);
   const [search, setSearch] = useState('');
   const all = useMemo(() => bottles.data || [], [bottles.data]);
   const summary = useMemo(() => bottleSummary(all), [all]);
-  const wanted = search.trim() ? (bottleNumber(search, size || 'D') || bottleNumber(search) || search.trim().toUpperCase()) : '';
-  const shown = all.filter((b) => (!size || b.size === size) && (!status || b.status === status)
-    && (!station || b.location_id === station) && (!wanted || b.number.includes(wanted)));
-  const stationName = station && (summary.rows.find((r) => r.location_id === station)?.name || 'this station');
+  const options = {
+    number: [['D', 'D (portable)'], ['M', 'M (main)']],
+    status: Object.entries(BOTTLE_STATUS),
+    where: [
+      ...summary.rows.map(r => [r.location_id, r.name]),
+      ...['truck', 'vendor', 'unknown'].map(key => [key, BOTTLE_STATUS[key]]),
+    ],
+    changed: [['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['never', 'Never changed']],
+  };
+  const active = { ...filters, where: station || params.get('where') || '' };
+  const shown = filterBottles(all, active, search, sort);
+  const choose = (key, value) => {
+    if (key === 'where') {
+      const other = ['truck', 'vendor', 'unknown'].includes(value);
+      setParams(value ? { [other ? 'where' : 'station']: value } : {});
+    } else {
+      setFilters({ ...filters, [key]: value });
+    }
+    setColumn(null);
+  };
+  const order = (direction) => {
+    setSort(direction ? { column, direction } : null);
+    setColumn(null);
+  };
   const write = can('walkthrough.write');
   const q = station ? `&station=${station}` : '';
 
@@ -85,23 +106,36 @@ export default function OxygenBottles() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Bottle number" aria-label="Find a bottle number" inputMode="text" />
           </label>
         </div>
-        <ChipBar label="Size">
-          {[['', 'All sizes'], ['D', 'D (portable)'], ['M', 'M (main)']].map(([v, l]) => (
-            <button key={v} type="button" className={size === v ? 'chip on' : 'chip'} onClick={() => setSize(v)}>{l}</button>
-          ))}
-        </ChipBar>
-        <ChipBar label="Status">
-          <button type="button" className={!status ? 'chip on' : 'chip'} onClick={() => setStatus('')}>Any status</button>
-          {Object.entries(BOTTLE_STATUS).map(([v, l]) => (
-            <button key={v} type="button" className={status === v ? 'chip on' : 'chip'} onClick={() => setStatus(status === v ? '' : v)}>{l}</button>
-          ))}
-        </ChipBar>
-        {station && (
-          <p className="small">Showing bottles at <strong>{stationName}</strong>. <button type="button" className="link-btn" onClick={() => setParams({})}>Show all</button></p>
+        {Object.values(active).some(Boolean) && (
+          <div className="row-wrap">
+            {Object.keys(titles).filter(key => active[key]).map(key => {
+              const label = options[key].find(([value]) => value === active[key])?.[1] || 'Selected station';
+              return <button key={key} className="chip on" type="button" onClick={() => choose(key, '')}
+                aria-label={`Clear ${titles[key]} filter, ${label}`}>{titles[key]} · {label} ×</button>;
+            })}
+          </div>
         )}
-        {shown.length === 0 ? <EmptyState title="No bottles match">Change the filters or the number.</EmptyState> : (
-          <BottleList key={JSON.stringify([station, size, status, search])} shown={shown} />
-        )}
+        <BottleList key={JSON.stringify([active, search, sort])} shown={shown} active={active} sort={sort} onFilter={setColumn} />
+        <Modal open={!!column} title={titles[column]} onClose={() => setColumn(null)}
+          actions={<button type="button" className="btn" onClick={() => setColumn(null)}>Close</button>}>
+          {column && <div className="stack">
+            <div className="row-wrap">
+              {[1, -1].map(direction => (
+                <button key={direction} type="button" className="btn btn-sm" onClick={() => order(direction)}
+                  aria-pressed={sort?.column === column && sort.direction === direction}>
+                  {column === 'changed' ? (direction === 1 ? 'Oldest first' : 'Newest first') : (direction === 1 ? 'A–Z' : 'Z–A')}
+                </button>
+              ))}
+              {sort?.column === column && <button type="button" className="link-btn" onClick={() => order(null)}>Clear sort</button>}
+            </div>
+            <label className="field">Filter by {titles[column].toLowerCase()}
+              <select value={active[column] || ''} onChange={e => choose(column, e.target.value)}>
+                <option value="">All</option>
+                {options[column].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </div>}
+        </Modal>
       </section>
     </div>
   );
@@ -109,12 +143,12 @@ export default function OxygenBottles() {
 
 const PAGE_SIZE = 8;
 
-function BottleList({ shown }) {
+function BottleList({ shown, active, sort, onFilter }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
 
   const [page, setPage] = useState(0);
-  const current = Math.min(page, Math.ceil(shown.length / PAGE_SIZE) - 1);
+  const current = Math.max(0, Math.min(page, Math.ceil(shown.length / PAGE_SIZE) - 1));
   const start = current * PAGE_SIZE;
   const change = (next) => {
     setOpen(null);
@@ -131,9 +165,22 @@ function BottleList({ shown }) {
         </nav>
       )}
       <div className="table-wrap">
-        <table className="table">
-          <thead><tr><th>Bottle</th><th>Status</th><th>Where</th><th>Last change</th></tr></thead>
+        <table className="table bottle-table">
+          <thead><tr>
+            {Object.entries(titles).map(([key, title]) => {
+              const direction = sort?.column === key ? sort.direction : 0;
+              return (
+                <th key={key} scope="col" className="sortable" aria-sort={direction ? (direction === 1 ? 'ascending' : 'descending') : 'none'}>
+                  <button className={active[key] || direction ? 'sort-btn on' : 'sort-btn'} type="button"
+                    aria-haspopup="dialog" onClick={() => onFilter(key)}>
+                    {title}{direction ? (direction === 1 ? ' ↑' : ' ↓') : <ChevronDown size={14} aria-hidden />}
+                  </button>
+                </th>
+              );
+            })}
+          </tr></thead>
           <tbody>
+            {!shown.length && <tr><td colSpan={4}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
               <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history} />
             ))}
@@ -150,7 +197,7 @@ function BottleRow({ b, open, onToggle, history }) {
       <tr>
         <td><button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button></td>
         <td>{BOTTLE_STATUS[b.status]}</td>
-        <td>{where(b)}</td>
+        <td>{bottleWhere(b)}</td>
         <td className="muted small">{b.updated_at ? <>{KIND[b.last_kind] || ''} · {formatDateTime(b.updated_at)}{b.updated_by_name ? ` · ${b.updated_by_name}` : ''}</> : '—'}</td>
       </tr>
       {open && (
