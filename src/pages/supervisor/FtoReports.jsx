@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
+import { reportRows, stockLookup } from '../../lib/ftoReport.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } from '../../components/ui.jsx';
 
 // Supervisors: on-hand counts and notes FTOs sent from stations. Accept saves the lines as a
@@ -10,6 +11,14 @@ import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } 
 export default function FtoReports() {
   const [view, setView] = useState('open');
   const list = useAsync(() => rpc('fto_reports_list', { p_status: view === 'open' ? 'open' : null }), `fto-reports-${view}`);
+  // Today's on-hand and PAR beside each sent number (waiting reports only: reviewed ones changed stock since).
+  // One call per station (all stations at once is cut off at 1000 rows).
+  const openIds = view === 'open' ? [...new Set((list.data || []).filter((r) => r.lines.length).map((r) => r.location_id))].sort() : [];
+  const stock = useAsync(
+    () => Promise.all(openIds.map((id) => rpc('stock_levels', { p_location: id }))).then((parts) => parts.flat()),
+    `fto-reports-stock-${openIds.join(',')}`,
+  );
+  const lookup = view === 'open' && stock.data ? stockLookup(stock.data) : null;
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -24,9 +33,12 @@ export default function FtoReports() {
       await rpc('review_fto_report', { p_id: pending.report.id, p_action: pending.action, p_note: null });
       setMsg(pending.action === 'accept'
         ? `Saved as a count for ${pending.report.location_name}.`
-        : `Report from ${pending.report.submitted_by_name} marked done. Stock unchanged.`);
+        : pending.report.lines.length
+          ? `Report from ${pending.report.submitted_by_name} dismissed. Stock unchanged.`
+          : `Note from ${pending.report.submitted_by_name} marked read.`);
       setPending(null);
       list.reload();
+      stock.reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -47,16 +59,20 @@ export default function FtoReports() {
       {list.error && <Notice kind="error">{list.error}</Notice>}
       {list.loading && !list.data ? <Loading /> : rows.length === 0 ? (
         <EmptyState title={view === 'open' ? 'No reports waiting' : 'No reviewed reports yet'}>
-          {view === 'open' ? 'When an FTO sends a station report, it shows here.' : 'Accepted and dismissed reports show here.'}
+          {view === 'open' ? 'When an FTO sends a station report, it shows here.' : 'Accepted, dismissed and read reports show here.'}
         </EmptyState>
       ) : rows.map((r) => {
         const counts = r.lines.length;
+        const noteOnly = counts === 0;
+        const lines = reportRows(r, lookup);
+        const offCount = lines.filter((l) => l.off).length;
+        const doneLabel = r.status === 'accepted' ? 'Accepted' : noteOnly ? 'Read' : 'Dismissed';
         const full = r.items_total != null && counts >= r.items_total;
         return (
           <article key={r.id} className="card stack-sm">
             <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
               <h2 className="section-title"><Link to={`/stations/${r.location_id}`}>{r.location_name}</Link></h2>
-              {r.status !== 'open' && <Badge kind={r.status === 'accepted' ? 'ok' : 'neutral'}>{r.status === 'accepted' ? 'Accepted' : 'Dismissed'}</Badge>}
+              {r.status !== 'open' && <Badge kind={r.status === 'accepted' ? 'ok' : 'neutral'}>{doneLabel}</Badge>}
             </div>
             <p className="small">
               From <strong>{r.submitted_by_name}</strong>{r.submitted_by_badge ? ` (${r.submitted_by_badge})` : ''} · sent <strong>{formatDateTime(r.submitted_at)}</strong>
@@ -66,19 +82,29 @@ export default function FtoReports() {
             </p>}
             {counts === 0 && <p className="muted small">Note only, no counts.</p>}
             {r.note && <blockquote className="card small" style={{ margin: 0 }}>{r.note}</blockquote>}
-            {r.lines.length > 0 && (
-              <details open={r.lines.length <= 8}>
-                <summary className="small">Items ({r.lines.length})</summary>
+            {offCount > 0 && (
+              <Notice kind="warn">{offCount === 1 ? '1 number looks' : `${offCount} numbers look`} far above PAR and today’s on-hand (marked “check”). Ask the FTO before accepting.</Notice>
+            )}
+            {lines.length > 0 && (
+              <details open={lines.length <= 8 || offCount > 0}>
+                <summary className="small">Items ({lines.length})</summary>
                 <table className="table small">
-                  <thead><tr><th>Item</th><th className="num">On hand</th></tr></thead>
-                  <tbody>{r.lines.map((l) => (
-                    <tr key={l.item_id}><td>{l.item_name}</td><td className="num">{l.count}</td></tr>
+                  <thead><tr>
+                    <th>Item</th><th className="num">{lookup ? 'Sent' : 'On hand'}</th>
+                    {lookup && <><th className="num">Now</th><th className="num">PAR</th></>}
+                  </tr></thead>
+                  <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => (
+                    <tr key={l.item_id} className={l.off ? 'row-warn' : undefined}>
+                      <td>{l.item_name}{l.off && <> <Badge kind="warn">check</Badge></>}</td>
+                      <td className="num">{l.count.toLocaleString()}</td>
+                      {lookup && <><td className="num muted">{l.now ?? '–'}</td><td className="num muted">{l.par ?? '–'}</td></>}
+                    </tr>
                   ))}</tbody>
                 </table>
               </details>
             )}
             {r.status !== 'open' && (
-              <p className="muted small">{r.status === 'accepted' ? 'Accepted' : 'Dismissed'} by {r.reviewed_by_name || 'a supervisor'} · {formatDateTime(r.reviewed_at)}</p>
+              <p className="muted small">{doneLabel} by {r.reviewed_by_name || 'a supervisor'} · {formatDateTime(r.reviewed_at)}</p>
             )}
             {r.status === 'open' && (
               <div className="row-wrap">
