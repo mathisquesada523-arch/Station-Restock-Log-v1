@@ -2,8 +2,15 @@
 -- 1. Registration and inspection can be marked MISSING on the Key dates page, like the
 --    insurance card. Stored as value_bool = false with no month.
 -- 2. New unit kit dates: Narcan (2), Oral Glucose (1) and (2), Aspirin.
--- submit_eom_check is re-created from 20261219000200; only the kit key list and the two
--- date columns in the eom_dates insert change.
+-- 3. New kit piece 'unitized' (the whole Unitized items set: AED, Getac, red bag, ...).
+-- submit_eom_check is re-created from 20261219000200; only the piece lists, the kit key
+-- list and the two date columns in the eom_dates insert change.
+alter table public.eom_checks drop constraint eom_checks_piece_check;
+alter table public.eom_checks add constraint eom_checks_piece_check check (piece in
+  ('unitized', 'oxygen_bag', 'jump_bag', 'driver_ext', 'driver_int', 'passenger_ext', 'passenger_int'));
+alter table public.eom_checks drop constraint eom_checks_check;
+alter table public.eom_checks add constraint eom_checks_check check (
+  case when piece in ('unitized', 'oxygen_bag', 'jump_bag') then kit_id is not null else vehicle_id is not null end);
 alter table public.eom_dates drop constraint eom_dates_key_check;
 alter table public.eom_dates add constraint eom_dates_key_check check (key in (
   'registration', 'inspection', 'insurance_card', 'ob_kit',
@@ -22,7 +29,7 @@ declare
   v_badge text := left(btrim(coalesce(p_badge, '')), 20);
   v_device text := nullif(left(btrim(coalesce(p_device_label, '')), 300), '');
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
-  v_kit_piece boolean := p_piece in ('oxygen_bag', 'jump_bag');
+  v_kit_piece boolean := p_piece in ('unitized', 'oxygen_bag', 'jump_bag');
   v_id uuid;
   v_x jsonb;
   v_ok boolean := true;
@@ -54,7 +61,7 @@ begin
     raise exception 'Badge % is not on the active roster. Check the number or ask a supervisor.', v_badge;
   end if;
 
-  if p_piece is null or p_piece not in ('oxygen_bag', 'jump_bag', 'driver_ext', 'driver_int', 'passenger_ext', 'passenger_int') then
+  if p_piece is null or p_piece not in ('unitized', 'oxygen_bag', 'jump_bag', 'driver_ext', 'driver_int', 'passenger_ext', 'passenger_int') then
     raise exception 'Pick what you checked.';
   end if;
   if p_vehicle_id is null and p_kit_id is null then raise exception 'Pick a vehicle or a unit kit.'; end if;

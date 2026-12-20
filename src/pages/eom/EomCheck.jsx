@@ -100,6 +100,8 @@ export default function EomCheck() {
   const datesDoneFor = (vid, kid) => (!vid || vid === NONE || datesSet(VEHICLE_DATES, 'vehicle_id', vid))
     && (!kid || kid === NONE || datesSet(KIT_DATES, 'kit_id', kid));
   const skipDates = datesDoneFor(vehicleId, kitId);
+  // Dates asked inside one piece's check (shown under its section).
+  const pieceDefs = (pk) => [...(vehicle ? VEHICLE_DATES : []), ...(kit ? KIT_DATES : [])].filter((def) => def.piece === pk);
 
   const whoBar = (
     <div className="who-bar">
@@ -275,8 +277,8 @@ export default function EomCheck() {
   if (step === 'dates') {
     const groups = [];
     if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES.filter((def) => !def.piece) });
-    if (kit) groups.push({ title: `${kit.label}: unitized items`, defs: KIT_DATES });
-    const pieceKeys = new Set(VEHICLE_DATES.filter((def) => def.piece).map((def) => def.key));
+    if (kit && KIT_DATES.some((def) => !def.piece)) groups.push({ title: `${kit.label}: unitized items`, defs: KIT_DATES.filter((def) => !def.piece) });
+    const pieceKeys = new Set([...VEHICLE_DATES, ...KIT_DATES].filter((def) => def.piece).map((def) => def.key));
     const bad = Object.entries(dateText).filter(([k, t]) => !pieceKeys.has(k) && parseMonthText(t) === null);
     const next = () => {
       const byVehicle = { ...(pair.byVehicle || {}) };
@@ -359,8 +361,7 @@ export default function EomCheck() {
     if (f.outcome === 'replaced' && !f.from) out.push(`Pick the station the ${f.item.trim() ? `${f.item.trim()} ` : ''}replacement came from, or choose Not replaced.`);
     return out;
   }));
-  const badPieceDate = vehicle && VEHICLE_DATES.some((def) => def.piece && pieces.includes(def.piece)
-    && parseMonthText(dateText[def.key] ?? '') === null);
+  const badPieceDate = pieces.some((pk) => pieceDefs(pk).some((def) => parseMonthText(dateText[def.key] ?? '') === null));
   const badFinding = findingProblems.length > 0 || badPieceDate;
 
   const setFinding = (pk, i, patch) => setFindings((s) => ({ ...s, [pk]: s[pk].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
@@ -372,9 +373,9 @@ export default function EomCheck() {
     setError(null);
     const dates = skipDates ? []
       : [...(vehicle ? datesPayload(VEHICLE_DATES.filter((def) => !def.piece), dateValues) : []),
-        ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
-    // Dates asked inside a piece (OB kit in Driver side interior) go with that piece.
-    const pieceDates = (pk) => (vehicle ? datesPayload(VEHICLE_DATES.filter((def) => def.piece === pk), dateValues) : []);
+        ...(kit ? datesPayload(KIT_DATES.filter((def) => !def.piece), dateValues) : [])];
+    // Dates asked inside a piece (OB kit, medications, AED pads) go with that piece.
+    const pieceDates = (pk) => datesPayload(pieceDefs(pk), dateValues);
     const nextIds = { ...ids };
     try {
       let first = true;
@@ -452,7 +453,7 @@ export default function EomCheck() {
                         if (!(findings[pk] || []).length) addFinding(pk);
                       }}>Found something</button>
                   </div>
-                  {vehicle && VEHICLE_DATES.filter((def) => def.piece === pk).map((def) => monthRow(def, Boolean(sent[pk])))}
+                  {pieceDefs(pk).filter((def) => def.section === s.key).map((def) => monthRow(def, Boolean(sent[pk])))}
                 </div>
               );
             })}
@@ -511,7 +512,7 @@ export default function EomCheck() {
       {error && <Notice kind="error">{error}</Notice>}
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
       {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
-      {badPieceDate && <p className="small text-danger">OB kit exp: use MM/YY, like 6/27.</p>}
+      {badPieceDate && <p className="small text-danger">A date is not in MM/YY. Type it like 6/27, or leave it blank.</p>}
       <div className="row-wrap">
         <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('progress')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>

@@ -8,7 +8,7 @@ const at = (iso) => new Date(iso);
 
 describe('EOM helpers', () => {
   test('six pieces, each with at least one section', () => {
-    expect(PIECES.map((p) => p.key)).toEqual(['oxygen_bag', 'jump_bag', 'driver_ext', 'driver_int', 'passenger_ext', 'passenger_int']);
+    expect(PIECES.map((p) => p.key)).toEqual(['unitized', 'oxygen_bag', 'jump_bag', 'driver_ext', 'driver_int', 'passenger_ext', 'passenger_int']);
     for (const p of PIECES) expect(SECTIONS[p.key].length).toBeGreaterThan(0);
   });
 
@@ -119,7 +119,7 @@ describe('EOM print summary', () => {
 
   test('kit: bag pieces only, its findings and review', () => {
     const s = summaryFor(board, 'kit', { id: 'k1' });
-    expect(s.total).toBe(2);
+    expect(s.total).toBe(3);
     expect(s.done).toBe(1);
     expect(s.findings.map((f) => f.id)).toEqual(['f1']);
     expect(s.dates.find((d) => d.key === 'narcan').tone).toBe('soon');

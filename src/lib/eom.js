@@ -3,6 +3,8 @@
 // `ui: true` = part of the unit kit (only on trucks running as a unit).
 
 export const PIECES = [
+  // The whole unitized items set (owner, Dec 20). No fixed shift: done any time on the 25th.
+  { key: 'unitized', label: 'Unitized items', shift: '25th, any shift', day: null, night: null, kit: true },
   { key: 'oxygen_bag', label: 'Oxygen bag', shift: '25th Day', day: 25, night: false, kit: true },
   { key: 'jump_bag', label: 'Jump bag', shift: '25th Night', day: 25, night: true, kit: true },
   { key: 'driver_ext', label: 'Driver side exterior', shift: '26th Day', day: 26, night: false, kit: false },
@@ -45,6 +47,12 @@ export const SECTIONS = {
       'Pocket 4: NPA set (20-36), Water Soluble Lube x8', 'Top pouch: Bulb Syringe, Nebulizer, Nebulizer Mask'] },
     { key: 'exterior', title: 'Bag exterior', items: ['Large pocket: Adult BVM, Pediatric/Infant BVM', 'Small pocket: Large CPAP'] },
   ],
+  unitized: [
+    { key: 'equipment', title: 'Equipment', items: ['AED', 'Getac with charger', 'Portable Suction with charger', 'BCON Bag',
+      'Pry Bar, or Axe and Halligan', 'Laminated unitized item sheet', 'Jump bag', 'Oxygen bag'] },
+    { key: 'red_bag', title: 'Red bag', items: ['Turnout Coats x2', 'Helmets x2', 'Extrication Goggles x2',
+      'Extrication Gloves x2 pair'] },
+  ],
   jump_bag: [
     { key: 'main', title: 'Main compartment', items: ['A1 Tourniquet x1', 'A2 Tape x2', 'A3 Saline x1', 'A4 Cravat x4',
       'B1 SAM Splint x1, Biohazard Bag x2', 'B2 Roller Gauze x4', 'B3 Adhesive Bandages x15, Emesis Bags x2',
@@ -76,21 +84,23 @@ export const VEHICLE_DATES = [
   { key: 'inspection', label: 'Inspection exp', hint: 'Windshield sticker, bottom left', canMiss: true },
   { key: 'insurance_card', label: 'Insurance card in glove box', bool: true },
   // Asked inside the Driver side interior check (Cabinet 6), not on the Key dates page.
-  { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int' },
+  { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int', section: 'interior' },
 ];
+// Asked inside the piece they live in: medications in the Jump bag (Pocket 1), AED pads in
+// Unitized items (on the AED). Nothing for unitized items is left on the Key dates page.
 export const KIT_DATES = [
-  { key: 'narcan', label: 'Narcan (1)' },
-  { key: 'narcan_2', label: 'Narcan (2)' },
-  { key: 'epi_adult', label: 'Epi Pen (Adult)' },
-  { key: 'epi_pedi', label: 'Epi Pen (Pediatric)' },
-  { key: 'albuterol', label: 'Albuterol' },
-  { key: 'glucose_1', label: 'Oral Glucose (1)' },
-  { key: 'glucose_2', label: 'Oral Glucose (2)' },
-  { key: 'aspirin', label: 'Aspirin' },
-  { key: 'leave_behind', label: 'Narcan Leave Behind Kit' },
-  { key: 'aed_pads_1', label: 'AED pads (on the AED)' },
-  { key: 'aed_pads_2', label: 'AED pads (adult spare)' },
-  { key: 'aed_pads_3', label: 'AED pads (pediatric)' },
+  { key: 'narcan', label: 'Narcan (1)', piece: 'jump_bag', section: 'meds' },
+  { key: 'narcan_2', label: 'Narcan (2)', piece: 'jump_bag', section: 'meds' },
+  { key: 'epi_adult', label: 'Epi Pen (Adult)', piece: 'jump_bag', section: 'meds' },
+  { key: 'epi_pedi', label: 'Epi Pen (Pediatric)', piece: 'jump_bag', section: 'meds' },
+  { key: 'albuterol', label: 'Albuterol', piece: 'jump_bag', section: 'meds' },
+  { key: 'glucose_1', label: 'Oral Glucose (1)', piece: 'jump_bag', section: 'meds' },
+  { key: 'glucose_2', label: 'Oral Glucose (2)', piece: 'jump_bag', section: 'meds' },
+  { key: 'aspirin', label: 'Aspirin', piece: 'jump_bag', section: 'meds' },
+  { key: 'leave_behind', label: 'Narcan Leave Behind Kit', piece: 'jump_bag', section: 'meds' },
+  { key: 'aed_pads_1', label: 'AED pads (on the AED)', piece: 'unitized', section: 'equipment' },
+  { key: 'aed_pads_2', label: 'AED pads (adult spare)', piece: 'unitized', section: 'equipment' },
+  { key: 'aed_pads_3', label: 'AED pads (pediatric)', piece: 'unitized', section: 'equipment' },
 ];
 export const DATE_LABEL = Object.fromEntries([...VEHICLE_DATES, ...KIT_DATES].map((d) => [d.key, d.label]));
 

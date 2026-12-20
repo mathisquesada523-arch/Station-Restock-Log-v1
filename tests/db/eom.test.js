@@ -82,6 +82,15 @@ describe('crew sends pieces with a badge', () => {
     expect(b.dates.find((d) => d.key === 'insurance_card')).toMatchObject({ value_bool: true, vehicle_id: vehicle('SO-60') });
   });
 
+  test('unitized items piece needs a kit and saves AED pad dates', async () => {
+    expect((await send(ANON, 'unitized', vehicle('SO-86'), null)).error).toMatch(/kit/);
+    const r = await send(ANON, 'unitized', null, kit('MS122'), { dates: [{ key: 'aed_pads_2', month: '2027-08' }] });
+    expect(r.error).toBeUndefined();
+    const b = await loadBoard();
+    expect(b.checks.find((c) => c.piece === 'unitized' && c.kit_id === kit('MS122'))).toBeDefined();
+    expect(b.dates.find((d) => d.key === 'aed_pads_2' && d.kit_id === kit('MS122')).value_month).toBe('2027-08-01');
+  });
+
   test('registration and inspection can be marked missing (no month)', async () => {
     const dates = [{ key: 'registration', present: false }, { key: 'inspection', present: false, month: '2027-01' }];
     const r = await send(ANON, 'passenger_ext', vehicle('SO-87'), null, { dates });

@@ -70,10 +70,10 @@ export default function Eom() {
   const piecesDone = (pieces, field, id) => pieces.filter((p) => cellStatus(b.checks, p.key, field, id, false).status === 'done').length;
 
   const vehiclesDone = vehicles.filter((v) => !v.in_service || piecesDone(VEHICLE_PIECES, 'vehicle_id', v.id) === 4).length;
-  const kitsDone = kits.filter((k) => piecesDone(KIT_PIECES, 'kit_id', k.id) === 2).length;
+  const kitsDone = kits.filter((k) => piecesDone(KIT_PIECES, 'kit_id', k.id) === KIT_PIECES.length).length;
   const overdue = pastDue
     ? vehicles.filter((v) => v.in_service).reduce((s, v) => s + 4 - piecesDone(VEHICLE_PIECES, 'vehicle_id', v.id), 0)
-      + kits.reduce((s, k) => s + 2 - piecesDone(KIT_PIECES, 'kit_id', k.id), 0)
+      + kits.reduce((s, k) => s + KIT_PIECES.length - piecesDone(KIT_PIECES, 'kit_id', k.id), 0)
     : 0;
   const expiring = expiringList(b, labelOf);
   const supItems = b.findings.filter((f) => f.needs_supervisor);
