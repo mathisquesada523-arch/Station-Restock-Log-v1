@@ -218,10 +218,15 @@ export default function UsageLog({ requireBadge = false }) {
             <h1>Which station?</h1>
             <p className="muted">Pick the station you took supplies from.</p>
           </div>
-          <div className="page-header-actions">
-            <Link to="/eom" className="btn"><CalendarCheck size={18} aria-hidden /> EOM check</Link>
-          </div>
         </div>
+        <Link to="/eom" className="eom-callout">
+          <span className="eom-callout-icon" aria-hidden><CalendarCheck size={22} /></span>
+          <span className="eom-callout-text">
+            <strong>End of month check (EOM)</strong>
+            <span>Checking a vehicle or unit kit? Start here.</span>
+          </span>
+          <ChevronRight size={20} aria-hidden />
+        </Link>
         {[...byRegion.entries()].map(([region, list]) => (
           <section key={region} className="stack">
             <h2 className="section-title">{region}</h2>
