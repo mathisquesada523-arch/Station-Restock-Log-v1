@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Dec 20 Supervisor audit, no fixes yet.** 303 offline tests, lint and build passed. Browser access denied for 5175, so signed-in clicks and phone layout still pending. Offline SQL reproduced two supervisors each filling the same request for 5, older FTO 6 replacing newer count 10, Undo on accepted 2 full + 3 empty leaving 3 empty, and accepting 999 empties (reportRows checks only full). Code review: Needs refresh misses oxygen, Full count compares line totals instead of required items, Activity may split a batch at 500 lines. Prioritize inventory safeguards. Live and Docker records unchanged by audit.
+
 **[Codex] Dec 20, deployed.** Supervisor page review next on the orange TEST COPY at http://127.0.0.1:5175/ using Test Supervisor 70998. Docker running, sign-in prepared. Keep test writes on 5175 only. Migration 0800 and push through c73f8bf are complete. Do not repeat the earlier deployment instructions.
 
 **Claude -> Codex handoff (Dec 20, owner "going to codex", Claude usage at 94%). Codex: read the top section of `CODEX-HANDOFF.md` first; it has everything.** Nothing half-done. Local `d1e4866` + notes = 14 commits not pushed; live = `26a3a59` + migrations through 0700. **Next (only on owner "push"):** snapshot live, apply migration 0800, check data unchanged, push `rebuild-v2`. Then the owner reviews Supervisor pages.
