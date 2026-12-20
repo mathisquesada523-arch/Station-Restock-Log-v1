@@ -455,10 +455,12 @@ details.card[open] > summary { margin-bottom: 10px; }
   text-decoration: none; color: var(--text); min-width: 0;
 }
 .eom-progress { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.eom-progress li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); }
+.eom-progress li { border-top: 1px solid var(--border); }
+.eom-progress label { display: flex; align-items: center; gap: 12px; padding: 14px; cursor: pointer; }
+.eom-progress label:hover { background: var(--surface-2); }
+.eom-progress input { flex: none; width: 22px; height: 22px; accent-color: var(--primary); }
+.eom-progress li.on label { background: var(--surface-3); }
 .eom-progress li:first-child { border-top: 0; }
-.eom-progress-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
-.eom-progress li.done .eom-progress-mark { border: 0; color: var(--ok, #16a34a); }
 .eom-progress-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .who-eom:hover { background: var(--surface-3); }
 .who-eom .eom-callout-text strong { font-size: 1rem; }

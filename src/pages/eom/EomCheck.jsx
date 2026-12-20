@@ -34,7 +34,7 @@ export default function EomCheck() {
   const pair = readLocal(PAIR_KEY, {});
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
   const [kitId, setKitId] = useState(null);
-  const [step, setStep] = useState('vehicle'); // vehicle, kit, progress, dates, pieces, check, done
+  const [step, setStep] = useState('vehicle'); // vehicle, kit, progress (pick pieces), dates, check, done
   const [dateValues, setDateValues] = useState({});
   const [dateText, setDateText] = useState({});
   const [pieces, setPieces] = useState([]);
@@ -93,8 +93,6 @@ export default function EomCheck() {
   if (!d) return <Notice kind="error" title="Could not load">{data.error}</Notice>;
 
   const board = d.board;
-  const doneFor = (piece) => board.checks.some((c) => c.piece === piece.key
-    && (piece.kit ? c.kit_id === kitId : c.vehicle_id === vehicleId));
   const available = PIECES.filter((p) => (p.kit ? kit : vehicle));
   const latest = (field, id, key) => board.dates.find((x) => x[field] === id && x.key === key);
 
@@ -182,37 +180,45 @@ export default function EomCheck() {
     );
   }
 
-  // ---------- step: what is already done this month for this vehicle + kit
+  // ---------- step: what is done this month for this vehicle + kit; pick what you are checking
   if (step === 'progress') {
     const now = currentShiftPiece(new Date(), board.timezone);
     const lastCheck = (p) => [...board.checks].reverse().find((c) => c.piece === p.key
       && (p.kit ? c.kit_id === kitId : c.vehicle_id === vehicleId));
     const done = available.filter((p) => lastCheck(p)).length;
+    const toggle = (k) => setPieces((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
     return (
       <div className="stack narrow">
         {whoBar}
-        <h1>This month so far</h1>
-        <p className="muted">{done} of {available.length} pieces done for {[vehicle?.label, kit?.label].filter(Boolean).join(' + ')}.</p>
+        <h1>What are you checking?</h1>
+        <p className="muted">
+          {done} of {available.length} pieces done this month for {[vehicle?.label, kit?.label].filter(Boolean).join(' + ')}.
+          Tap the piece you are checking (more than one is fine).
+        </p>
         <ul className="plain-list eom-progress">
           {available.map((p) => {
             const c = lastCheck(p);
+            const on = pieces.includes(p.key);
             return (
-              <li key={p.key} className={c ? 'done' : undefined}>
-                <span className="eom-progress-mark" aria-hidden>{c ? <CircleCheck size={20} /> : null}</span>
-                <span className="eom-progress-text">
-                  <strong>{p.label}</strong>
-                  <span className="tiny muted">
-                    {c ? `Done ${formatDateTime(c.submitted_at)} · badge ${c.badge}` : `Not done yet · usually ${p.shift}`}
+              <li key={p.key} className={[c ? 'done' : '', on ? 'on' : ''].join(' ').trim() || undefined}>
+                <label>
+                  <input type="checkbox" checked={on} onChange={() => toggle(p.key)} />
+                  <span className="eom-progress-text">
+                    <strong>{p.label}</strong>
+                    <span className="tiny muted">
+                      {c ? `Done ${formatDateTime(c.submitted_at)} · badge ${c.badge}` : `Not done yet · usually ${p.shift}`}
+                    </span>
                   </span>
-                </span>
-                {c ? <Badge kind="ok">Done</Badge> : p.key === now ? <Badge kind="accent">This shift</Badge> : <Badge>Waiting</Badge>}
+                  {c ? <Badge kind="ok"><CircleCheck size={14} aria-hidden /> Done</Badge>
+                    : p.key === now ? <Badge kind="accent">This shift</Badge> : <Badge>Waiting</Badge>}
+                </label>
               </li>
             );
           })}
         </ul>
         <div className="row-wrap">
           <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
-          <button type="button" className="btn btn-primary" onClick={() => setStep('dates')}>
+          <button type="button" className="btn btn-primary" disabled={pieces.length === 0} onClick={() => setStep('dates')}>
             Continue <ChevronRight size={18} aria-hidden />
           </button>
         </div>
@@ -230,7 +236,7 @@ export default function EomCheck() {
       const byVehicle = { ...(pair.byVehicle || {}) };
       if (vehicle) byVehicle[vehicle.id] = kit?.id ?? NONE;
       writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null, byVehicle });
-      setStep('pieces');
+      setStep('check');
     };
     return (
       <div className="stack narrow">
@@ -282,40 +288,6 @@ export default function EomCheck() {
           <button type="button" className="btn" onClick={() => setStep('progress')}>Back</button>
           <button type="button" className="btn btn-primary" disabled={bad.length > 0} onClick={next}>
             Next <ChevronRight size={18} aria-hidden />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ---------- step: which pieces
-  if (step === 'pieces') {
-    const now = currentShiftPiece(new Date(), board.timezone);
-    const toggle = (k) => setPieces((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-    return (
-      <div className="stack narrow">
-        {whoBar}
-        <h1>What are you checking?</h1>
-        <p className="muted">Pick one or more. Doing an extra piece, or all of them, is fine.</p>
-        <ul className="plain-list stack-xs">
-          {available.map((p) => (
-            <li key={p.key}>
-              <label className="eom-piece">
-                <input type="checkbox" checked={pieces.includes(p.key)} onChange={() => toggle(p.key)} />
-                <span>
-                  <strong>{p.label}</strong>
-                  <span className="tiny muted"> · usually {p.shift}</span>
-                  {p.key === now && <> <Badge kind="accent">This shift</Badge></>}
-                  {doneFor(p) && <> <Badge kind="ok">Done this month</Badge></>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <div className="row-wrap">
-          <button type="button" className="btn" onClick={() => setStep('dates')}>Back</button>
-          <button type="button" className="btn btn-primary" disabled={pieces.length === 0} onClick={() => setStep('check')}>
-            Start <ChevronRight size={18} aria-hidden />
           </button>
         </div>
       </div>
@@ -505,7 +477,7 @@ export default function EomCheck() {
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
       {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
       <div className="row-wrap">
-        <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('pieces')}>Back</button>
+        <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('dates')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>
           {busy ? 'Saving…' : 'Save check'}
         </button>
