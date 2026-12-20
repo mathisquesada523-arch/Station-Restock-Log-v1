@@ -9,6 +9,9 @@ import { Notice } from './ui.jsx';
 import { navGroups } from '../lib/nav.js';
 
 
+// Set by `npm run dev:test` (.env.testcopy.local): the app is on the local test database.
+const TEST_COPY = import.meta.env.VITE_TEST_COPY === '1';
+
 const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'Admin', director: 'Director' };
 const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const jobTitle = (p) => p.position || ROLE_LABEL[p.role] || p.role;
@@ -41,6 +44,9 @@ export default function AppShell() {
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
+      {TEST_COPY && (
+        <div className="testcopy-banner" role="note">TEST COPY: nothing here changes the live app</div>
+      )}
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand" aria-label="EMS supply log home">

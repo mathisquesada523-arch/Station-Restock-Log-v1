@@ -30,3 +30,8 @@ dist-ssr
 backups/
 exports/
 !.env.example
+
+# Local test copy: data copied from live (names, badges, counts). Never commit.
+supabase/testcopy/
+supabase/.branches/
+supabase/.temp/

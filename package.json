@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "testcopy:reset": "node scripts/testcopy-reset.mjs",
+    "testcopy:snapshot": "supabase db dump --linked --data-only --schema public --use-copy -x public.test_login -x public.badge_pins -x public.submission_guard -x public.config_changes -f supabase/testcopy/live-data.sql",
+    "dev:test": "vite --mode testcopy --host 127.0.0.1 --port 5175 --strictPort",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
