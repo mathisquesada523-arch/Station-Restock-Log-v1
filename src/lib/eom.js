@@ -79,14 +79,18 @@ export const VEHICLE_DATES = [
   { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int' },
 ];
 export const KIT_DATES = [
-  { key: 'narcan', label: 'Narcan' },
+  { key: 'narcan', label: 'Narcan (1)' },
+  { key: 'narcan_2', label: 'Narcan (2)' },
   { key: 'epi_adult', label: 'Epi Pen (Adult)' },
   { key: 'epi_pedi', label: 'Epi Pen (Pediatric)' },
   { key: 'albuterol', label: 'Albuterol' },
+  { key: 'glucose_1', label: 'Oral Glucose (1)' },
+  { key: 'glucose_2', label: 'Oral Glucose (2)' },
+  { key: 'aspirin', label: 'Aspirin' },
   { key: 'leave_behind', label: 'Narcan Leave Behind Kit' },
   { key: 'aed_pads_1', label: 'AED pads (on the AED)' },
-  { key: 'aed_pads_2', label: 'AED pads (spare 1)' },
-  { key: 'aed_pads_3', label: 'AED pads (spare 2)' },
+  { key: 'aed_pads_2', label: 'AED pads (adult spare)' },
+  { key: 'aed_pads_3', label: 'AED pads (pediatric spare)' },
 ];
 export const DATE_LABEL = Object.fromEntries([...VEHICLE_DATES, ...KIT_DATES].map((d) => [d.key, d.label]));
 

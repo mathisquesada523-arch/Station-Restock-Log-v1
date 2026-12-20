@@ -1,6 +1,15 @@
--- EOM (Dec 20, 2026, owner): registration and inspection can be marked MISSING on the
--- Key dates page, like the insurance card. Stored as value_bool = false with no month.
--- Only change from 20261219000200: the two date columns in the eom_dates insert.
+-- EOM key dates (Dec 20, 2026, owner):
+-- 1. Registration and inspection can be marked MISSING on the Key dates page, like the
+--    insurance card. Stored as value_bool = false with no month.
+-- 2. New unit kit dates: Narcan (2), Oral Glucose (1) and (2), Aspirin.
+-- submit_eom_check is re-created from 20261219000200; only the kit key list and the two
+-- date columns in the eom_dates insert change.
+alter table public.eom_dates drop constraint eom_dates_key_check;
+alter table public.eom_dates add constraint eom_dates_key_check check (key in (
+  'registration', 'inspection', 'insurance_card', 'ob_kit',
+  'narcan', 'narcan_2', 'epi_adult', 'epi_pedi', 'albuterol', 'glucose_1', 'glucose_2', 'aspirin',
+  'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3'));
+
 create or replace function public.submit_eom_check(
   p_badge text, p_piece text, p_vehicle_id uuid, p_kit_id uuid,
   p_sections jsonb, p_findings jsonb default '[]'::jsonb, p_dates jsonb default '[]'::jsonb,
@@ -31,7 +40,8 @@ declare
   v_used int := 0;
   v_dates int := 0;
   v_vehicle_keys text[] := array['registration', 'inspection', 'insurance_card', 'ob_kit'];
-  v_kit_keys text[] := array['narcan', 'epi_adult', 'epi_pedi', 'albuterol', 'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3'];
+  v_kit_keys text[] := array['narcan', 'narcan_2', 'epi_adult', 'epi_pedi', 'albuterol', 'glucose_1', 'glucose_2',
+    'aspirin', 'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3'];
 begin
   if p_client_submission_id is null or char_length(p_client_submission_id) not between 8 and 80 then
     raise exception 'Missing submission id. Reload the page and try again.';

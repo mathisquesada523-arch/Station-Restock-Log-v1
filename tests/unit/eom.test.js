@@ -74,7 +74,7 @@ describe('EOM helpers', () => {
     const rows = expiringList(board, (r) => (r.kit_id ? 'MS321' : 'SO-60'));
     expect(rows.map((r) => [r.target, r.item, r.tone])).toEqual([
       ['SO-60', 'Tape', 'now'],
-      ['MS321', 'Narcan', 'soon'],
+      ['MS321', 'Narcan (1)', 'soon'],
     ]);
   });
 

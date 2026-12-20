@@ -41,19 +41,20 @@ describe('EMT (badge, no sign-in)', () => {
     expect(b.checks.filter((c) => c.kit_id === kit('MS111'))).toHaveLength(2);
   });
 
-  test('all 12 key dates in one go (kit piece with its truck) are saved', async () => {
+  test('all 16 key dates in one go (kit piece with its truck) are saved', async () => {
     const dates = [
       { key: 'registration', month: '2027-06' }, { key: 'inspection', month: '2027-01' },
       { key: 'insurance_card', present: false }, { key: 'ob_kit', month: '2026-12' },
-      ...['narcan', 'epi_adult', 'epi_pedi', 'albuterol', 'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3']
+      ...['narcan', 'narcan_2', 'epi_adult', 'epi_pedi', 'albuterol', 'glucose_1', 'glucose_2', 'aspirin',
+        'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3']
         .map((key) => ({ key, month: '2027-02' })),
     ];
     const r = await send(ANON, 'jump_bag', vehicle('SO-51'), kit('MS121'), { dates });
     expect(r.error).toBeUndefined();
-    expect(r.value.dates).toBe(12);
+    expect(r.value.dates).toBe(16);
     const b = await loadBoard();
     expect(b.dates.filter((d) => d.vehicle_id === vehicle('SO-51'))).toHaveLength(4);
-    expect(b.dates.filter((d) => d.kit_id === kit('MS121'))).toHaveLength(8);
+    expect(b.dates.filter((d) => d.kit_id === kit('MS121'))).toHaveLength(12);
     expect(b.dates.find((d) => d.key === 'insurance_card' && d.vehicle_id === vehicle('SO-51')).value_bool).toBe(false);
   });
 
