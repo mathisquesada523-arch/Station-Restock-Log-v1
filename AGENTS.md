@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 20 (save):** nothing half-done; everything LIVE on the test site at `8b7fd52` (FTO Your last count, no Last restocked for FTOs, collapsible categories on long pages, minus at 0 clears, FTOs no Add, migrations 0400/0500 applied). **Next:** owner continues the FTO page review on the test site or localhost (`.claude/launch.json` runs the dev server; port 5174 if 5173 is busy), then Supervisor pages.
+
 **LIVE (Dec 20, owner "Apply and push"):** migrations 0400 `v2_my_home_count` and 0500 `v2_add_supervisors_only` applied to `restock-v2` (batches 62 / events 1158, max 1338 / PAR 1119 / templates 4 / people 21 / items 175 / EOM 0 and on-hand md5 `7c99fcb2d8c4f5d53dfc14d5e1639639` identical before and after; anon cannot run either function), `rebuild-v2` pushed at `e4c36dc`; test site serves it (MyStock chunk has my_home_count), `main` site 200. **Next:** owner keeps reviewing FTO pages, then Supervisor.
 
 **Claude, Dec 20 (FTO review, back from Codex):** finished Codex's My station change for FTOs: "Your last count" (when they last sent a count for their home station, N of M items, Start count button) replaces Last counted, and FTOs no longer see the Last counted / Last restocked columns or the Last restocked row (owner); staff unchanged. Owner: FTOs see their own last count so they keep it up to date. Needs migration `20261220000400_v2_my_home_count.sql` (read-only function `my_home_count`), **not applied live**: until then FTOs see "Count history unavailable". 293 tests pass, lint clean. **Next:** owner reviews FTO pages on localhost; apply 0400 + push only with owner yes.
@@ -172,6 +174,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 20, 2026 (live, pushed `8b7fd52`): FTO My station shows Your last count (migration 0400) and hides Last counted/Last restocked; long item pages (count, Station report, Add, Restock, PAR, Supplies) use collapsible categories with green progress counts; minus at 0 clears a blank-allowed box; FTOs lose Add items in screens and DB (migration 0500).
 - [Codex] StockView uses crew category order, item counts and one open category at a time. Search shows matches directly. Checked FTO Station 31 on desktop and at 375px, including Below PAR. Fixed an intermittent offline PAR template test by excluding hub-only items and empty tanks from the station fixture. All 292 tests passed.
 
 - **Codex, Dec 20.** EOM resets drafts when the vehicle or unitized set changes. Each section owns its findings. All good clears only that section, and removing its final finding requires answering again. Crew receipt says Back to EOM, staff retain the board link. Supply review and bottle inputs open separately with bounded scrolling and visible labels. Browser retest passed for SO-50 to SO-51, MS111 to Event 1, two simultaneous findings, removing/correcting findings and mixed tanks at 320 and 375 px. Receipt links tested with offline React rendering for both permission paths. Lint, build and 292 tests passed. No live submissions.
