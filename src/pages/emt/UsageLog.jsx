@@ -212,6 +212,7 @@ export default function UsageLog({ requireBadge = false }) {
     return (
       <div className="stack-lg">
         <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
+          <HideTabs flag="setHideEomTab" />
           <Link to="/eom" className="who-eom">
             <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
             <span className="eom-callout-text">
@@ -363,12 +364,13 @@ function ItemList({ items, cart, setQty }) {
   );
 }
 
-// While mounted, tells the app shell to hide the top tabs (badge screen only).
-function HideTabs() {
-  const setBadgeScreen = useOutletContext()?.setBadgeScreen;
+// While mounted, tells the app shell to hide the top tabs (badge screen), or with
+// flag="setHideEomTab" only the EOM tab (station step, which has its own EOM link).
+function HideTabs({ flag = 'setBadgeScreen' }) {
+  const set = useOutletContext()?.[flag];
   useEffect(() => {
-    setBadgeScreen?.(true);
-    return () => setBadgeScreen?.(false);
-  }, [setBadgeScreen]);
+    set?.(true);
+    return () => set?.(false);
+  }, [set]);
   return null;
 }

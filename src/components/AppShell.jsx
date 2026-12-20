@@ -25,6 +25,8 @@ export default function AppShell() {
   const signedIn = status === 'signed_in';
   // The crew badge screen hides the tabs until a badge is entered (signed-out only).
   const [badgeScreen, setBadgeScreen] = useState(false);
+  // The crew station step shows its own EOM link, so it hides the EOM tab.
+  const [hideEomTab, setHideEomTab] = useState(false);
   const onCover = badgeScreen && !signedIn;
   const onSignIn = Boolean(useMatch('/signin'));
   const { crew, staff } = navGroups(can, signedIn);
@@ -87,7 +89,7 @@ export default function AppShell() {
         {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
           <div className="tabs-inner" ref={tabsRef}>
             <div className="tabs-crew">
-              {crew.map((n) => (
+              {crew.filter((n) => !(hideEomTab && n.to === '/eom')).map((n) => (
                 <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : n.to === '/eom' ? 'tab tab-eom' : 'tab')}>
                   {n.to === '/log' ? <ClipboardList size={18} aria-hidden /> : NAV_ICON[n.to] && <NavIcon to={n.to} />}
                   <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>
@@ -109,7 +111,7 @@ export default function AppShell() {
             Supply records are unavailable until this app is connected to its database.
           </Notice>
         )}
-        <Outlet context={{ setBadgeScreen }} />
+        <Outlet context={{ setBadgeScreen, setHideEomTab }} />
       </main>
     </div>
   );
