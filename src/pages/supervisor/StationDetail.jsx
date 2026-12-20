@@ -295,12 +295,12 @@ export default function StationDetail() {
 
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
-      <Modal open={askContinue} onClose={() => setAskContinue(false)} title="Continue count?"
+      <Modal open={askContinue} onClose={() => setAskContinue(false)} title="Edit count?"
         actions={<>
           <button type="button" className="btn" onClick={() => setAskContinue(false)}>No</button>
-          <button type="button" className="btn btn-primary" onClick={() => navigate(`/stations/${id}/count?continue=1`)}>Yes, continue</button>
+          <button type="button" className="btn btn-primary" onClick={() => navigate(`/stations/${id}/count?continue=1`)}>Yes, edit</button>
         </>}>
-        <p>Open the count from <strong>{loc?.last_count_at ? formatDateTime(loc.last_count_at) : ''}</strong>{loc?.last_count_by_name ? <> by <strong>{loc.last_count_by_name}</strong></> : null} with its numbers filled in. Count the items that were missed, fix any number, then press Save. Only new or changed numbers are saved.</p>
+        <p>Open a count with <strong>every item filled in</strong> with what should be there now (the last count{loc?.last_count_at ? <>, <strong>{formatDateTime(loc.last_count_at)}</strong>{loc?.last_count_by_name ? <> by <strong>{loc.last_count_by_name}</strong></> : null}</> : null}, minus crew use, plus restocks). Fix only the numbers that are different, then press Save. Only changed numbers are saved.</p>
       </Modal>
     </div>
   );

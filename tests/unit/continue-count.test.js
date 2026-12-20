@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { changedEntries, lastCountEntries, walkthroughLines } from '../../src/lib/walkthrough.js';
+import { changedEntries, lastCountEntries, onHandEntries, walkthroughLines } from '../../src/lib/walkthrough.js';
 
 const ev = (item_id, quantity, recorded_at, extra = {}) => ({ item_id, quantity, recorded_at, event_type: 'count', is_void: false, ...extra });
 
@@ -22,4 +22,20 @@ test('no counts: nothing filled in', () => {
 test('only new or changed numbers are saved', () => {
   const entries = { a: { count: 5, prev: 5 }, b: { count: 3, prev: 2 }, c: { count: 4 }, d: { count: 1, prev: 1, need: 2 } };
   expect(walkthroughLines(changedEntries(entries)).map((l) => l.item_id).sort()).toEqual(['b', 'c', 'd']);
+});
+
+test('edit count: every item filled with today\'s on-hand, expiry from the last count, below zero left blank', () => {
+  const rows = [
+    { item_id: 'a', on_hand: 4 },
+    { item_id: 'b', on_hand: 0 },
+    { item_id: 'c', on_hand: -2 },
+    { item_id: 'd', on_hand: null },
+  ];
+  const last = { entries: { a: { count: 6, prev: 6, expiry: '2027-03-01' } } };
+  expect(onHandEntries(rows, last)).toEqual({
+    a: { count: 4, prev: 4, expiry: '2027-03-01' },
+    b: { count: 0, prev: 0 },
+  });
+  // nothing changed: nothing to save
+  expect(walkthroughLines(changedEntries(onHandEntries(rows, last)))).toEqual([]);
 });

@@ -117,6 +117,21 @@ export function lastCountEntries(events) {
   return { entries, at: latest };
 }
 
+// "Edit count": every item at the station filled with what should be there now (its last
+// count, minus crew use, plus restocks: `on_hand` from stock_levels). `prev` marks the
+// number as already known, so only numbers that are changed get saved. Expiry dates come
+// from the last count. An item below zero (stock went missing) is left blank to count.
+export function onHandEntries(rows, last) {
+  const entries = {};
+  for (const r of rows || []) {
+    const n = r.on_hand;
+    if (!Number.isInteger(n) || n < 0) continue;
+    const expiry = last?.entries?.[r.item_id]?.expiry;
+    entries[r.item_id] = { count: n, prev: n, ...(expiry ? { expiry } : {}) };
+  }
+  return entries;
+}
+
 // Only numbers that are new or changed: an item still at the number it was counted at
 // earlier is not saved again.
 export function changedEntries(entries) {

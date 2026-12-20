@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 20 (piece 1 Edit count, LOCAL, not pushed):** station page > Edit > "Yes, edit" now opens the count with **every item filled with today's on-hand** (`stock_levels.on_hand` = last count minus crew use plus restocks; expiry from the last count; items below zero left blank). Only changed numbers are saved; "Only items I changed" filter; rows show "· changed". The device draft now keeps only typed numbers plus an `edit` flag, so Continue count reopens an Edit refilled from on-hand (draft wins for what it holds). Front end only (`onHandEntries` in `src/lib/walkthrough.js`, `Walkthrough.jsx`, `StationDetail.jsx`), no migration. 272 tests pass, lint clean, build OK. **Not checked in a browser** (needs a supervisor sign-in). **Next:** owner says push → `git push origin rebuild-v2`; then piece 2 (set aside + Add).
+
 **Claude, Dec 20 (plan only, nothing built):** owner asked for (1) Edit count showing current on-hand for every item (today Edit only refills the latest count's items, others blank), (2) count only to PAR and set extras aside, then an **Add** button on any station asking where items came from (set aside from a station / Freehold / other), (3) oxygen: mains hold 8-9 fulls, supervisors move fulls main→sub and empties to a main or straight to 32, crews swap at mains after calls; owner wants **each bottle tracked by number** and a quick Oxygen move screen. Plan in `docs/move-and-oxygen-plan.md`; owner answered (D0001-D0326, M001-M053; crews log bottle numbers; D4H today but unreliable; vendor returns the same bottles; FTOs too). **Next:** build 1 Edit count (prefill current on-hand), then 2 set aside + Add, then 3 oxygen bottles (migration needs owner yes).
 
 **Claude, Dec 19 (EOM button for EMTs), LIVE (owner "Push it"): `rebuild-v2` pushed at `7d1880a`; both test-site URLs serve it, `main` site 200.** The signed-out start page (`/`) hides the top tabs, so an EMT who typed a badge (owner tried 70018) could not reach EOM. Added "End of month check (EOM)" under the badge box and "EOM check" next to Which station? (`src/pages/emt/UsageLog.jsx`). Checked on a phone size locally. **Next:** owner tries it on a phone.
@@ -130,6 +132,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 20, 2026 (local): Edit count opens with every item at today's on-hand; only changes saved.
 - Dec 19, 2026 (local): EOM tab for EMTs/FTOs shows only Vehicles, Unit kits and Start a check.
 - Dec 19, 2026 (local): EOM role tests (24), DB guard migration 20261219000200 (live), Save explains why it is grey, de-duplicated item suggestions.
 - Dec 19, 2026 (local, not live): EOM End of month checklist tab (migration 20261219000100 not applied); admin print, one page per vehicle/kit.

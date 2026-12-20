@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, walkthroughLines } from '../../lib/walkthrough.js';
+import { changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -21,12 +21,21 @@ export default function Walkthrough() {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const key = countDraftKey(session?.user?.id, id, params.get('mode') === 'need');
-  // ?continue=1 (station page > Edit > Yes): open the latest count with its numbers filled in.
-  const cont = params.get('continue') === '1';
-  const last = useAsync(async () => (cont ? lastCountEntries(await query((sb) => sb.from('stock_events')
-    .select('item_id, quantity, recorded_at, expiry_date, is_void, event_type')
-    .eq('location_id', id).eq('event_type', 'count').eq('is_void', false)
-    .order('recorded_at', { ascending: false }).limit(1000))) : null), `last-count-${id}-${cont}`);
+  // ?continue=1 (station page > Edit > Yes), or an unfinished Edit kept on this device:
+  // every item opens filled with what should be there now, so only differences are typed.
+  const cont = params.get('continue') === '1' || Boolean(key && readLocal(key, null)?.edit);
+  const last = useAsync(async () => {
+    if (!cont) return null;
+    const [events, rows] = await Promise.all([
+      query((sb) => sb.from('stock_events')
+        .select('item_id, quantity, recorded_at, expiry_date, is_void, event_type')
+        .eq('location_id', id).eq('event_type', 'count').eq('is_void', false)
+        .order('recorded_at', { ascending: false }).limit(1000)),
+      rpc('stock_levels', { p_location: id }),
+    ]);
+    const lastCount = lastCountEntries(events);
+    return { at: lastCount.at, entries: onHandEntries(rows, lastCount) };
+  }, `last-count-${id}-${cont}`);
   if (cont && last.loading && !last.data) return <Loading />;
   if (cont && last.error) return <Notice kind="error">{last.error}</Notice>;
   return <CountWalkthrough key={`${key ?? id}-${cont}`} id={id} draftKey={key} prefill={last.data} />;
@@ -54,14 +63,13 @@ function CountWalkthrough({ id, draftKey, prefill }) {
 
   const [mode, setMode] = useState(jot ? 'need' : 'count');
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
-  // A draft on this device wins; otherwise "Continue count" starts from the last count.
-  const continuing = Boolean(prefill?.at);
+  // Edit: every item starts at today's on-hand; a draft on this device wins for what it holds.
+  const continuing = Boolean(prefill);
   const [entries, setEntries] = useState(() => (continuing
     ? { ...prefill.entries, ...(savedDraft?.entries ?? {}) }
     : savedDraft?.entries ?? {}));
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
-  const [onlyMissing, setOnlyMissing] = useState(continuing);
   const [note, setNote] = useState(savedDraft?.note ?? '');
   const [submissionId, setSubmissionId] = useState(savedDraft?.submissionId ?? null);
   const [confirm, setConfirm] = useState(null);
@@ -76,14 +84,16 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   // can be left for a call and finished later. Nothing changes stock until Save.
   useEffect(() => {
     if (!draftKey) return;
-    const keep = draftItemCount({ entries: changedEntries(entries) }) > 0 || note.trim() !== '';
-    writeLocal(draftKey, keep ? { entries, note, submissionId, savedAt: new Date().toISOString() } : null);
-  }, [draftKey, entries, note, submissionId]);
+    // Only typed (changed) numbers are kept; an Edit refills the rest from today's on-hand.
+    const typed = changedEntries(entries);
+    const keep = draftItemCount({ entries: typed }) > 0 || note.trim() !== '';
+    writeLocal(draftKey, keep ? { entries: typed, note, submissionId, edit: continuing, savedAt: new Date().toISOString() } : null);
+  }, [draftKey, entries, note, submissionId, continuing]);
 
   const lines = walkthroughLines(changedEntries(entries));
   const emptyFixes = jot ? [] : emptyTankChanges(entries, oxygen.data);
   const total = lines.length + emptyFixes.filter((f) => !lines.some((l) => l.item_id === f.item_id)).length;
-  const alreadyCounted = Object.values(entries).filter((e) => e?.prev != null).length;
+  const changedCount = Object.keys(changedEntries(entries)).filter((k) => entries[k]?.count != null || entries[k]?.need != null).length;
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
 
   const edit = (itemId, patch) => {
@@ -169,8 +179,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
 
   const shown = rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
-    && (!onlyEntered || entries[r.item_id]?.count != null || entries[r.item_id]?.need != null || entries[r.item_id]?.empty != null)
-    && (!onlyMissing || entries[r.item_id]?.prev == null));
+    && (!onlyEntered || isTyped(entries[r.item_id])));
   const grouped = groupForCount(shown, spots, groupMode, groupBy);
 
   return (
@@ -199,11 +208,10 @@ function CountWalkthrough({ id, draftKey, prefill }) {
       {!jot && spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
       <div className="row-wrap">
         {!isHub && !jot && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
-        <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
-        {continuing && <label className="check"><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> <span>Only items not counted yet</span></label>}
+        <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>{continuing ? 'Only items I changed' : 'Only items I entered'}</span></label>
       </div>
       {continuing && (
-        <Notice kind="ok">Continuing the count from {formatDateTime(prefill.at)}: {alreadyCounted} item{alreadyCounted === 1 ? ' was' : 's were'} already counted and {alreadyCounted === 1 ? 'is' : 'are'} filled in. Count the rest, fix any number, then press Save. Only new or changed numbers are saved.</Notice>
+        <Notice kind="ok">Every item is filled in with what should be there now{prefill.at ? <> (last count {formatDateTime(prefill.at)}, minus crew use, plus restocks)</> : null}. Fix only the numbers that are different, then press Save. Only changed numbers are saved{changedCount ? ` (${changedCount} so far)` : ''}.</Notice>
       )}
       {!continuing && savedDraft && draftItemCount(savedDraft) > 0 && (
         <Notice kind="ok">Picked up where you left off: {draftItemCount(savedDraft)} item{draftItemCount(savedDraft) === 1 ? '' : 's'} already entered{savedDraft.savedAt ? ` (${formatDateTime(savedDraft.savedAt)})` : ''}. Keep going, then press Save.</Notice>
@@ -242,7 +250,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
                     {!tank && <UnitNote unit={units[r.item_id]} />}
                     {!jot && <span className="muted small">
                       {tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${r.on_hand}`}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
-                      {mode === 'count' && e.prev != null && (e.count === e.prev ? ' · already counted' : ` · was counted ${e.prev}`)}
+                      {mode === 'count' && e.prev != null && e.count !== e.prev && ' · changed'}
                       {mode === 'count' && e.need != null && ` · need ${e.need}`}
                       {mode === 'need' && e.count != null && ` · counted ${e.count}`}
                     </span>}
@@ -344,4 +352,11 @@ function CountWalkthrough({ id, draftKey, prefill }) {
       </Modal>
     </div>
   );
+}
+
+// Typed in this count: a number with nothing to compare (new), or one changed from today's on-hand.
+function isTyped(e) {
+  if (!e) return false;
+  if (e.need != null || e.empty != null) return true;
+  return e.count != null && (e.prev == null || e.count !== e.prev);
 }
