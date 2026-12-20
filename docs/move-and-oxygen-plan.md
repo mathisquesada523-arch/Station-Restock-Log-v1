@@ -1,6 +1,6 @@
 # Plan: edit counts, set-aside extras, Add, oxygen bottles (Dec 20, 2026)
 
-Status: **draft, waiting for the owner's OK and answers below.** Nothing built.
+Status: **owner answered (Dec 20); build order 1 → 2 → 3.** Nothing built yet.
 
 ## 1. Edit count shows what's there now
 
@@ -42,3 +42,14 @@ Plan:
 4. **Vendor swap at 32:** does the vendor give back the *same* bottles later, or different numbers? (Affects whether a bottle "goes out for fill" and comes back, or is retired and replaced.)
 5. **Set aside:** who can set aside and Add: supervisors only, or FTOs too? Should set-aside extras that are never added somewhere show a reminder after a day or two?
 6. **Order:** build 1 (Edit count) and 2 (set aside + Add) first, and oxygen bottles after your answers? Oxygen bottles needs a database change (new tables) and is the biggest piece.
+
+## Owner answers (Dec 20, 2026)
+
+1. **Bottle numbers:** portable (D) bottles **D0001-D0326** (326 bottles); main (M) bottles **M001-M053** (53 bottles). Typing (no barcode mentioned). Seed all 379 bottles.
+2. **Crews log it** (owner agrees). Plan: when a crew logs a D or M tank used, a short box asks for the **full bottle number they took** (type digits only, the app adds D/M and leading zeros) and, optionally, the empty they left. Never block the log if they skip it; supervisors can fix bottles later.
+3. **Today they track bottles in D4H**, but only supervisors can use D4H, so many bottles are not where D4H says. The app becomes the field record; no D4H import (locations there are unreliable). Start with every bottle "location unknown" and let counts/moves place them.
+4. **Vendor swap at 32:** the vendor picks up empties and drops off the fulls from their last pickup, so **the same bottles come back**. A bottle goes empty → "out for fill (vendor)" → full at Station 32.
+5. **Set aside and Add:** supervisors **and FTOs** can do both.
+6. Not answered: default order 1 (Edit count) → 2 (set aside + Add) → 3 (oxygen bottles, needs owner yes before the migration goes live).
+
+Extra idea for 3: a station's oxygen count asks for the bottle numbers present (quick list), which places bottles whose location is unknown.
