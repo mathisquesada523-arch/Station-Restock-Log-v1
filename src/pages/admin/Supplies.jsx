@@ -13,24 +13,13 @@ const ITEM_COLUMNS = 'id, name, category, pack_note, unit, tracks_expiry, active
 
 async function loadCatalog() {
   const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
-  const [categories, items, templates, supply, locations] = await Promise.all([
+  const [categories, items, templates, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
-    // "Freehold only" needs the Dec 15 database update; until then the page works without it.
-    loadItems(', hub_only, aliases').then((rows) => ({ rows, hubOnly: true, aliases: true }), async (err) => {
-      if (!/(hub_only|aliases).*(does not exist|schema cache)/i.test(err.message)) throw err;
-      return loadItems(', hub_only').then((rows) => ({ rows, hubOnly: true, aliases: false }), async (err2) => {
-        if (!/hub_only.*(does not exist|schema cache)/i.test(err2.message)) throw err2;
-        return { rows: await loadItems(), hubOnly: false, aliases: false };
-      });
-    }),
+    loadItems(', hub_only, aliases, supply_location_id, empty_of'),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
-    // "Restocked from" needs the Dec 16 database update; null until then.
-    query((sb) => sb.from('items').select('id, supply_location_id, empty_of')).catch(() => null),
     query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
   ]);
-  const supplyBy = supply && Object.fromEntries(supply.map((r) => [r.id, r]));
-  return { categories, locations, supplyReady: Boolean(supply),
-    items: items.rows.map((i) => ({ ...i, supply_location_id: supplyBy?.[i.id]?.supply_location_id ?? null, empty_of: supplyBy?.[i.id]?.empty_of ?? null })), hubOnlyReady: items.hubOnly, aliasesReady: items.aliases, suggested: freeholdOnlySuggestions(templates) };
+  return { categories, locations, items, suggested: freeholdOnlySuggestions(templates) };
 }
 
 // Items with a target in a Freehold template but in no other template: likely Freehold only.
@@ -72,7 +61,14 @@ export default function Supplies() {
 
   const shown = items.filter((i) => (showInactive || i.active) && matchesSearch(i, search));
   const searching = search.trim() !== '';
-  const flatList = searching || Boolean(orderEdit);
+  const [review, setReview] = useState(null);
+  const chosen = items.filter(i => selected.has(i.id));
+  const conflict = itemEdit?.hub_only && itemEdit.supply_location_id;
+  const blocked = review === 'Freehold only' && chosen.some(i => i.supply_location_id);
+  const closeItem = () => { if (!busy) { setError(null); setItemEdit(null); } };
+  const closeOrder = () => { if (!busy) { setError(null); setOrderEdit(null); } };
+  const closeReview = () => { if (!busy) { setError(null); setReview(null); } };
+  const confirmHide = name => window.confirm(`Deactivate ${name}? This hides it from crew logs and counts.`);
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -107,22 +103,16 @@ export default function Supplies() {
   const saveItem = async () => {
     const it = itemEdit;
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
-    const done = await run(async () => {
-      const saved = await rpc('admin_save_item', {
+    if (items.some(i => i.id === it.id && i.active) && !it.active && !confirmHide(it.name)) return;
+    const done = await run(() => rpc('admin_save_supply', {
       p_item: {
-        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(), unit: (it.unit || 'each').trim().toLowerCase() || 'each',
-        tracks_expiry: it.tracks_expiry, active: it.active,
-        ...(catalog.data?.hubOnlyReady ? { hub_only: it.hub_only } : {}),
+        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+        unit: it.unit.trim().toLowerCase() || 'each', tracks_expiry: it.tracks_expiry,
+        active: it.active, hub_only: it.hub_only,
       },
-      });
-      const original = items.find((i) => i.id === it.id);
-      if (catalog.data?.supplyReady && (it.supply_location_id || null) !== (original?.supply_location_id || null)) {
-        await rpc('admin_set_item_supply', { p_item_id: saved.id, p_location_id: it.supply_location_id || null });
-      }
-      if (catalog.data?.aliasesReady && aliasList.join('|') !== (original?.aliases || []).join('|')) {
-        await rpc('admin_set_item_aliases', { p_item_id: saved.id, p_aliases: aliasList });
-      }
-    }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
+      p_source: it.supply_location_id || null,
+      p_aliases: aliasList,
+    }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
 
@@ -130,30 +120,34 @@ export default function Supplies() {
     const it = itemEdit;
     if (!window.confirm(`Remove ${it.name} for good? This only works if it was never logged.`)) return;
     const done = await run(() => rpc('admin_delete_item', { p_id: it.id }), `${it.name} removed.`);
-    if (done) setItemEdit(null);
+    if (done) {
+      setItemEdit(null);
+      setSelected(prev => new Set([...prev].filter(id => id !== it.id)));
+    }
   };
 
-  const setActive = (it, active) => run(() => rpc('admin_save_item', { p_item: { id: it.id, active } }),
+  const setActive = (it, active) => (active || confirmHide(it.name)) && run(() => rpc('admin_save_item', { p_item: { id: it.id, active } }),
     `${it.name} ${active ? 'is active again' : 'is hidden from every list'}.`);
 
   const moveSelected = async () => {
     const target = categories.find((c) => c.id === moveTo);
-    const ids = [...selected];
+    const ids = chosen.map(i => i.id);
     const done = await run(() => rpc('admin_move_items', { p_item_ids: ids, p_category_id: moveTo }),
       `Moved ${ids.length} item${ids.length === 1 ? '' : 's'} to ${target?.name}.`);
     if (done) {
       setSelected(new Set());
       setMoveTo('');
+      setReview(null);
     }
   };
 
   const setHubOnly = async (hubOnly) => {
-    const ids = [...selected];
+    const ids = chosen.map(i => i.id);
     const done = await run(() => rpc('admin_set_items_hub_only', { p_item_ids: ids, p_hub_only: hubOnly }),
       hubOnly
         ? `${ids.length} item${ids.length === 1 ? ' is' : 's are'} now Freehold only: counted at Freehold, hidden from the crew log and stations.`
         : `${ids.length} item${ids.length === 1 ? ' is' : 's are'} back on the crew log and stations.`);
-    if (done) setSelected(new Set());
+    if (done) { setSelected(new Set()); setReview(null); setMoveTo(''); }
   };
   const suggestedLeft = (catalog.data?.suggested || []).filter((id) => items.some((i) => i.id === id && !i.hub_only));
 
@@ -184,7 +178,7 @@ export default function Supplies() {
 
       {catalog.error && <Notice kind="error">{catalog.error}</Notice>}
       {message && <Notice kind="ok">{message}</Notice>}
-      {error && !itemEdit && !catEdit && !catDelete && !orderEdit && <Notice kind="error">{error}</Notice>}
+      {error && !itemEdit && !catEdit && !catDelete && !orderEdit && !review && <Notice kind="error">{error}</Notice>}
 
       <div className="search-row">
         <Search size={20} aria-hidden className="search-icon" />
@@ -199,31 +193,29 @@ export default function Supplies() {
             <option value="">Move to…</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <button type="button" className="btn btn-primary btn-sm" disabled={!moveTo || busy} onClick={moveSelected}><FolderInput size={16} aria-hidden /> Move</button>
-          {catalog.data?.hubOnlyReady && <>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setHubOnly(true)}>Freehold only</button>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setHubOnly(false)}>Not Freehold only</button>
-          </>}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Clear</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!moveTo || busy} onClick={() => { setError(null); setReview('Move'); }}><FolderInput size={16} aria-hidden /> Move</button>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setError(null); setReview('Freehold only'); }}>Freehold only</button>
+          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => { setError(null); setReview('Not Freehold only'); }}>Not Freehold only</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setSelected(new Set()); setMoveTo(''); }}>Clear</button>
         </div>
       )}
 
-      {catalog.data?.hubOnlyReady && suggestedLeft.length > 0 && selected.size === 0 && (
+      {!searching && suggestedLeft.length > 0 && selected.size === 0 && (
         <Notice kind="info" title={`${suggestedLeft.length} items look Freehold only`}>
           They have a target in your Freehold template but in no station template. Select them, check the list, untick any that crews do use, then press Freehold only.
           {' '}<button type="button" className="link-btn" onClick={() => setSelected(new Set(suggestedLeft))}>Select these {suggestedLeft.length}</button>
         </Notice>
       )}
 
-      <CategoryList open={flatList}>
+      {searching && !shown.length && <p className="muted" role="status">No items match. Try a different search or show inactive items.</p>}
+      <CategoryList open={searching}>
       {categories.map((c) => {
         const all = items.filter((i) => i.category === c.name);
         const list = shown.filter((i) => i.category === c.name);
         if (searching && list.length === 0) return null;
-        const activeCount = all.filter((i) => i.active).length;
-        const title = flatList ? <>{c.name} <span className="muted">· {activeCount} active{all.length > activeCount ? `, ${all.length - activeCount} inactive` : ''}</span></> : c.name;
+        const title = searching ? <>{c.name} <span className="muted">({list.length})</span></> : c.name;
         return (
-          <CategorySection key={c.id} title={title} group="supplies-category" open={flatList} count={all.length}
+          <CategorySection key={c.id} title={title} group="supplies-category" open={searching} count={list.length}
             done={all.filter((i) => selected.has(i.id)).length} doneLabel="selected" actions={
               <span className="row-wrap">
                 {all.length > 1 && <button type="button" className="btn btn-sm btn-ghost" disabled={Boolean(orderEdit)} onClick={() => { setError(null); setOrderEdit({ category: c.name, ids: all.map((i) => i.id) }); }}><ListOrdered size={16} aria-hidden /> Edit order</button>}
@@ -231,62 +223,85 @@ export default function Supplies() {
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatEdit({ id: c.id, name: c.name }); }}><Pencil size={16} aria-hidden /> Rename</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatDelete({ id: c.id, name: c.name, count: all.length, moveTo: '' }); }}><Trash2 size={16} aria-hidden /> Delete</button>
               </span>}>
-            {orderEdit?.category === c.name ? (
-              <div className="card stack-sm">
-                <p className="muted small">Move items with the arrows. This becomes the order everyone sees first on Supplies; the Item and Status headers still sort on top of it.</p>
-                <ol className="plain-list order-list">
-                  {orderEdit.ids.map((itemId, n) => {
-                    const it = items.find((i) => i.id === itemId);
-                    const move = (to) => {
-                      const ids = [...orderEdit.ids];
-                      [ids[n], ids[to]] = [ids[to], ids[n]];
-                      setOrderEdit({ ...orderEdit, ids });
-                    };
-                    return <li key={itemId} className="order-row">
-                      <span className="muted small order-num">{n + 1}</span>
-                      <span className="order-name">{it?.name}{!it?.active && <> <Badge>inactive</Badge></>}</span>
-                      <button type="button" className="btn btn-sm btn-ghost" disabled={n === 0} onClick={() => move(n - 1)} aria-label={`Move ${it?.name} up`}><ArrowUp size={16} aria-hidden /></button>
-                      <button type="button" className="btn btn-sm btn-ghost" disabled={n === orderEdit.ids.length - 1} onClick={() => move(n + 1)} aria-label={`Move ${it?.name} down`}><ArrowDown size={16} aria-hidden /></button>
-                    </li>;
-                  })}
-                </ol>
-                {error && <Notice kind="error">{error}</Notice>}
-                <div className="row-wrap">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={saveOrder}>Save order</button>
-                  <button type="button" className="btn" disabled={busy} onClick={() => setOrderEdit(null)}>Cancel</button>
-                </div>
-              </div>
-            ) : list.length === 0 ? (
+            {list.length === 0 ? (
               <EmptyState title="No items here">{all.length ? 'Only inactive items. Tick "Show inactive items".' : 'Add one, or delete this category.'}</EmptyState>
             ) : (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead><tr><th aria-label="Select"></th><SortTh label="Item" sortKey="item" sort={sort} onSort={onSort} /><SortTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="num" /></tr></thead>
-                  <tbody>
-                    {sortRows(list, ITEM_SORT, sort).map((i) => (
-                      <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
-                        <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
-                        <td>
-                          {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
-                          <UnitNote unit={i.unit} />
-                          {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: pickup list only (added by crew use, cleared by an Oxygen swap)' : ''}</div>}
-                          {i.pack_note && <div className="muted small">{i.pack_note}</div>}
-                          {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
-                        </td>
-                        <td className="actions">
-                          <button type="button" className="btn btn-sm" onClick={() => openItem(i)}>Edit</button>
-                          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setActive(i, !i.active)}>{i.active ? 'Deactivate' : 'Activate'}</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SupplyPages key={JSON.stringify([search, showInactive, sort])} name={c.name} rows={sortRows(list, ITEM_SORT, sort)}>
+                {page => <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th aria-label="Select"></th><SortTh label="Item" sortKey="item" sort={sort} onSort={onSort} /><SortTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="num" /></tr></thead>
+                    <tbody>
+                      {page.map((i) => (
+                        <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
+                          <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
+                          <td>
+                            {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
+                            <UnitNote unit={i.unit} />
+                            {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: pickup list only (added by crew use, cleared by an Oxygen swap)' : ''}</div>}
+                            {i.pack_note && <div className="muted small">{i.pack_note}</div>}
+                            {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
+                          </td>
+                          <td className="actions">
+                            <button type="button" className="btn btn-sm" onClick={() => openItem(i)}>Edit</button>
+                            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setActive(i, !i.active)}>{i.active ? 'Deactivate' : 'Activate'}</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>}
+              </SupplyPages>
             )}
           </CategorySection>
         );
       })}
       </CategoryList>
+
+      <Modal open={Boolean(orderEdit)} title={`Edit order: ${orderEdit?.category || ''}`} onClose={closeOrder}
+        actions={<>
+          <button type="button" className="btn" disabled={busy} onClick={closeOrder}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={saveOrder}>Save order</button>
+        </>}>
+        {orderEdit && <>
+          <p className="muted small">Move items with the arrows. This sets the default order for this category, including inactive items.</p>
+          <ol className="plain-list order-list">
+            {orderEdit.ids.map((itemId, n) => {
+              const it = items.find((i) => i.id === itemId);
+              const move = (to) => {
+                const ids = [...orderEdit.ids];
+                [ids[n], ids[to]] = [ids[to], ids[n]];
+                setOrderEdit({ ...orderEdit, ids });
+              };
+              return <li key={itemId} className="order-row">
+                <span className="muted small order-num">{n + 1}</span>
+                <span className="order-name">{it?.name}{!it?.active && <> <Badge>inactive</Badge></>}</span>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy || n === 0} onClick={() => move(n - 1)} aria-label={`Move ${it?.name} up`}><ArrowUp size={16} aria-hidden /></button>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy || n === orderEdit.ids.length - 1} onClick={() => move(n + 1)} aria-label={`Move ${it?.name} down`}><ArrowDown size={16} aria-hidden /></button>
+              </li>;
+            })}
+          </ol>
+          {error && <Notice kind="error">{error}</Notice>}
+        </>}
+      </Modal>
+
+      <Modal open={Boolean(review)} title="Review selected supplies" onClose={closeReview}
+        actions={<>
+          <button type="button" className="btn" disabled={busy} onClick={closeReview}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || blocked || !chosen.length}
+            onClick={() => review === 'Move' ? moveSelected() : setHubOnly(review === 'Freehold only')}>Apply changes</button>
+        </>}>
+        <strong>{review === 'Move' ? `Move to ${categories.find(c => c.id === moveTo)?.name}` : review} ({chosen.length})</strong>
+        {blocked && <Notice kind="error">Uncheck station-supplied items or edit their source to Freehold first.</Notice>}
+        <div className="supply-review stack-sm">
+          {chosen.map(i => <label key={i.id} className="check">
+            <input type="checkbox" checked disabled={busy} onChange={() => toggle(i.id)} />
+            <span>{i.name} <span className="muted small">{i.category}
+              {i.supply_location_id && ` / from ${catalog.data.locations.find(l => l.id === i.supply_location_id)?.name || 'station'}`}
+              {!shown.includes(i) && ' / hidden by filters'}</span></span>
+          </label>)}
+        </div>
+        {error && <Notice kind="error">{error}</Notice>}
+      </Modal>
 
       <Modal open={Boolean(catEdit)} onClose={() => setCatEdit(null)} title={catEdit?.id ? 'Rename category' : 'Add category'}
         actions={<>
@@ -324,11 +339,11 @@ export default function Supplies() {
         )}
       </Modal>
 
-      <Modal open={Boolean(itemEdit)} onClose={() => setItemEdit(null)} title={itemEdit?.id ? 'Edit item' : 'Add item'}
+      <Modal open={Boolean(itemEdit)} onClose={closeItem} title={itemEdit?.id ? 'Edit item' : 'Add item'}
         actions={<>
           {itemEdit?.id && <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={removeItem}>Remove</button>}
-          <button type="button" className="btn" onClick={() => setItemEdit(null)}>Cancel</button>
-          <button type="button" className="btn btn-primary" disabled={busy || !itemEdit?.name.trim() || !itemEdit?.category_id} onClick={saveItem}>Save</button>
+          <button type="button" className="btn" disabled={busy} onClick={closeItem}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || Boolean(conflict) || !itemEdit?.name.trim() || !itemEdit?.category_id} onClick={saveItem}>Save</button>
         </>}>
         {itemEdit && (
           <div className="stack">
@@ -345,22 +360,23 @@ export default function Supplies() {
               <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
               <span className="muted small">"each" = count one by one. Pick "roll", "box"... when nobody counts what is inside: PAR, counts, restocks and crew entries for this item are then in {unitPlural(itemEdit.unit || 'each')}.</span>
             </label>
-            {catalog.data?.supplyReady && <label className="field"><span>Restocked from</span>
+            <label className="field"><span>Restocked from</span>
               <select value={itemEdit.supply_location_id} onChange={(e) => setItemEdit({ ...itemEdit, supply_location_id: e.target.value })}>
                 <option value="">Freehold (normal)</option>
                 {(catalog.data.locations || []).filter((l) => l.type !== 'hub').map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
               <span className="muted small">For oxygen tanks: Station 32. That station then receives deliveries of this item and Needs lists it in its own load list.</span>
-            </label>}
+            </label>
             <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
               <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
             </label>
-            {catalog.data?.aliasesReady && <label className="field"><span>Other names or codes <span className="muted small">(optional, comma between each: how invoices and receipts write it, e.g. a short name or a supplier code)</span></span>
+            <label className="field"><span>Other names or codes <span className="muted small">(optional, comma between each: how invoices and receipts write it, e.g. a short name or a supplier code)</span></span>
               <input value={itemEdit.aliases} maxLength={600} onChange={(e) => setItemEdit({ ...itemEdit, aliases: e.target.value })} />
-            </label>}
+            </label>
             <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
             <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and counts)</span></label>
-            {catalog.data?.hubOnlyReady && <label className="check"><input type="checkbox" checked={itemEdit.hub_only} onChange={(e) => setItemEdit({ ...itemEdit, hub_only: e.target.checked })} /> <span>Freehold only (counted at Freehold; crews and stations don't see it)</span></label>}
+            <label className="check"><input type="checkbox" checked={itemEdit.hub_only} onChange={(e) => setItemEdit({ ...itemEdit, hub_only: e.target.checked })} /> <span>Freehold only (counted at Freehold; crews and stations don't see it)</span></label>
+            {conflict && <Notice kind="error">Choose Freehold under Restocked from or turn off Freehold only.</Notice>}
             <p className="muted small">PAR per station is set on the PAR page. Remove only works for items that were never logged; otherwise deactivate.</p>
             {error && <Notice kind="error">{error}</Notice>}
           </div>
@@ -368,4 +384,19 @@ export default function Supplies() {
       </Modal>
     </div>
   );
+}
+
+function SupplyPages({ rows, name, children }) {
+  const [page, setPage] = useState(0);
+  const size = 8;
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
+  const start = current * size;
+  return <div className="stack-sm">
+    {rows.length > size && <nav className="card-head" aria-label={`${name} pages`}>
+      <button type="button" className="btn btn-sm" disabled={!current} onClick={() => setPage(current - 1)}>Previous</button>
+      <span className="small" aria-live="polite">{start + 1}&ndash;{Math.min(start + size, rows.length)} of {rows.length}</span>
+      <button type="button" className="btn btn-sm" disabled={start + size >= rows.length} onClick={() => setPage(current + 1)}>Next</button>
+    </nav>}
+    {children(rows.slice(start, start + size))}
+  </div>;
 }

@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Admin Supplies ten fixes verified on Docker. PAR audit next on orange 5175. Owner is still testing setup, preserve all existing data. Migrations 0900, 1000 and 1100 local only. Get approval and compare fingerprints before/after live migrations, then push rebuild-v2 only with approval.
+
 [Codex] Admin Supplies Docker audit, fixes pending. Duplicate alias failed after saving item, retry hit duplicate name. Edit order expands catalog (13760px), search hides Save/Cancel, deleted selection persists, Airway 34 vs 33 shown, no empty search message. Improve hidden bulk selection review, prevent conflicting Freehold only + Station source, compact long phone lists, confirm deactivation. Two disposable items and categories removed. 11 fingerprints matched, 316 tests passed. Docker only, live 0900 + 1000 and push need approval.
 
 [Codex] People fixes verified locally. Admin Supplies open on orange Docker 5175, audit next. Migrations 0900 and 1000 Docker only. Get approval before live migrations and rebuild-v2 push and compare fingerprints.
@@ -211,6 +213,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Supplies LOCAL migration 1100 atomic item/source/aliases and source conflict guard. Review bulk selections including filtered items, confirm deactivation, remove stale selections, correct counts and no-match state, isolated order dialog, eight rows per category page. Docker 319 tests, build and lint passed. Verified desktop and 375px, removed disposable items/categories, 11 data fingerprints unchanged.
 
 [Codex] Admin People 10 fixes LOCAL. Eight rows with Actions, search by role, empty state, editor reset, confirmations, CSV resets and badge validation. Migration 1000 adds atomic save with home and protects own role and linked emails. Imports no longer auto-link auth accounts. 316 Docker tests, lint, build passed. Tested browser desktop and 375px. Removed disposable users and checked 10 data fingerprints unchanged. Template download remains unverified.
 

@@ -858,6 +858,7 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 
 /* Supplies: Edit order */
 .order-list { counter-reset: none; }
+.modal .order-list, .supply-review { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 .order-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .order-row:last-child { border-bottom: 0; }
 .order-num { width: 2ch; text-align: right; }
