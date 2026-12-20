@@ -5,7 +5,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
-import { Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
+import { Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
@@ -433,6 +433,7 @@ export default function Par() {
             </CategorySection>
           ))}
           </CategoryList>
+          {shown.length === 0 && search.trim() && <EmptyState title="No items match">Nothing matches "{search.trim()}". Check the spelling or try another word.</EmptyState>}
         </>
       )}
       {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} unit={boxItem.item.unit} purpose="target"

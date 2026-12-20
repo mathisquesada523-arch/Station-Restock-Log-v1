@@ -83,6 +83,9 @@ export function PageHeader({ title, sub, eyebrow, children }) {
 // Big −/+ stepper with a typed value in the middle. `value` null means "blank".
 export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBlank = false, size = 'lg' }) {
   const v = value ?? (allowBlank ? null : 0);
+  // Text that is not a whole number (e.g. "1.5") stays as typed, red, and changes nothing,
+  // instead of the dot being dropped ("1.5" used to become 15). Leaving the box puts the count back.
+  const [bad, setBad] = useState(null);
   const set = (n) => {
     if (n === null) return onChange(null);
     onChange(Math.max(min, Math.min(max, n)));
@@ -95,15 +98,21 @@ export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBl
         <Minus size={22} aria-hidden />
       </button>
       <input
-        className="step-input"
+        className={bad != null ? 'step-input bad' : 'step-input'}
         inputMode="numeric"
         pattern="[0-9]*"
         aria-label={label}
-        value={v === null ? '' : String(v)}
+        aria-invalid={bad != null || undefined}
+        title={bad != null ? 'Whole numbers only' : undefined}
+        value={bad ?? (v === null ? '' : String(v))}
+        onBlur={() => setBad(null)}
         placeholder={allowBlank ? '–' : '0'}
         onFocus={(e) => e.target.select()}
         onChange={(e) => {
-          const raw = e.target.value.replace(/[^0-9]/g, '');
+          const text = e.target.value;
+          if (!/^[\d,\s]*$/.test(text)) return setBad(text);
+          setBad(null);
+          const raw = text.replace(/[^0-9]/g, '');
           if (raw === '') return set(allowBlank ? null : 0);
           set(parseInt(raw, 10));
         }}

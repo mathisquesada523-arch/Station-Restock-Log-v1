@@ -88,11 +88,13 @@ export default function AppShell() {
         </div>
         {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
           <div className="tabs-inner" ref={tabsRef}>
-            <div className="tabs-crew">
+            <div className={crew.length > 3 ? 'tabs-crew many' : 'tabs-crew'}>
               {crew.filter((n) => !(hideEomTab && n.to === '/eom')).map((n) => (
                 <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : n.to === '/eom' ? 'tab tab-eom' : 'tab')}>
                   {n.to === '/log' ? <ClipboardList size={18} aria-hidden /> : NAV_ICON[n.to] && <NavIcon to={n.to} />}
-                  <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>
+                  {n.short
+                    ? <><span className={n.to === '/log' ? 'tab-full tab-log-label' : 'tab-full'}>{n.label}</span><span className="tab-short">{n.short}</span></>
+                    : <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>}
                 </NavLink>
               ))}
             </div>

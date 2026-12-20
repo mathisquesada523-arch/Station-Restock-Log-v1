@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, EmptyState } from '../../components/ui.jsx';
 
 const TANKS = 'Oxygen Tanks';
 
@@ -150,6 +150,7 @@ export default function AddItems() {
             </CategorySection>
           ))}
           </CategoryList>
+          {shownItems.length === 0 && search.trim() && <EmptyState title="No items match">Nothing matches "{search.trim()}". Check the spelling or try another word.</EmptyState>}
         </section>
       )}
 

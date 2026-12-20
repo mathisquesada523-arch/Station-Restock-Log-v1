@@ -12,7 +12,7 @@ import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, e
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
-import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
 // A station walkthrough: enter on-hand counts and/or what the station needs.
 // Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
@@ -320,6 +320,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         </CategorySection>
       ))}
       </CategoryList>
+      {shown.length === 0 && search.trim() && <EmptyState title="No items match">Nothing matches "{search.trim()}". Check the spelling or try another word.</EmptyState>}
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}

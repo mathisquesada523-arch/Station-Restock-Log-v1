@@ -9,6 +9,7 @@ import { formatTime } from '../../lib/time.js';
 import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
+import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
@@ -31,7 +32,10 @@ export default function UsageLog({ requireBadge = false }) {
   });
   const [badgeDraft, setBadgeDraft] = useState('');
   const [editingBadge, setEditingBadge] = useState(false);
-  const [stationId, setStationId] = useState(() => readLocal('restock.station', null));
+  // A signed-in FTO starts at their home station; others at this device's last station.
+  const { profile } = useAuth();
+  const [pickedId, setStationId] = useState(null);
+  const stationId = pickedId ?? profile?.home_location_id ?? readLocal('restock.station', null);
   const [pickingStation, setPickingStation] = useState(requireBadge);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');

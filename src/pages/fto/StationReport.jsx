@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
-import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). It goes to the
@@ -21,6 +21,11 @@ export default function StationReport() {
   const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  // Items this station keeps (PAR above 0). If it cannot be read, every item is listed.
+  const kept = useAsync(() => (station
+    ? rpc('station_kept_items', { p_location_id: station }).then((r) => (r?.length ? new Set(r.map((x) => x.item_id)) : null), () => null)
+    : null), `kept-${station}`);
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -45,6 +50,7 @@ export default function StationReport() {
     setStationId(id);
     setEntries({});
     setOnlyEntered(false);
+    setShowAll(false);
     setSubmissionId(null);
     setError(null);
   };
@@ -84,7 +90,10 @@ export default function StationReport() {
     );
   }
 
-  const shown = items.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
+  const keptSet = kept.data;
+  const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entries[r.id]?.count != null) : items;
+  const keptCount = keptSet ? items.filter((r) => keptSet.has(r.id)).length : items.length;
+  const shown = base.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || entries[r.id]?.count != null));
   const grouped = supplyGroups(shown);
   const listOpen = Boolean(search.trim()) || onlyEntered;
@@ -108,8 +117,11 @@ export default function StationReport() {
       {station && <>
         <p className="muted small">Type what is on the shelf now for every item. Type 0 if there are none. A full count means every item has a number.</p>
         <p className={lines.length === items.length ? 'small' : 'muted small'} aria-live="polite">
-          <strong>{lines.length} of {items.length}</strong> items counted{lines.length === items.length && items.length > 0 ? ': full count' : ''}
+          <strong>{lines.length} of {keptCount}</strong> items counted{lines.length >= keptCount && keptCount > 0 ? ': full count' : ''}
         </p>
+        {keptSet && (
+          <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept here</span></label>
+        )}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
         <div className="search-row">
           <Search size={20} aria-hidden className="search-icon" />
@@ -139,6 +151,7 @@ export default function StationReport() {
           </CategorySection>
         ))}
         </CategoryList>
+        {shown.length === 0 && <EmptyState title="No items match">{search.trim() ? `Nothing matches "${search.trim()}". Check the spelling or try another word.` : "No items entered yet."}</EmptyState>}
       </>}
 
       <div className="submit-bar">

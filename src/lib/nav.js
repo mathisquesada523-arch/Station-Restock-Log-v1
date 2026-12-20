@@ -3,10 +3,10 @@
 // group 'crew' = what everyone uses (left of the bar); 'staff' = locked supervisor/admin
 // screens (right of the bar, behind the lock).
 export const NAV = [
-  { to: '/log', label: 'Log supplies', group: 'crew', show: () => true, public: true },
+  { to: '/log', label: 'Log supplies', short: 'Log', group: 'crew', show: () => true, public: true },
   { to: '/eom', label: 'EOM', group: 'crew', show: () => true, public: true },
-  { to: '/stock', label: 'My station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
-  { to: '/report', label: 'Station report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },
+  { to: '/stock', label: 'My station', short: 'Station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
+  { to: '/report', label: 'Station report', short: 'Report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },
   { to: '/stations', label: 'Stations', group: 'staff', show: (can) => can('stock.read_all') },
   { to: '/needs', label: 'Needs', group: 'staff', show: (can) => can('walkthrough.write') || can('logs.read_all') },
   { to: '/oxygen', label: 'Oxygen', group: 'staff', show: (can) => can('stock.read_all') },

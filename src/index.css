@@ -154,6 +154,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab.on { color: var(--text); }
 .tab.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--text); }
 .tabs-crew { display: flex; gap: 4px; align-items: center; flex: none; }
+.tab-short { display: none; }
 .tab-log { min-height: 34px; margin-right: 4px; padding: 0 12px; border-radius: 7px; background: var(--primary); color: var(--primary-ink); font-weight: 550; }
 .tab-log svg { opacity: 1; }
 .tab-log:hover, .tab-log.on { color: var(--primary-ink); background: var(--primary-hover); }
@@ -350,6 +351,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   width: 3.6ch; min-width: 54px; height: 52px; border: 0; border-inline: 1px solid var(--border);
   text-align: center; font-size: 1.2rem; font-weight: 600; background: transparent; font-variant-numeric: tabular-nums;
 }
+.step-input.bad, .step-input.bad:focus { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); }
 .step-input::placeholder { color: var(--border-strong); }
 
 /* ---------- surfaces ---------- */
@@ -781,6 +783,8 @@ details.card[open] > summary { margin-bottom: 10px; }
   .submit-bar .field input { min-height: 42px; }
   .tabs-inner { padding-right: 36px; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
   .tab { padding: 0 9px; }
+  .tabs-crew.many .tab-full { display: none; }
+  .tabs-crew.many .tab-short { display: inline; }
   .tab.on::after { left: 9px; right: 9px; }
   .station-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
   .station-btn { min-height: 84px; font-size: 1.5rem; }
