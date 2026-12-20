@@ -501,7 +501,10 @@ details.card[open] > summary { margin-bottom: 10px; }
   border-top: 1px solid var(--border);
 }
 .submit-bar details.card { padding: 12px 14px; box-shadow: none; }
-.submit-bar .note-toggle { align-self: flex-start; min-height: 32px; padding: 0 8px; margin: -2px 0 -4px -8px; }
+.submit-bar .btn-xl { min-height: var(--tap); }
+.submit-row { display: flex; gap: 8px; }
+.submit-row > .btn-xl { flex: 1; width: auto; min-width: 0; }
+.submit-row > .note-toggle { flex: none; min-height: var(--tap); padding: 0 12px; gap: 4px; }
 .submit-bar .note-field { gap: 4px; }
 .submit-bar details > .item-list, .submit-bar .bottle-fields {
   max-height: 30dvh; overflow-y: auto;

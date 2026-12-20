@@ -143,11 +143,12 @@ export default function StationReport() {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        <NoteToggle label="Note for the supervisors" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }} />
-        <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
-          {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
-            : `Send to supervisors${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
-        </button>
+        <NoteToggle label="Note for the supervisors" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
+          <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
+            {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
+              : `Send to supervisors${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
+          </button>
+        </NoteToggle>
       </div>
     </div>
   );

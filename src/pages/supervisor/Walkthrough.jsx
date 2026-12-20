@@ -323,11 +323,12 @@ function CountWalkthrough({ id, draftKey, prefill }) {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        <NoteToggle value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }} />
         {tooMuchAside.length > 0 && <Notice kind="error">More is set aside than was counted for {tooMuchAside.length} item{tooMuchAside.length === 1 ? '' : 's'}. Fix it to save.</Notice>}
-        <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send(false)}>
-          {busy ? 'Saving…' : total === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${total} item${total === 1 ? '' : 's'}`}
-        </button>
+        <NoteToggle value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
+          <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send(false)}>
+            {busy ? 'Saving…' : total === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${total} item${total === 1 ? '' : 's'}`}
+          </button>
+        </NoteToggle>
         {draftKey && total > 0 && (
           <button type="button" className="btn" disabled={busy} onClick={() => navigate(`/stations/${id}`, { state: { draftKept: total } })}>
             Save and finish later
