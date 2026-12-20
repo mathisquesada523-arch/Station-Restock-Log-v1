@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
 import { countedIn } from '../lib/units.js';
@@ -127,6 +127,7 @@ export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBl
 
 // Native <dialog> as a modal. `open` controls it; Escape/backdrop call onClose.
 export function Modal({ open, onClose, title, children, actions }) {
+  const titleId = useId();
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
@@ -145,10 +146,10 @@ export function Modal({ open, onClose, title, children, actions }) {
       onClick={(e) => {
         if (e.target === ref.current) onClose?.();
       }}
-      aria-labelledby="modal-title"
+      aria-labelledby={title ? titleId : undefined}
     >
       <div className="modal-body">
-        {title && <h2 id="modal-title">{title}</h2>}
+        {title && <h2 id={titleId}>{title}</h2>}
         {children}
         {actions && <div className="modal-actions">{actions}</div>}
       </div>

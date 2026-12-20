@@ -20,9 +20,6 @@ export default function OxygenBottles() {
   const [size, setSize] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(null);
-  const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
-
   const all = useMemo(() => bottles.data || [], [bottles.data]);
   const summary = useMemo(() => bottleSummary(all), [all]);
   const wanted = search.trim() ? (bottleNumber(search, size || 'D') || bottleNumber(search) || search.trim().toUpperCase()) : '';
@@ -103,19 +100,47 @@ export default function OxygenBottles() {
           <p className="small">Showing bottles at <strong>{stationName}</strong>. <button type="button" className="link-btn" onClick={() => setParams({})}>Show all</button></p>
         )}
         {shown.length === 0 ? <EmptyState title="No bottles match">Change the filters or the number.</EmptyState> : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Bottle</th><th>Status</th><th>Where</th><th>Last change</th></tr></thead>
-              <tbody>
-                {shown.slice(0, 400).map((b) => (
-                  <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <BottleList key={JSON.stringify([station, size, status, search])} shown={shown} />
         )}
       </section>
     </div>
+  );
+}
+
+const PAGE_SIZE = 8;
+
+function BottleList({ shown }) {
+  const [open, setOpen] = useState(null);
+  const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
+
+  const [page, setPage] = useState(0);
+  const current = Math.min(page, Math.ceil(shown.length / PAGE_SIZE) - 1);
+  const start = current * PAGE_SIZE;
+  const change = (next) => {
+    setOpen(null);
+    setPage(next);
+  };
+
+  return (
+    <>
+      {shown.length > PAGE_SIZE && (
+        <nav aria-label="Bottle pages" className="row-wrap" style={{ justifyContent: 'space-between' }}>
+          <button type="button" className="btn btn-sm" disabled={!current} onClick={() => change(current - 1)}>Previous</button>
+          <span className="small" aria-live="polite">{start + 1}–{Math.min(start + PAGE_SIZE, shown.length)} of {shown.length}</span>
+          <button type="button" className="btn btn-sm" disabled={start + PAGE_SIZE >= shown.length} onClick={() => change(current + 1)}>Next</button>
+        </nav>
+      )}
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Bottle</th><th>Status</th><th>Where</th><th>Last change</th></tr></thead>
+          <tbody>
+            {shown.slice(start, start + PAGE_SIZE).map((b) => (
+              <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

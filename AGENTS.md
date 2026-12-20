@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Dec 20 Supervisor follow-ups complete, LOCAL. Admin next, owner signs in as 70019 on orange Docker copy port 5175.** All four follow-ups below resolved. No live changes. Migration 0900 remains Docker only. Get approval before live migration and push, compare data fingerprints before/after.
+
 **[Codex] Dec 20 Supervisor fixes LOCAL. Next role is Admin, skip Director per Mathis.** All seven audit findings addressed. Migration 0900 applied ONLY to Docker 5175, 12 data fingerprints unchanged. No push or live DB changes. Before deploying, get owner approval, compare live snapshots before/after 0900 and push rebuild-v2 only. Browser access restored. Owner signs in. Follow-ups for review: long Oxygen list (379 bottles) and Freehold storage spots, West says Freehold load even when only Station 32 tanks are needed, FTO acceptance dialog has wrong accessible name. Keep tests on Docker only.
 
 **[Codex] Dec 20 Supervisor audit, no fixes yet.** 303 offline tests, lint and build passed. Browser access denied for 5175, so signed-in clicks and phone layout still pending. Offline SQL reproduced two supervisors each filling the same request for 5, older FTO 6 replacing newer count 10, Undo on accepted 2 full + 3 empty leaving 3 empty, and accepting 999 empties (reportRows checks only full). Code review: Needs refresh misses oxygen, Full count compares line totals instead of required items, Activity may split a batch at 500 lines. Prioritize inventory safeguards. Live and Docker records unchanged by audit.
@@ -199,6 +201,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 20 Supervisor follow-ups. Oxygen uses 8 per page, storage spots open one at a time, Needs labels pickups by source, shared dialogs use unique title IDs. Tested on Docker as 70998: 379 distinct bottles across 48 pages, search/filter/history, all 7 Freehold spots + unplaced, West Station 32 only and South mixed, FTO accept/dismiss dialogs correctly named and canceled. At 375px Oxygen height 31,238 to 1,724px, Freehold spots 10,704 to 1,060px. Docker 307 passed, lint and build clean. Frontend only.
 
 - [Codex] Dec 20 Supervisor audit fixes (local): serialized transfers and stale request/PAR checks allow deliberate extras. FTO acceptance blocks newer stock conflicts and batches empty + full for Undo. Unusual empties trigger warnings. Required item coverage frozen at submit, both tank fields required for Full, historical reports without coverage labeled unknown. Needs refresh includes oxygen. Activity completes last batch past 500. Docker 307 tests across 43 files, concurrent PostgreSQL test 1 fill + 1 refusal = 5, lint and build passed. Supervisor browser 23 phone-width views plus desktop, 4 admin routes denied, EOM 3/7 persisted, Activity 103 lines / 2,371 units matched DB. Browser confirmation canceled, inventory writes tested in isolation. No live push.
 

@@ -83,6 +83,7 @@ export default function Needs() {
   const sourceOf = (itemId) => supply.byItem[itemId]?.supply || null;
   // One load list per place things come from: Freehold first, then e.g. Station 32 for oxygen.
   const loadLists = (() => {
+    if (!supply.ready) return [];
     const map = new Map();
     for (const t of region?.totals || []) {
       if (supply.byItem[t.item_id]?.emptyOf) continue;
@@ -93,10 +94,14 @@ export default function Needs() {
     return [...map.entries()].sort(([a], [b]) => (a === 'hub' ? -1 : b === 'hub' ? 1 : 0));
   })();
 
+  const pickupName = (from) => from === 'hub' ? 'Freehold' : placeName(from);
+  const pickup = loadLists.length === 1 ? pickupName(loadLists[0][0]) : null;
+
   return (
     <div className="stack-lg operations-page">
       <PageHeader eyebrow={selected ? 'Restock run' : 'Supervisor'} title={selected ? title(selected) : 'Restock needs'}
-        sub={selected ? 'Load at Freehold, then check what goes to each stop.' : 'Choose a region to see its Freehold load and station drop-offs.'}>
+        sub={!selected ? 'Choose a region to see pickups and station drop-offs.'
+          : pickup ? `Load at ${pickup}, then check each stop.` : 'Check each pickup location before heading to the stations.'}>
         <RefreshButton source={needs} />
       </PageHeader>
       <div className="row-wrap needs-mode">
@@ -116,7 +121,7 @@ export default function Needs() {
       )}
       {needs.data && selected && region && (
         <div className="stats">
-          <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply lines`} tone="primary" />
+          <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply line${region.totals.length === 1 ? '' : 's'}`} tone="primary" />
           <Stat label="Stops" value={stops.length} hint="stations on this run" />
           {!jotted && <Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />}
         </div>
@@ -150,17 +155,18 @@ export default function Needs() {
       {needs.data && selected && <>
         <Link className="back-link" to="/needs">← All regions</Link>
         <div className="segmented" role="group" aria-label="Regional restock view">
-          {[['load', 'Freehold load list'], ['stops', 'Station drop-offs']].map(([value, label]) =>
+          {[['load', pickup ? `${pickup} load list` : 'Load list'], ['stops', 'Station drop-offs']].map(([value, label]) =>
             <button className={tab === value ? 'seg on' : 'seg'} type="button" key={value}
               aria-pressed={tab === value} onClick={() => setParams({ region: selected, view: value })}>{label}</button>)}
         </div>
+        {!supply.ready && <Notice kind="warn">Waiting for pickup locations. Reload the page if they don’t appear.</Notice>}
         {tab === 'load' && stops.length === 0 && <EmptyState title={jotted ? 'Nothing written down for this region' : 'No quantities calculated for this region'}>
           {jotted ? 'Open a station and press Jot down needs to add what it needs.' : hasChecks ? 'Open Station drop-offs to see which supplies were used and where. Set a stock target or enter a request to calculate what to bring.'
             : 'Supplies appear when a station has an open request or falls below a stock target.'}
         </EmptyState>}
         {tab === 'load' && stops.length > 0 && loadLists.map(([from, totals]) => (
-          <section key={from} className="card stack-sm" aria-label={`${from === 'hub' ? 'Freehold' : placeName(from)} load list`}>
-            <h2>Load at {from === 'hub' ? 'Freehold' : placeName(from)}</h2>
+          <section key={from} className="card stack-sm" aria-label={`${pickupName(from)} load list`}>
+            <h2>Load at {pickupName(from)}</h2>
             <p className="muted small">To take off a request entered by mistake (or as an example), open Station drop-offs and press Remove request.</p>
             <ul className="plain-list">
               {sortRows(totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">

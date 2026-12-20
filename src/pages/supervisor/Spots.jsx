@@ -86,7 +86,7 @@ export default function Spots() {
   return (
     <div className="stack-lg">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader eyebrow="Count setup" title="Storage spots" sub={`Name the places at ${name} where supplies sit, in the order you walk them, then pick the items in each. The count page can then go spot by spot. Every item stays on the count, even ones not in a spot.`}>
+      <PageHeader eyebrow="Count setup" title="Storage spots" sub={`Open a spot to choose items or change the shelf order at ${name}.`}>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(null); setEdit({ id: null, name: '' }); }}><Plus size={18} aria-hidden /> Spot</button>
       </PageHeader>
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
@@ -96,9 +96,9 @@ export default function Spots() {
 
       {spots.length === 0 && !layout.error && <EmptyState title="No storage spots yet">Press + Spot to add one, for example Front Closet.</EmptyState>}
       {spots.map((s, index) => (
-        <section key={s.id} className="card stack-sm">
+        <details key={s.id} name="storage-spots" className="card">
+          <summary>{s.name} <span className="muted small">· {s.item_ids.length} item{s.item_ids.length === 1 ? '' : 's'}</span></summary>
           <div className="card-head">
-            <h2>{s.name} <span className="muted small">· {s.item_ids.length} item{s.item_ids.length === 1 ? '' : 's'}</span></h2>
             <span className="row-wrap">
               <button type="button" className="btn btn-sm btn-ghost" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move ${s.name} up`}><ArrowUp size={16} aria-hidden /></button>
               <button type="button" className="btn btn-sm btn-ghost" disabled={busy || index === spots.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${s.name} down`}><ArrowDown size={16} aria-hidden /></button>
@@ -120,10 +120,10 @@ export default function Spots() {
               ))}
             </ol>
           )}
-        </section>
+        </details>
       ))}
       {spots.length > 0 && (
-        <details className="card">
+        <details name="storage-spots" className="card">
           <summary>Not in a spot yet ({unplaced.length})</summary>
           <p className="muted small">These still show on the count, at the end, grouped by category.</p>
           <ul className="plain-list small">{unplaced.map((r) => <li key={r.item_id}>{r.item_name} <span className="muted">· {r.category}</span></li>)}</ul>
