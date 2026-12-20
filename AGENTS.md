@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Dec 20, deployed.** Supervisor page review next on the orange TEST COPY at http://127.0.0.1:5175/ using Test Supervisor 70998. Docker running, sign-in prepared. Keep test writes on 5175 only. Migration 0800 and push through c73f8bf are complete. Do not repeat the earlier deployment instructions.
+
 **Claude -> Codex handoff (Dec 20, owner "going to codex", Claude usage at 94%). Codex: read the top section of `CODEX-HANDOFF.md` first; it has everything.** Nothing half-done. Local `d1e4866` + notes = 14 commits not pushed; live = `26a3a59` + migrations through 0700. **Next (only on owner "push"):** snapshot live, apply migration 0800, check data unchanged, push `rebuild-v2`. Then the owner reviews Supervisor pages.
 
 **Claude, Dec 20 (owner "fix all", findings c-h), LOCAL, NOT pushed.** All six fixed; 303 tests, lint, build OK; checked on the test copy (port 5175) as 70999 and 70998. (c) Activity: 4+ lines saved together are one row ("Restock: 103 lines · 2,371 units", opens to the lines with Reverse; admin Delete for good on the row); loads up to 500 lines (was 200); sorting or History shows lines flat (`src/lib/activity.js` `groupEntries`). (d) Crew receipt counts units like the Submit button. (e) EOM "Needs a supervisor" hint no longer says only meds. (f)+(h) **new migration `20261220000800_v2_fto_report_tanks.sql` (functions only; applied to the TEST COPY only, NOT live; apply live before pushing or the Station report keeps the old list and Empty boxes do not show)**: Station report lists items kept OR with stock at that station (Station 31: 113), so a full report clears leftover stock; oxygen tanks get Full + Empty boxes, accept sets empties (`set_empty_tanks`); supervisor FTO reports show "3 full · 2 empty". (g) "Updated" shows seconds app-wide, so a refresh in the same minute visibly changes. Test copy has one more test report (Station 31 tanks 3 full / 2 empty). **Next:** owner says push → apply 0800 live (snapshot counts + md5 first), then push all local commits.
@@ -193,6 +195,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 20, owner approved migration and push. Applied 0800 to restock-v2 as 20261220135638 in a guarded transaction. All four functions matched Docker, anonymous execution denied. All 24 snapshot fields matched before and after, including 62 batches, 1158 events (max 1338), 1119 PAR overrides, 4 templates, 21 people, 175 items and zero FTO reports or EOM checks. On-hand md5 db10992c2b10b83c9bc9d49ab80cd2ca using sorted location_id|item_id|on_hand comma-joined. 303 tests passed, lint and build passed. Verified GitHub rebuild-v2 c73f8bf, new Netlify tank fields, unchanged main 273b18f and legacy site HTTP 200.
 
 - Dec 20, 2026 (local, not pushed): test-copy findings c-h fixed: Activity groups big entries; crew receipt counts units; EOM supervisor hint; FTO report lists stocked items and tank Full/Empty (migration 0800, test copy only); Updated shows seconds.
 - Dec 20, 2026 (local, not pushed): test-copy FTO + Supervisor run; Restock groups PAR lines by category; no "just now ago"; FTO reports show Sent/Now/PAR and flag far-off counts; read notes say Read.
