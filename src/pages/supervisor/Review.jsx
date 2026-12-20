@@ -3,7 +3,7 @@ import { ArrowRightLeft, MinusCircle, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
-import { groupEntries } from '../../lib/activity.js';
+import { groupEntries, recentEntries } from '../../lib/activity.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
@@ -39,7 +39,7 @@ function readRecentPreferences(key) {
 
 async function loadEvents(filter) {
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
-  const events = await query((sb) => {
+  const events = await recentEntries((batch, offset, size) => query((sb) => {
     let q = sb
       .from('stock_events')
       .select(`id, batch_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
@@ -51,21 +51,23 @@ async function loadEvents(filter) {
       .gte('occurred_at', since)
       .order('occurred_at', { ascending: false })
       .order('id', { ascending: false })
-      .limit(500);
+      .range(offset, offset + size - 1);
+    if (batch) q = q.eq('batch_id', batch);
     if (filter === 'flagged') q = q.eq('event_type', 'usage').eq('flagged', true);
     else if (filter === 'usage') q = q.eq('event_type', 'usage');
     else if (filter === 'restock') q = q.in('event_type', ['transfer', 'delivery_received']);
     else q = q.in('event_type', ['usage', 'transfer', 'delivery_received']);
     return q;
-  });
-  const ids = events.map((e) => e.id);
-  const voids = ids.length
-    ? await query((sb) => sb
+  }));
+  const voids = [];
+  for (let start = 0; start < events.length; start += 250) {
+    const ids = events.slice(start, start + 250).map((e) => e.id);
+    voids.push(...await query((sb) => sb
       .from('stock_events')
       .select('corrects_event_id, recorded_at, note, actor:app_users!stock_events_actor_user_id_fkey(display_name)')
       .eq('is_void', true)
-      .in('corrects_event_id', ids))
-    : [];
+      .in('corrects_event_id', ids)));
+  }
   const voidBy = new Map(voids.map((v) => [v.corrects_event_id, v]));
   return events.map((e) => ({ ...e, void: voidBy.get(e.id) || null }));
 }
@@ -288,7 +290,7 @@ function Activity({ can, hiddenKey }) {
   };
   return (
     <div className="stack-lg activity-page">
-      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Up to 500 recent lines from the last ${DAYS} days.`}>
+      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Latest 500 lines, including the rest of the last entry, from the last ${DAYS} days.`}>
         <RefreshButton source={events} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">

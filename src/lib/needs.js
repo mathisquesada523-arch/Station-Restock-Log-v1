@@ -70,3 +70,12 @@ export function jottedRows(openNeeds, places) {
   return [...merged.values()].sort((a, b) => a.location_sort - b.location_sort
     || (a.category || '').localeCompare(b.category || '') || a.item_name.localeCompare(b.item_name));
 }
+
+
+// Refresh the load list and empty pickups together. Never show a failed oxygen lookup as zero.
+export async function loadNeeds(rpc, jotted) {
+  const [rows, summary, oxygen] = await Promise.all([
+    rpc(jotted ? 'open_needs' : 'station_needs'), rpc('location_summary'), rpc('oxygen_status'),
+  ]);
+  return { rows: jotted ? jottedRows(rows, summary) : rows, summary, oxygen };
+}

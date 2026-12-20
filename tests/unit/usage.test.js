@@ -15,10 +15,10 @@ test('restock suggests only the PAR shortfall not already covered by open reques
   ];
   const rows = restockNeeds(requests, stock);
   expect(transferLines(rows.map((row) => ({ ...row, qty: row.remaining })))).toEqual([
-    { item_id: 'pads', qty: 2, need_id: 'first' },
-    { item_id: 'pads', qty: 1, need_id: 'second' },
-    { item_id: 'masks', qty: 5, need_id: 'third' },
-    { item_id: 'pads', qty: 4 },
+    { item_id: 'pads', qty: 2, need_id: 'first', expected_remaining: 2 },
+    { item_id: 'pads', qty: 1, need_id: 'second', expected_remaining: 1 },
+    { item_id: 'masks', qty: 5, need_id: 'third', expected_remaining: 5 },
+    { item_id: 'pads', qty: 4, expected_on_hand: 3 },
   ]);
 });
 

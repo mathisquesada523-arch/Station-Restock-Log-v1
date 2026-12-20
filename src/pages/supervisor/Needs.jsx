@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
-import { JOTTED, NEEDS_MODE_KEY, jottedRows, removeNeedPrompt } from '../../lib/needs.js';
+import { JOTTED, NEEDS_MODE_KEY, loadNeeds, removeNeedPrompt } from '../../lib/needs.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
 import { useAsync, useSort, useSupply } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
@@ -22,19 +22,15 @@ export default function Needs() {
   const [needsMode, setNeedsModeState] = useState(() => readLocal(NEEDS_MODE_KEY, 'par') === JOTTED ? JOTTED : 'par');
   const jotted = needsMode === JOTTED;
   const setNeedsMode = (m) => { setNeedsModeState(m); writeLocal(NEEDS_MODE_KEY, m); };
-  const needs = useAsync(() => jotted
-    ? Promise.all([rpc('open_needs'), rpc('location_summary')]).then(([open, summary]) => jottedRows(open, summary))
-    : rpc('station_needs'), `station-needs-${needsMode}`);
+  const snapshot = useAsync(() => loadNeeds(rpc, jotted), `station-needs-${needsMode}`);
+  const needs = { ...snapshot, data: snapshot.data?.rows };
   const [params, setParams] = useSearchParams();
   const [checksOpen, setChecksOpen] = useState(false);
   const { sort, onSort } = useSort();
   const addresses = useAsync(() => loadAddresses(query), 'addresses');
   // Oxygen: items restocked from another station (Station 32), and empty tanks waiting for pickup.
   const supply = useSupply(query);
-  const places = useAsync(async () => {
-    const [summary, oxygen] = await Promise.all([rpc('location_summary'), rpc('oxygen_status').catch(() => [])]);
-    return { summary, oxygen };
-  }, 'needs-places');
+  const places = snapshot;
   const [removeMsg, setRemoveMsg] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const [openStops, setOpenStops] = useState(() => new Set());

@@ -16,3 +16,20 @@ export function groupEntries(rows, min = 4) {
   }
   return out;
 }
+
+
+// A line limit must not turn a large restock into a misleading partial total.
+export async function recentEntries(fetchPage, size = 500) {
+  const rows = await fetchPage(null, 0, size);
+  const batch = rows.at(-1)?.batch_id;
+  if (!batch || rows.length < size) return rows;
+  const seen = new Set(rows.map((row) => row.id));
+  for (let offset = 0; ; offset += size) {
+    const page = await fetchPage(batch, offset, size);
+    for (const row of page) {
+      if (!seen.has(row.id)) rows.push(row);
+      seen.add(row.id);
+    }
+    if (page.length < size) return rows;
+  }
+}

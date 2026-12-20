@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
-import { reportRows, stockLookup } from '../../lib/ftoReport.js';
+import { coverage, reportRows, stockLookup } from '../../lib/ftoReport.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } from '../../components/ui.jsx';
 
 // Supervisors: on-hand counts and notes FTOs sent from stations. Accept saves the lines as a
@@ -16,9 +16,9 @@ export default function FtoReports() {
   const openIds = view === 'open' ? [...new Set((list.data || []).filter((r) => r.lines.length).map((r) => r.location_id))].sort() : [];
   const stock = useAsync(
     () => Promise.all(openIds.map((id) => rpc('stock_levels', { p_location: id }))).then((parts) => parts.flat()),
-    `fto-reports-stock-${openIds.join(',')}`,
+    `fto-reports-stock-${openIds.join(',')}-${list.updatedAt}`,
   );
-  const lookup = view === 'open' && stock.data ? stockLookup(stock.data) : null;
+  const lookup = view === 'open' ? stockLookup(stock.data) : null;
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -38,7 +38,6 @@ export default function FtoReports() {
           : `Note from ${pending.report.submitted_by_name} marked read.`);
       setPending(null);
       list.reload();
-      stock.reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,6 +55,7 @@ export default function FtoReports() {
         <button type="button" role="radio" aria-checked={view === 'done'} className={view === 'done' ? 'seg on' : 'seg'} onClick={() => setView('done')}>Reviewed</button>
       </div>
       {msg && <Notice kind="ok">{msg}</Notice>}
+      {stock.error && <Notice kind="warn">Current stock unavailable. Refresh before accepting counts.</Notice>}
       {list.error && <Notice kind="error">{list.error}</Notice>}
       {list.loading && !list.data ? <Loading /> : rows.length === 0 ? (
         <EmptyState title={view === 'open' ? 'No reports waiting' : 'No reviewed reports yet'}>
@@ -67,7 +67,8 @@ export default function FtoReports() {
         const lines = reportRows(r, lookup);
         const offCount = lines.filter((l) => l.off).length;
         const doneLabel = r.status === 'accepted' ? 'Accepted' : noteOnly ? 'Read' : 'Dismissed';
-        const full = r.items_total != null && counts >= r.items_total;
+        const covered = coverage(r);
+        const full = covered != null && covered === r.items_total;
         return (
           <article key={r.id} className="card stack-sm">
             <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
@@ -78,7 +79,8 @@ export default function FtoReports() {
               From <strong>{r.submitted_by_name}</strong>{r.submitted_by_badge ? ` (${r.submitted_by_badge})` : ''} · sent <strong>{formatDateTime(r.submitted_at)}</strong>
             </p>
             {counts > 0 && <p className="small">
-              <Badge kind={full ? 'ok' : 'warn'}>{full ? 'Full count' : 'Partial count'}</Badge> {counts}{r.items_total ? ` of ${r.items_total}` : ''} items counted
+              <Badge kind={full ? 'ok' : 'warn'}>{covered == null ? 'Coverage unknown' : full ? 'Full count' : 'Partial count'}</Badge>{' '}
+              {covered == null ? `${counts} ${counts === 1 ? 'item' : 'items'} reported` : `${covered} of ${r.items_total} required items complete`}
             </p>}
             {counts === 0 && <p className="muted small">Note only, no counts.</p>}
             {r.note && <blockquote className="card small" style={{ margin: 0 }}>{r.note}</blockquote>}
@@ -96,7 +98,7 @@ export default function FtoReports() {
                   <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => (
                     <tr key={l.item_id} className={l.off ? 'row-warn' : undefined}>
                       <td>{l.item_name}{l.off && <> <Badge kind="warn">check</Badge></>}</td>
-                      <td className="num">{l.count != null ? l.count.toLocaleString() : '–'}{l.empty != null && <span className="muted"> full · {l.empty} empty</span>}</td>
+                      <td className="num">{l.count != null ? l.count.toLocaleString() : '–'}{l.empty != null && <span className="muted">{l.count != null ? ' full · ' : ' '}{l.empty} empty</span>}</td>
                       {lookup && <><td className="num muted">{l.now ?? '–'}</td><td className="num muted">{l.par ?? '–'}</td></>}
                     </tr>
                   ))}</tbody>
@@ -108,7 +110,7 @@ export default function FtoReports() {
             )}
             {r.status === 'open' && (
               <div className="row-wrap">
-                {r.lines.length > 0 && <button type="button" className="btn btn-primary" onClick={() => { setMsg(null); setPending({ report: r, action: 'accept' }); }}>Accept and save</button>}
+                {r.lines.length > 0 && <button type="button" className="btn btn-primary" disabled={stock.loading || Boolean(stock.error)} onClick={() => { setMsg(null); setPending({ report: r, action: 'accept', offCount }); }}>Accept and save</button>}
                 <button type="button" className="btn" onClick={() => { setMsg(null); setPending({ report: r, action: 'dismiss' }); }}>{r.lines.length ? 'Dismiss' : 'Mark read'}</button>
               </div>
             )}
@@ -117,12 +119,13 @@ export default function FtoReports() {
       })}
 
       <Modal open={Boolean(pending)} onClose={() => setPending(null)}
-        title={pending?.action === 'accept' ? 'Save this report?' : pending?.report.lines.length ? 'Dismiss this report?' : 'Mark this note read?'}
+        title={pending?.offCount ? 'Confirm unusual quantities' : pending?.action === 'accept' ? 'Save this report?' : pending?.report.lines.length ? 'Dismiss this report?' : 'Mark this note read?'}
         actions={<>
           <button type="button" className="btn" onClick={() => setPending(null)}>Cancel</button>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={review}>{busy ? 'Saving…' : pending?.action === 'accept' ? 'Accept and save' : 'Yes'}</button>
         </>}>
         {error && <Notice kind="error">{error}</Notice>}
+        {pending?.offCount > 0 && <Notice kind="warn">Confirm the flagged quantities, including empty tanks, with the FTO before saving.</Notice>}
         {pending?.action === 'accept'
           ? <p>The counts replace {pending.report.location_name}’s on-hand numbers, and Needs works out what is short from PAR. It is saved under your name with a note that {pending.report.submitted_by_name} sent it. You can undo it in Activity &gt; Counts.</p>
           : <p>Nothing changes in stock. The report stays under Reviewed.</p>}

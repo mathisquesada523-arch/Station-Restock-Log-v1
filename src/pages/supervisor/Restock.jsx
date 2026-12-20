@@ -64,7 +64,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
   const allNeeds = needs.data || [];
   const otherSource = allNeeds.filter((n) => !belongs(n) && !supply.byItem[n.item_id]?.emptyOf);
   const needRows = naturalByGroup(allNeeds.filter(belongs), (n) => n.category, (n) => n.item_name).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
-  const rows = [...needRows.map((n) => ({ item_id: n.item_id, qty: n.qty, need_id: n.need_id })), ...extras];
+  const rows = [...needRows, ...extras];
   const lines = transferLines(rows);
   const touch = () => { setSubmissionId(null); setError(null); };
 
@@ -177,6 +177,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
                   <span className="muted small">
                     Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''}
                     {n.need_id ? ` · asked ${formatAgo(n.created_at)}` : ' · to reach PAR'}
+                    {n.qty > n.remaining && <strong> · {n.qty - n.remaining} extra</strong>}
                     {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
                   </span>
                 </div>

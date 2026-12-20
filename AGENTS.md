@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Dec 20 Supervisor fixes LOCAL. Next role is Admin, skip Director per Mathis.** All seven audit findings addressed. Migration 0900 applied ONLY to Docker 5175, 12 data fingerprints unchanged. No push or live DB changes. Before deploying, get owner approval, compare live snapshots before/after 0900 and push rebuild-v2 only. Browser access restored. Owner signs in. Follow-ups for review: long Oxygen list (379 bottles) and Freehold storage spots, West says Freehold load even when only Station 32 tanks are needed, FTO acceptance dialog has wrong accessible name. Keep tests on Docker only.
+
 **[Codex] Dec 20 Supervisor audit, no fixes yet.** 303 offline tests, lint and build passed. Browser access denied for 5175, so signed-in clicks and phone layout still pending. Offline SQL reproduced two supervisors each filling the same request for 5, older FTO 6 replacing newer count 10, Undo on accepted 2 full + 3 empty leaving 3 empty, and accepting 999 empties (reportRows checks only full). Code review: Needs refresh misses oxygen, Full count compares line totals instead of required items, Activity may split a batch at 500 lines. Prioritize inventory safeguards. Live and Docker records unchanged by audit.
 
 **[Codex] Dec 20, deployed.** Supervisor page review next on the orange TEST COPY at http://127.0.0.1:5175/ using Test Supervisor 70998. Docker running, sign-in prepared. Keep test writes on 5175 only. Migration 0800 and push through c73f8bf are complete. Do not repeat the earlier deployment instructions.
@@ -197,6 +199,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 20 Supervisor audit fixes (local): serialized transfers and stale request/PAR checks allow deliberate extras. FTO acceptance blocks newer stock conflicts and batches empty + full for Undo. Unusual empties trigger warnings. Required item coverage frozen at submit, both tank fields required for Full, historical reports without coverage labeled unknown. Needs refresh includes oxygen. Activity completes last batch past 500. Docker 307 tests across 43 files, concurrent PostgreSQL test 1 fill + 1 refusal = 5, lint and build passed. Supervisor browser 23 phone-width views plus desktop, 4 admin routes denied, EOM 3/7 persisted, Activity 103 lines / 2,371 units matched DB. Browser confirmation canceled, inventory writes tested in isolation. No live push.
 
 - [Codex] Dec 20, owner approved migration and push. Applied 0800 to restock-v2 as 20261220135638 in a guarded transaction. All four functions matched Docker, anonymous execution denied. All 24 snapshot fields matched before and after, including 62 batches, 1158 events (max 1338), 1119 PAR overrides, 4 templates, 21 people, 175 items and zero FTO reports or EOM checks. On-hand md5 db10992c2b10b83c9bc9d49ab80cd2ca using sorted location_id|item_id|on_hand comma-joined. 303 tests passed, lint and build passed. Verified GitHub rebuild-v2 c73f8bf, new Netlify tank fields, unchanged main 273b18f and legacy site HTTP 200.
 

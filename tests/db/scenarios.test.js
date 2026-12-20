@@ -308,14 +308,18 @@ describe('5. Restock runs', () => {
     if (open.length === 0 && short.length > 0) note('Restock', `Needs page says Station 31 needs ${short.length} items (PAR minus on hand after EMT usage), but the Restock screen for Station 31 is empty: it only lists walkthrough requests (open_needs). The supervisor has to press "Fill needs from PAR" in a walkthrough first, or add every item by hand. The Restock screen should pre-fill from station_needs().`);
   });
 
-  test('two supervisors fill the same need at once: over-filled, no warning', async () => {
+  test('two supervisors cannot fill the same request twice', async () => {
     const st = L.station[35];
     await walk(sup1, st, [['Glucose', { need: 5 }]]);
     const n = (await as(db, sup1, 'select * from public.open_needs($1)', [st])).rows.find((x) => x.item_name === 'Glucose');
     const a = await call(db, sup1, 'record_transfer', [L.station[31], st, j([{ item_id: item.Glucose, qty: 5, need_id: n.need_id }]), sid(), null]);
     const b = await call(db, sup2, 'record_transfer', [L.station[31], st, j([{ item_id: item.Glucose, qty: 5, need_id: n.need_id }]), sid(), null]);
     expect(a.ok).toBe(true);
-    if (b.ok) note('Restock', 'Two supervisors restocking the same open need (e.g. two tabs, or day and night shift overlap) are both accepted: the station gets 10 for a need of 5 and nothing warns. record_transfer should warn when a need is already filled.');
+    expect(b.ok).toBe(false);
+    expect(b.error).toMatch(/already filled/);
+    const stale = await call(db, sup2, 'record_transfer', [L.station[31], st,
+      j([{ item_id: item.Glucose, qty: 5, expected_on_hand: -999 }]), sid(), null]);
+    expect(stale.error).toMatch(/Stock changed/);
   });
 
   test('restock from a station that goes below zero is allowed and reported', async () => {

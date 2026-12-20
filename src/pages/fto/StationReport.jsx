@@ -1,3 +1,4 @@
+import { countCovered } from '../../lib/ftoReport.js';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
@@ -100,7 +101,9 @@ export default function StationReport() {
 
   const keptSet = kept.data?.set;
   const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entered(entries[r.id])) : items;
-  const keptCount = keptSet ? items.filter((r) => keptSet.has(r.id)).length : items.length;
+  const required = keptSet ? items.filter((r) => keptSet.has(r.id)) : items;
+  const keptCount = required.length;
+  const covered = countCovered(required, tanks, entries);
   const shown = base.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || entered(entries[r.id])));
   const grouped = supplyGroups(shown);
@@ -123,8 +126,8 @@ export default function StationReport() {
       </label>
 
       {station && <>
-        <p className={lines.length >= keptCount ? 'small' : 'muted small'} aria-live="polite">
-          <strong>{lines.length} of {keptCount}</strong> items counted{lines.length >= keptCount && keptCount > 0 ? ': full count' : ' · type 0 if there are none'}
+        <p className={covered === keptCount ? 'small' : 'muted small'} aria-live="polite">
+          <strong>{covered} of {keptCount}</strong> items counted{covered === keptCount && keptCount > 0 ? ': full count' : ' · enter both tank counts, using 0 for none'}
         </p>
         {keptSet && (
           <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept or stocked here</span></label>

@@ -24,7 +24,18 @@ export function reportRows(report, lookup) {
       ...line,
       now: s ? s.on_hand : null,
       par: s?.par_set ? s.par : null,
-      off: lookup ? looksOff(line.count, s) : false,
+      off: lookup ? looksOff(line.count, s) || (line.empty != null && (line.empty >= 50 || looksOff(line.empty, s))) : false,
     };
   });
+}
+
+// Only required items count. Zero is a valid entry, a blank is not.
+export function countCovered(items, tanks, entries) {
+  return items.filter(({ id }) => entries[id]?.count != null &&
+    (!tanks.has(id) || entries[id].empty != null)).length;
+}
+
+export function coverage(report) {
+  if (!report.lines.every((line) => typeof line.covered === 'boolean')) return null;
+  return report.lines.filter((line) => line.covered).length;
 }

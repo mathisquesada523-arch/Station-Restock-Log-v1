@@ -32,7 +32,13 @@ export function defaultSource(dest, locations) {
 export function transferLines(rows) {
   return rows
     .filter((r) => Number.isInteger(r.qty) && r.qty > 0)
-    .map((r) => (r.need_id ? { item_id: r.item_id, qty: r.qty, need_id: r.need_id } : { item_id: r.item_id, qty: r.qty }));
+    .map((r) => (r.need_id ? {
+      item_id: r.item_id, qty: r.qty, need_id: r.need_id,
+      ...(r.remaining != null ? { expected_remaining: r.remaining } : {}),
+    } : {
+      item_id: r.item_id, qty: r.qty,
+      ...(r.expected_on_hand != null ? { expected_on_hand: r.expected_on_hand } : {}),
+    }));
 }
 
 // Walkthrough requests already cover part or all of the PAR shortfall.
@@ -48,6 +54,7 @@ export function restockNeeds(requests, stock) {
     if (remaining <= 0) return [];
     return [{
       key: `par-${row.item_id}`,
+      expected_on_hand: row.on_hand,
       item_id: row.item_id,
       item_name: row.item_name,
       category: row.category,
