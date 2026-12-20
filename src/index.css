@@ -402,8 +402,11 @@ details.card[open] > summary { margin-bottom: 10px; }
 .supply-categories details[open] > summary, .supply-categories summary:hover { background: var(--surface-2); }
 .supply-categories .item-list { border: 0; border-radius: 0; box-shadow: none; }
 /* An open category is its own box (thin border, small gap), so its last item never runs into the next heading. */
-.supply-categories details[open] { margin: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
-.supply-categories details[open] > summary { border-bottom: 1px solid var(--border); }
+.supply-categories details[open] {
+  margin: 10px 8px; border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: var(--radius-sm);
+  overflow: hidden; box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+.supply-categories details[open] > summary { background: var(--surface-3); font-weight: 600; border-bottom: 1px solid var(--border-strong); }
 .supply-categories details[open] + details, .supply-categories details + details[open] { border-top-color: transparent; }
 .item-list {
   list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius);
