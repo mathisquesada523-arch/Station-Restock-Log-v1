@@ -178,6 +178,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 - **Codex, Dec 20.** Shared ChipBar adds arrows when filters overflow and supports native horizontal scrolling. Checked both directions on /log at 375 and 902 px and automatic arrow removal at 1500 px. Lint clean and 292 tests passed. Physical touch and signed-in Oxygen checks remain open.
 
+- Dec 20, 2026 (live, pushed `2b83dac`): EMT/EOM review: EOM hidden on the badge screen, top tabs after the badge, EOM link in the station-step badge bar; EMTs/FTOs get a Start a check page; vehicle > unitized items > Key dates (once a month, vehicle only) > pick pieces with what is done; Missing for registration/inspection; OB kit date in Driver side interior, med dates in Jump bag, AED pads in new Unitized items piece; "Unit kit" renamed "Unitized items" (migration 20261220000300).
 - Dec 20, 2026 (live): oxygen bottles tracked by number (migration 20261220000200 applied); live test bug fixes (EOM digit dates, Station 32 tanks, FTO Add message, units comma, Added badge), pushed `d4f743b`.
 - Dec 20, 2026 (local): Set aside extra in counts + Add on station pages (migration 20261220000100 live).
 - Dec 20, 2026 (local): Edit count opens with every item at today's on-hand; only changes saved.
