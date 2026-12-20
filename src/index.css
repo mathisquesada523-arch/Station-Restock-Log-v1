@@ -495,12 +495,14 @@ details.card[open] > summary { margin-bottom: 10px; }
 
 .submit-bar {
   position: sticky; bottom: 0; z-index: 10; display: flex; flex-direction: column; gap: 10px;
-  margin: 10px -14px -48px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  margin: 10px -14px -48px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border-top: 1px solid var(--border);
 }
 .submit-bar details.card { padding: 12px 14px; box-shadow: none; }
+.submit-bar .note-toggle { align-self: flex-start; min-height: 32px; padding: 0 8px; margin: -2px 0 -4px -8px; }
+.submit-bar .note-field { gap: 4px; }
 .submit-bar details > .item-list, .submit-bar .bottle-fields {
   max-height: 30dvh; overflow-y: auto;
 }

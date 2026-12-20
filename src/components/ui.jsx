@@ -269,6 +269,21 @@ export function InfoRow({ label, children, action }) {
 }
 
 // "Counted in rolls" under an item name, for items not counted one by one.
+// Optional note at the bottom of a page: one small "Add a note" button, the box opens only when tapped
+// (or when a note is already typed), so the bottom bar stays short on a phone.
+export function NoteToggle({ value, onChange, label = 'Note', maxLength = 500 }) {
+  const [open, setOpen] = useState(false);
+  if (!open && !value) {
+    return <button type="button" className="btn btn-ghost btn-sm note-toggle" onClick={() => setOpen(true)}><Plus size={14} /> Add a note</button>;
+  }
+  return (
+    <label className="field small note-field">
+      <span>{label} (optional)</span>
+      <input value={value} maxLength={maxLength} autoFocus={open && !value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
 export function UnitNote({ unit }) {
   const text = countedIn(unit);
   return text ? <div className="muted small unit-note">{text}</div> : null;

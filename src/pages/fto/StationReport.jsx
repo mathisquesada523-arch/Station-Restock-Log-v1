@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
-import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). It goes to the
@@ -143,10 +143,7 @@ export default function StationReport() {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        <label className="field small">
-          <span>Note for the supervisors (optional)</span>
-          <textarea rows={2} value={note} maxLength={1000} onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
-        </label>
+        <NoteToggle label="Note for the supervisors" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }} />
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
           {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
             : `Send to supervisors${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}

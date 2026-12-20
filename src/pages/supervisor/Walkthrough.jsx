@@ -12,7 +12,7 @@ import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, e
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
-import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle } from '../../components/ui.jsx';
 
 // A station walkthrough: enter on-hand counts and/or what the station needs.
 // Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
@@ -323,10 +323,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        <label className="field small">
-          <span>Note (optional)</span>
-          <input value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
-        </label>
+        <NoteToggle value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }} />
         {tooMuchAside.length > 0 && <Notice kind="error">More is set aside than was counted for {tooMuchAside.length} item{tooMuchAside.length === 1 ? '' : 's'}. Fix it to save.</Notice>}
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send(false)}>
           {busy ? 'Saving…' : total === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${total} item${total === 1 ? '' : 's'}`}
