@@ -33,6 +33,7 @@ export default function OxygenBottles() {
     changed: [['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['never', 'Never changed']],
   };
   const active = { ...filters, where: station || params.get('where') || '' };
+  const activeKeys = Object.keys(titles).filter(key => key !== 'number' && active[key]);
   const shown = filterBottles(all, active, search, sort);
   const choose = (key, value) => {
     if (key === 'where') {
@@ -100,15 +101,21 @@ export default function OxygenBottles() {
       )}
 
       <section className="stack-sm" aria-label="Bottle list">
-        <div className="row-wrap">
-          <label className="search">
-            <Search size={18} aria-hidden />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Bottle number" aria-label="Find a bottle number" inputMode="text" />
+        <div className="bottle-tools">
+          <label className="search-row">
+            <Search className="search-icon" size={18} aria-hidden />
+            <input type="search" className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bottle number" aria-label="Find a bottle number" inputMode="text" />
           </label>
+          <div className="segmented" role="group" aria-label="Bottle size">
+            {[['', 'All'], ...options.number].map(([value, label]) => (
+              <button key={value} type="button" className={(active.number || '') === value ? 'seg on' : 'seg'}
+                aria-pressed={(active.number || '') === value} onClick={() => choose('number', value)}>{label}</button>
+            ))}
+          </div>
         </div>
-        {Object.values(active).some(Boolean) && (
+        {activeKeys.length > 0 && (
           <div className="row-wrap">
-            {Object.keys(titles).filter(key => active[key]).map(key => {
+            {activeKeys.map(key => {
               const label = options[key].find(([value]) => value === active[key])?.[1] || 'Selected station';
               return <button key={key} className="chip on" type="button" onClick={() => choose(key, '')}
                 aria-label={`Clear ${titles[key]} filter, ${label}`}>{titles[key]} · {label} ×</button>;

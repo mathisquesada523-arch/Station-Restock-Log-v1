@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bottleNumber, bottleSummary, parseBottles } from '../../src/lib/bottles.js';
+import { bottleNumber, bottleSummary, filterBottles, parseBottles } from '../../src/lib/bottles.js';
 
 describe('bottle numbers', () => {
   test('digits take the size and leading zeros, letters keep theirs', () => {
@@ -32,5 +32,36 @@ describe('bottle numbers', () => {
     expect(s.rows.map((r) => r.name)).toEqual(['Station 12', 'Station 21']);
     expect(s.rows[1].D).toEqual({ full: 1, empty: 1 });
     expect(s.other).toEqual({ truck: 1, vendor: 0, unknown: 1 });
+  });
+});
+
+describe('oxygen table', () => {
+  const now = Date.UTC(2026, 11, 20);
+  const rows = [
+    ['D0007', 'full', 'Station 12', 1], ['M007', 'empty', 'Station 2', 6],
+    ['D0010', 'truck', null, 29], ['D0009', 'vendor', null, 31], ['M001', 'unknown'],
+  ].map(([number, status, location, days]) => ({
+    number, size: number[0], status, location_id: location, location_name: location,
+    updated_at: days == null ? null : new Date(now - days * 86400000).toISOString(),
+  }));
+  const find = (filters, search = '', sort) => filterBottles(rows, filters, search, sort, now).map(b => b.number);
+  test('search across sizes and narrow by station, status and size', () => {
+    expect(find({}, '7')).toEqual(['D0007', 'M007']);
+    expect(find({ number: 'M', where: 'Station 2', status: 'empty' }, '7')).toEqual(['M007']);
+    expect(find({ number: 'M' }, 'd7')).toEqual([]);
+    expect(find({}, 'm-7')).toEqual(['M007']);
+    for (const where of ['truck', 'vendor', 'unknown']) expect(find({ where })).toHaveLength(1);
+  });
+  test('rolling windows include the boundary and exclude unseen bottles', () => {
+    expect(find({ changed: 'never' })).toEqual(['M001']);
+    for (const [changed, count] of [['1', 1], ['7', 2], ['30', 3]]) expect(find({ changed })).toHaveLength(count);
+  });
+  test.each([
+    ['number', 'D0007', 'M007'], ['status', 'M007', 'D0009'],
+    ['where', 'M001', 'D0007'], ['changed', 'D0009', 'D0007'],
+  ])('orders %s both ways', (column, first, last) => {
+    expect(find({}, '', { column, direction: 1 })[0]).toBe(first);
+    expect(find({}, '', { column, direction: -1 })[0]).toBe(last);
+    if (column === 'changed') for (const direction of [1, -1]) expect(find({}, '', { column, direction }).at(-1)).toBe('M001');
   });
 });

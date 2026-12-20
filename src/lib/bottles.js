@@ -69,9 +69,10 @@ export const bottleWhere = b => b.status === 'full' || b.status === 'empty' ? b.
 
 export function filterBottles(all, filters, search, sort, now = Date.now()) {
   const { number, status, where, changed } = filters;
-  const wanted = bottleNumber(search, number || 'D') || bottleNumber(search) || search.trim().toUpperCase();
+  const wanted = ['D', 'M'].map(size => bottleNumber(search, size)).filter(Boolean);
+  if (!wanted.length) wanted.push(search.trim().toUpperCase());
   const rows = all.filter(b => {
-    if (number && b.size !== number || status && b.status !== status || !b.number.includes(wanted)) return false;
+    if (number && b.size !== number || status && b.status !== status || !wanted.some(token => b.number.includes(token))) return false;
     if (where && where !== (b.status === 'full' || b.status === 'empty' ? b.location_id : b.status)) return false;
     if (!changed) return true;
     if (changed === 'never') return !b.updated_at;

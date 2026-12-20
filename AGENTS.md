@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Supervisor review complete locally. Admin People next, owner switches from Supervisor to 70019 on orange Docker 5175. No live changes. Approval and fingerprints required before live 0900 and rebuild-v2 push.
+
 **[Codex] Save, LOCAL.** After /compact and continue, finish Oxygen column filter testing on the orange Docker TEST COPY at http://127.0.0.1:5175/oxygen, then review Admin (skip Director). Docker, Supabase and dev:test restarted, 379 bottles and migration 0900 present. Browser tab 2 at sign-in prepared for owner Admin 70019. Check current tab first, owner enters PIN. Test Bottle, Status, Where and Last changed filters and sorting on desktop and 375px, combined search, no matches, clear, pagination and history. Add fixture tests for dated and placed bottles since test copy previously had all unseen. Rerun tests. Prior 307 passes predate filters. No live changes. Get approval before live 0900 and rebuild-v2 push, compare snapshots.
 
 **[Codex] Dec 20 Supervisor follow-ups complete, LOCAL. Admin next, owner signs in as 70019 on orange Docker copy port 5175.** All four follow-ups below resolved. No live changes. Migration 0900 remains Docker only. Get approval before live migration and push, compare data fingerprints before/after.
@@ -203,6 +205,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Oxygen search and Add Items search repaired. All/D/M shortcuts share Bottle filter. Bare digits match both sizes on All. Docker Supervisor desktop and 375px filters verified, 379 unseen bottles. Placed and dated cases tested with fixtures. 313 Docker tests passed, lint and build clean.
 
 - [Codex] Oxygen column menus implemented locally in OxygenBottles.jsx, bottles.js and index.css. Size and status moved into headings, location and time filters added, active filter removal, sorting and number search retained. Lint and build passed. Docker and browser checks pending.
 

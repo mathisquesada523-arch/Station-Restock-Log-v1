@@ -131,9 +131,9 @@ export default function AddItems() {
 
       {source === 'other' && (
         <section className="stack-sm">
-          <label className="search">
-            <Search size={18} aria-hidden />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" aria-label="Search items" />
+          <label className="search-row">
+            <Search className="search-icon" size={18} aria-hidden />
+            <input type="search" className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" aria-label="Search items" />
           </label>
           <CategoryList open={Boolean(search.trim())}>
           {grouped.map(([cat, list]) => (
