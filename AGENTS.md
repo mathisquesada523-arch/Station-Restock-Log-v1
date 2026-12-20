@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 20 (FTO review, back from Codex):** finished Codex's My station change for FTOs: "Your last count" (when they last sent a count for their home station, N of M items, Start count button) replaces Last counted, and FTOs no longer see the Last counted / Last restocked columns; staff unchanged. Owner: FTOs see their own last count so they keep it up to date. Needs migration `20261220000400_v2_my_home_count.sql` (read-only function `my_home_count`), **not applied live**: until then FTOs see "Count history unavailable". 293 tests pass, lint clean. **Next:** owner reviews FTO pages on localhost; apply 0400 + push only with owner yes.
+
 **[Codex] FTO review, local only.** My station and shared station stock now use collapsed categories. Continue the FTO walkthrough on localhost. No live writes or push.
 
 **Codex, Dec 20 — EMT fixes verified locally.** Ready for owner-led FTO review. All five findings below addressed on rebuild-v2. Live deployment awaits owner approval.

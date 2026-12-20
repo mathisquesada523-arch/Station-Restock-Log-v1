@@ -17,7 +17,7 @@ const STOCK_SORT = {
 };
 
 // Read-only stock table for one location (rows from stock_levels()).
-export default function StockView({ rows }) {
+export default function StockView({ rows, showHistory = true }) {
   const units = useItemUnits(query);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -56,7 +56,11 @@ export default function StockView({ rows }) {
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr>{th('Item', 'item')}{th('On hand', 'on_hand', 'num')}{th('PAR', 'par', 'num')}{th('Short', 'short', 'num')}{th('Last counted', 'counted', 'hide-sm')}{th('Last restocked', 'restocked', 'hide-sm')}</tr>
+                    <tr>
+                      {th('Item', 'item')}{th('On hand', 'on_hand', 'num')}{th('PAR', 'par', 'num')}{th('Short', 'short', 'num')}
+                      {showHistory && th('Last counted', 'counted', 'hide-sm')}
+                      {showHistory && th('Last restocked', 'restocked', 'hide-sm')}
+                    </tr>
                   </thead>
                   <tbody>
                     {sortRows(list, STOCK_SORT, sort).map((r) => (
@@ -70,8 +74,8 @@ export default function StockView({ rows }) {
                         <td className="num strong">{r.on_hand}</td>
                         <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
                         <td className="num">{r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
-                        <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>
-                        <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>
+                        {showHistory && <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>}
+                        {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
                       </tr>
                     ))}
                   </tbody>

@@ -81,6 +81,28 @@ describe('FTO reports', () => {
 });
 
 describe('home station', () => {
+  test('personal count follows the signed-in reporter and home station, ignoring notes', async () => {
+    const me = await makeUser(db, { badge: 'F2', role: 'fto' });
+    const mine = () => call(db, me, 'my_home_count');
+    expect((await call(db, ANON, 'my_home_count')).ok).toBe(false);
+    expect((await mine()).value).toBeNull();
+    const home = L.station[31];
+    const assign = (id) => call(db, admin, 'admin_set_home_station', [me.userId, id]);
+    expect((await assign(home)).ok).toBe(true);
+    const count = j([{ item_id: L.items[0].id, count: 0 }]);
+    const send = (who, loc, lines) => call(db, who, 'submit_fto_report', [loc, lines, 'Note', sid()]);
+    const report = await send(me, home, count);
+    expect(report.ok).toBe(true);
+    const first = (await mine()).value;
+    expect(first).toMatchObject({ counted: 1, submitted_at: expect.any(String), total: expect.any(Number) });
+    expect((await send(fto, home, count)).ok).toBe(true);
+    expect((await send(me, home, '[]')).ok).toBe(true);
+    expect((await send(me, L.station[32], count)).ok).toBe(true);
+    expect((await mine()).value).toEqual(first);
+    expect((await assign(L.station[34])).ok).toBe(true);
+    expect((await mine()).value).toBeNull();
+  });
+
   test('admin sets and clears a home station; others cannot', async () => {
     expect((await call(db, sup, 'admin_set_home_station', [fto.userId, L.station[32]])).error).toBeDefined();
     expect((await call(db, admin, 'admin_set_home_station', [fto.userId, L.station[32]])).error).toBeUndefined();

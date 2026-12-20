@@ -2,12 +2,28 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
+import { formatAge, formatDateTime } from '../../lib/time.js';
 import StockView, { WhenBy } from '../../components/StockView.jsx';
 import { InfoList, InfoRow, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 
+function PersonalCount() {
+  const { data, loading, error } = useAsync(() => rpc('my_home_count'), 'my-home-count');
+  if (loading) return 'Loading…';
+  if (error) return <span className="muted">Count history unavailable</span>;
+  if (!data) return 'No count submitted here yet';
+  const age = formatAge(data.submitted_at);
+  return (
+    <>
+      <span className="info-main">{formatDateTime(data.submitted_at)}</span>
+      <span className="info-sub">{age === 'just now' ? age : `${age} ago`} · {data.counted} of {data.total} items</span>
+    </>
+  );
+}
+
 // FTO view: read-only stock for the home station (stock.read_home).
 export default function MyStock() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
+  const staff = can('stock.read_all');
   const stock = useAsync(() => rpc('stock_levels', { p_location: null }), 'mystock');
   const summary = useAsync(() => rpc('location_summary'), 'mysummary');
   const loc = summary.data?.[0];
@@ -20,12 +36,18 @@ export default function MyStock() {
       <PageHeader eyebrow="My station" title={profile.home_location_name || 'My station'} sub="Read-only stock for your home station." />
       {loc && (
         <InfoList>
-          <InfoRow label="Last counted"><WhenBy at={loc.last_count_at} by={loc.last_count_by_name} /></InfoRow>
+          {staff ? (
+            <InfoRow label="Last counted"><WhenBy at={loc.last_count_at} by={loc.last_count_by_name} /></InfoRow>
+          ) : (
+            <InfoRow label="Your last count" action={<Link className="link-btn" to="/report">Start count</Link>}>
+              <PersonalCount key={profile.home_location_id} />
+            </InfoRow>
+          )}
           <InfoRow label="Last restocked"><WhenBy at={loc.last_restock_at} by={loc.last_restock_by_name} /></InfoRow>
         </InfoList>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
-      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
+      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} showHistory={staff} />}
     </div>
   );
 }
