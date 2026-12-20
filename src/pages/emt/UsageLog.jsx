@@ -211,7 +211,16 @@ export default function UsageLog({ requireBadge = false }) {
     const byRegion = groupBy(stations, (s) => s.region_name || 'Other');
     return (
       <div className="stack-lg">
-        <WhoBar badge={badge} onChange={() => setEditingBadge(true)} />
+        <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
+          <Link to="/eom" className="who-eom">
+            <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
+            <span className="eom-callout-text">
+              <strong>End of month check (EOM)</strong>
+              <span>Checking a vehicle or unit kit? Start here.</span>
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+        </WhoBar>
         <div className="page-header">
           <div>
             <span className="page-eyebrow">Step 2 of 3</span>
@@ -219,14 +228,6 @@ export default function UsageLog({ requireBadge = false }) {
             <p className="muted">Pick the station you took supplies from.</p>
           </div>
         </div>
-        <Link to="/eom" className="eom-callout">
-          <span className="eom-callout-icon" aria-hidden><CalendarCheck size={22} /></span>
-          <span className="eom-callout-text">
-            <strong>End of month check (EOM)</strong>
-            <span>Checking a vehicle or unit kit? Start here.</span>
-          </span>
-          <ChevronRight size={20} aria-hidden />
-        </Link>
         {[...byRegion.entries()].map(([region, list]) => (
           <section key={region} className="stack">
             <h2 className="section-title">{region}</h2>
