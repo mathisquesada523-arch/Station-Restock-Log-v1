@@ -456,6 +456,10 @@ details.card[open] > summary { margin-bottom: 10px; }
 .cover-steps .now b { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 
 .station-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+@media (min-width: 640px) {
+  .station-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .station-btn { min-height: 108px; font-size: 2rem; }
+}
 .station-btn {
   position: relative; min-height: 96px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface);
   font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; letter-spacing: -0.03em; cursor: pointer;

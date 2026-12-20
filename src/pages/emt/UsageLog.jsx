@@ -225,7 +225,7 @@ export default function UsageLog({ requireBadge = false }) {
         </WhoBar>
         <div className="page-header">
           <div>
-            <span className="page-eyebrow">Step 2 of 3</span>
+            {!profile && <span className="page-eyebrow">Step 2 of 3</span>}
             <h1>Which station?</h1>
             <p className="muted">Pick the station you took supplies from.</p>
           </div>
