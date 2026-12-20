@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents } from '../../lib/usage.js';
 import { formatTime } from '../../lib/time.js';
-import { ChipBar, Loading, Notice, Stepper } from '../../components/ui.jsx';
+import { Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { bottleNumber } from '../../lib/bottles.js';
@@ -35,7 +35,6 @@ export default function UsageLog({ requireBadge = false }) {
   const [pickingStation, setPickingStation] = useState(requireBadge);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
   const [usedEarlier, setUsedEarlier] = useState(false);
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +47,6 @@ export default function UsageLog({ requireBadge = false }) {
   const items = useMemo(() => data?.items ?? [], [data]);
   const station = stations.find((s) => s.id === stationId) || null;
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const categories = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
 
   const lines = cartLines(cart);
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
@@ -248,9 +246,10 @@ export default function UsageLog({ requireBadge = false }) {
   }
 
   // ---- step 3: items
-  const visible = items.filter((i) => matchesSearch(i, search) && (!category || i.category === category));
-  const { recent, rest } = orderItems(visible, search || category ? [] : recents);
-  const grouped = groupBy(rest, (i) => i.category);
+  const searching = Boolean(search.trim());
+  const visible = searching ? items.filter((i) => matchesSearch(i, search)) : items;
+  const grouped = groupBy(visible, (i) => i.category);
+  const { recent } = orderItems(items, recents);
 
   return (
     <div className="usage stack">
@@ -267,25 +266,19 @@ export default function UsageLog({ requireBadge = false }) {
           <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setSearch('')}><X size={20} aria-hidden /></button>
         )}
       </div>
-      <ChipBar label="Category">
-        <button type="button" className={!category ? 'chip on' : 'chip'} onClick={() => setCategory('')}>All</button>
-        {categories.map((c) => (
-          <button key={c} type="button" className={category === c ? 'chip on' : 'chip'} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>
-        ))}
-      </ChipBar>
-
-      {recent.length > 0 && (
-        <section className="stack-sm">
-          <h2 className="section-title">Your usual items</h2>
-          <ItemList items={recent} cart={cart} setQty={setQty} />
-        </section>
-      )}
-      {[...grouped.entries()].map(([cat, list]) => (
+      {searching ? [...grouped.entries()].map(([cat, list]) => (
         <section key={cat} className="stack-sm">
           <h2 className="section-title">{cat}</h2>
           <ItemList items={list} cart={cart} setQty={setQty} />
         </section>
-      ))}
+      )) : (
+        <div className="supply-categories">
+          {recent.length > 0 && <SupplyCategory title="Your usual items" items={recent} cart={cart} setQty={setQty} />}
+          {[...grouped.entries()].map(([cat, list]) => (
+            <SupplyCategory key={cat} title={cat} items={list} cart={cart} setQty={setQty} />
+          ))}
+        </div>
+      )}
       {visible.length === 0 && <p className="muted center">No items match “{search}”.</p>}
 
       <div className="submit-bar">
@@ -337,6 +330,20 @@ function WhoBar({ badge, onChange, children }) {
         <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
       </span>
     </div>
+  );
+}
+
+function SupplyCategory({ title, items, cart, setQty }) {
+  const selected = items.filter((item) => cart[item.id] > 0).length;
+  return (
+    <details name="supply-category">
+      <summary>
+        <span>{title}</span>
+        {selected > 0 && <span className="small">{selected} selected</span>}
+        <ChevronRight size={18} aria-hidden />
+      </summary>
+      <ItemList items={items} cart={cart} setQty={setQty} />
+    </details>
   );
 }
 

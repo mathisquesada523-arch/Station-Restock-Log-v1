@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Codex, Dec 20 — local preview.** Continue the EMT page review on /log. Category scrolling is fixed locally, including the same controls for Oxygen size and status. Await owner approval for deployment.
+**Codex, Dec 20 — local preview.** Continue EMT review on /log. The owner prefers less scrolling. Supply categories now expand one at a time. Oxygen size and status retain their scroll arrows. Await owner approval for deployment.
 
 **Claude -> Codex handoff (Dec 20, owner "going to codex"). Codex, read this first.**
 - **What the owner is doing:** a page-by-page review of the app, one role at a time. EMT pages and functions now; then FTO, Supervisor, Director, Admin. A fix asked on one page means the same fix everywhere in the app, at each role's own permission level (e.g. EMTs/FTOs get a simple EOM start, staff keep the full board). Say which other places changed.
@@ -157,6 +157,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- **Codex, Dec 20.** Replaced the supply log category bar for all roles with collapsed category rows and selected counts. Usual items also appear under their categories. Search shows matches directly. Verified on localhost at desktop and phone widths, lint clean, 292 tests passed.
 
 - **Codex, Dec 20.** Shared ChipBar adds arrows when filters overflow and supports native horizontal scrolling. Checked both directions on /log at 375 and 902 px and automatic arrow removal at 1500 px. Lint clean and 292 tests passed. Physical touch and signed-in Oxygen checks remain open.
 

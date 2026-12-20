@@ -384,6 +384,18 @@ details.card[open] > summary { margin-bottom: 10px; }
 .station-row .row-title { flex-direction: row !important; }
 
 .plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.supply-categories { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.supply-categories details + details { border-top: 1px solid var(--border); }
+.supply-categories summary {
+  display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer;
+  min-height: 48px; padding: 8px 14px; font-weight: 550;
+}
+.supply-categories summary::-webkit-details-marker { display: none; }
+.supply-categories summary span:first-child { flex: 1; }
+.supply-categories summary svg { color: var(--muted); }
+.supply-categories details[open] > summary svg { transform: rotate(90deg); }
+.supply-categories details[open] > summary, .supply-categories summary:hover { background: var(--surface-2); }
+.supply-categories .item-list { border: 0; border-radius: 0; box-shadow: none; }
 .item-list {
   list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); overflow: hidden; box-shadow: var(--shadow-sm);
