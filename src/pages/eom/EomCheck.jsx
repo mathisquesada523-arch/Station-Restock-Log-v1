@@ -34,7 +34,7 @@ export default function EomCheck() {
   const pair = readLocal(PAIR_KEY, {});
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
   const [kitId, setKitId] = useState(null);
-  const [step, setStep] = useState('vehicle'); // vehicle, kit, progress (pick pieces), dates, check, done
+  const [step, setStep] = useState('vehicle'); // vehicle, kit, dates (once a month), progress (pick pieces), check, done
   const [dateValues, setDateValues] = useState({});
   const [dateText, setDateText] = useState({});
   const [pieces, setPieces] = useState([]);
@@ -95,6 +95,11 @@ export default function EomCheck() {
   const board = d.board;
   const available = PIECES.filter((p) => (p.kit ? kit : vehicle));
   const latest = (field, id, key) => board.dates.find((x) => x[field] === id && x.key === key);
+  // Key dates are asked once a month per vehicle / kit: skip them when already on file this month.
+  const datesSet = (defs, field, id) => defs.every((def) => board.dates.some((x) => x[field] === id && x.key === def.key && x.this_month));
+  const datesDoneFor = (vid, kid) => (!vid || vid === NONE || datesSet(VEHICLE_DATES, 'vehicle_id', vid))
+    && (!kid || kid === NONE || datesSet(KIT_DATES, 'kit_id', kid));
+  const skipDates = datesDoneFor(vehicleId, kitId);
 
   const whoBar = (
     <div className="who-bar">
@@ -144,7 +149,7 @@ export default function EomCheck() {
         const now = currentShiftPiece(new Date(), board.timezone);
         const avail = PIECES.filter((p) => (p.kit ? id !== NONE : vehicleId !== NONE));
         setPieces(avail.some((p) => p.key === now) ? [now] : []);
-        setStep('progress');
+        setStep(datesDoneFor(vehicleId, id) ? 'progress' : 'dates');
       } else {
         setVehicleId(id);
         // A truck usually carries the same kit: suggest last time's pairing.
@@ -217,8 +222,8 @@ export default function EomCheck() {
           })}
         </ul>
         <div className="row-wrap">
-          <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
-          <button type="button" className="btn btn-primary" disabled={pieces.length === 0} onClick={() => setStep('dates')}>
+          <button type="button" className="btn" onClick={() => setStep(skipDates ? 'kit' : 'dates')}>Back</button>
+          <button type="button" className="btn btn-primary" disabled={pieces.length === 0} onClick={() => setStep('check')}>
             Continue <ChevronRight size={18} aria-hidden />
           </button>
         </div>
@@ -236,13 +241,14 @@ export default function EomCheck() {
       const byVehicle = { ...(pair.byVehicle || {}) };
       if (vehicle) byVehicle[vehicle.id] = kit?.id ?? NONE;
       writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null, byVehicle });
-      setStep('check');
+      setStep('progress');
     };
     return (
       <div className="stack narrow">
         {whoBar}
         <h1>Key dates</h1>
-        <p className="muted">Month and year, like 3/27. Dates already on file are filled in: change any that are wrong.</p>
+        <p className="muted">Month and year, like 3/27. Dates already on file are filled in: change any that are wrong.
+          Asked once a month: after this, checks on the same vehicle and kit skip this page.</p>
         {groups.map((g) => (
           <section key={g.title} className="card stack-sm">
             <h2 className="section-title">{g.title}</h2>
@@ -285,7 +291,7 @@ export default function EomCheck() {
           </section>
         ))}
         <div className="row-wrap">
-          <button type="button" className="btn" onClick={() => setStep('progress')}>Back</button>
+          <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
           <button type="button" className="btn btn-primary" disabled={bad.length > 0} onClick={next}>
             Next <ChevronRight size={18} aria-hidden />
           </button>
@@ -340,7 +346,8 @@ export default function EomCheck() {
   const send = async () => {
     setBusy(true);
     setError(null);
-    const dates = [...(vehicle ? datesPayload(VEHICLE_DATES, dateValues) : []), ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
+    const dates = skipDates ? []
+      : [...(vehicle ? datesPayload(VEHICLE_DATES, dateValues) : []), ...(kit ? datesPayload(KIT_DATES, dateValues) : [])];
     const nextIds = { ...ids };
     try {
       let first = true;
@@ -477,7 +484,7 @@ export default function EomCheck() {
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
       {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
       <div className="row-wrap">
-        <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('dates')}>Back</button>
+        <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('progress')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>
           {busy ? 'Saving…' : 'Save check'}
         </button>
