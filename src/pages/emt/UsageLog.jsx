@@ -153,7 +153,6 @@ export default function UsageLog({ requireBadge = false }) {
             Continue <ChevronRight size={20} aria-hidden />
           </button>
           {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
-          <Link to="/eom" className="btn"><CalendarCheck size={18} aria-hidden /> End of month check (EOM)</Link>
         </div>
       </form>
     );
