@@ -158,6 +158,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab-log svg { opacity: 1; }
 .tab-log:hover, .tab-log.on { color: var(--primary-ink); background: var(--primary-hover); }
 .tab-log.on::after { display: none; }
+.tab-eom { min-height: 34px; margin-right: 4px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border-strong); color: var(--text); font-weight: 550; }
+.tab-eom svg { opacity: 1; }
+.tab-eom:hover, .tab-eom.on { background: var(--surface-3); }
+.tab-eom.on::after { display: none; }
 .tabs-staff { display: flex; gap: 2px; align-items: center; flex: none; margin-left: 6px; padding-left: 10px; position: relative; }
 .tabs-staff::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--border-strong); }
 

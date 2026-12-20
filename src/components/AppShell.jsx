@@ -23,7 +23,9 @@ export default function AppShell() {
   const [theme, setTheme] = useState(loadTheme);
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
-  const onCover = Boolean(useMatch('/')) && !signedIn;
+  // The crew badge screen hides the tabs until a badge is entered (signed-out only).
+  const [badgeScreen, setBadgeScreen] = useState(false);
+  const onCover = badgeScreen && !signedIn;
   const onSignIn = Boolean(useMatch('/signin'));
   const { crew, staff } = navGroups(can, signedIn);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
@@ -86,7 +88,7 @@ export default function AppShell() {
           <div className="tabs-inner" ref={tabsRef}>
             <div className="tabs-crew">
               {crew.map((n) => (
-                <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : 'tab')}>
+                <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : n.to === '/eom' ? 'tab tab-eom' : 'tab')}>
                   {n.to === '/log' ? <ClipboardList size={18} aria-hidden /> : NAV_ICON[n.to] && <NavIcon to={n.to} />}
                   <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>
                 </NavLink>
@@ -107,7 +109,7 @@ export default function AppShell() {
             Supply records are unavailable until this app is connected to its database.
           </Notice>
         )}
-        <Outlet />
+        <Outlet context={{ setBadgeScreen }} />
       </main>
     </div>
   );

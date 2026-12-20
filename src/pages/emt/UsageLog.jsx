@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
 import { CalendarCheck, ChevronRight, CircleCheck, ClipboardList, Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -133,6 +133,7 @@ export default function UsageLog({ requireBadge = false }) {
   if (editingBadge || !badge) {
     return (
       <form className="stack narrow card badge-cover" onSubmit={saveBadge}>
+        <HideTabs />
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardList size={24} /></span>
           <h1>Log supplies</h1>
@@ -354,4 +355,14 @@ function ItemList({ items, cart, setQty }) {
       })}
     </ul>
   );
+}
+
+// While mounted, tells the app shell to hide the top tabs (badge screen only).
+function HideTabs() {
+  const setBadgeScreen = useOutletContext()?.setBadgeScreen;
+  useEffect(() => {
+    setBadgeScreen?.(true);
+    return () => setBadgeScreen?.(false);
+  }, [setBadgeScreen]);
+  return null;
 }
