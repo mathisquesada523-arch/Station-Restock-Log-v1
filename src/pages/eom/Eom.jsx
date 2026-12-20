@@ -45,6 +45,24 @@ export default function Eom() {
   if (!b && board.loading) return <Loading label="Loading the EOM checklist…" />;
   if (!b) return <Notice kind="error" title="Could not load the EOM checklist">{board.error}</Notice>;
 
+  // EMTs (no sign-in) and FTOs: just a start button. The check shows what is done.
+  if (!isStaff) {
+    return (
+      <div className="stack narrow card badge-cover">
+        <div className="cover-head">
+          <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
+          <h1>End of month check</h1>
+          <p>Pick the vehicle and unit kit, see what is already done this month, then check your piece.</p>
+        </div>
+        <div className="cover-body">
+          <Link className="btn btn-primary btn-xl" to="/eom/check">
+            <ClipboardCheck size={20} aria-hidden /> Start a check
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const pastDue = isPastDue(b.month, new Date(), b.timezone);
   const vehicles = b.vehicles.filter((v) => v.active);
   const kits = b.kits.filter((k) => k.active);

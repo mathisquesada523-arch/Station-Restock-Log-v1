@@ -4,6 +4,7 @@ import { ChevronRight, CircleCheck, ClipboardCheck, Plus, X } from 'lucide-react
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
+import { formatDateTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
@@ -33,7 +34,7 @@ export default function EomCheck() {
   const pair = readLocal(PAIR_KEY, {});
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
   const [kitId, setKitId] = useState(null);
-  const [step, setStep] = useState('vehicle'); // vehicle, kit, dates, pieces, check, done
+  const [step, setStep] = useState('vehicle'); // vehicle, kit, progress, dates, pieces, check, done
   const [dateValues, setDateValues] = useState({});
   const [dateText, setDateText] = useState({});
   const [pieces, setPieces] = useState([]);
@@ -145,7 +146,7 @@ export default function EomCheck() {
         const now = currentShiftPiece(new Date(), board.timezone);
         const avail = PIECES.filter((p) => (p.kit ? id !== NONE : vehicleId !== NONE));
         setPieces(avail.some((p) => p.key === now) ? [now] : []);
-        setStep('dates');
+        setStep('progress');
       } else {
         setVehicleId(id);
         // A truck usually carries the same kit: suggest last time's pairing.
@@ -177,6 +178,44 @@ export default function EomCheck() {
           ))}
         </div>
         {isKit && <button type="button" className="btn" onClick={() => setStep('vehicle')}>Back</button>}
+      </div>
+    );
+  }
+
+  // ---------- step: what is already done this month for this vehicle + kit
+  if (step === 'progress') {
+    const now = currentShiftPiece(new Date(), board.timezone);
+    const lastCheck = (p) => [...board.checks].reverse().find((c) => c.piece === p.key
+      && (p.kit ? c.kit_id === kitId : c.vehicle_id === vehicleId));
+    const done = available.filter((p) => lastCheck(p)).length;
+    return (
+      <div className="stack narrow">
+        {whoBar}
+        <h1>This month so far</h1>
+        <p className="muted">{done} of {available.length} pieces done for {[vehicle?.label, kit?.label].filter(Boolean).join(' + ')}.</p>
+        <ul className="plain-list eom-progress">
+          {available.map((p) => {
+            const c = lastCheck(p);
+            return (
+              <li key={p.key} className={c ? 'done' : undefined}>
+                <span className="eom-progress-mark" aria-hidden>{c ? <CircleCheck size={20} /> : null}</span>
+                <span className="eom-progress-text">
+                  <strong>{p.label}</strong>
+                  <span className="tiny muted">
+                    {c ? `Done ${formatDateTime(c.submitted_at)} · badge ${c.badge}` : `Not done yet · usually ${p.shift}`}
+                  </span>
+                </span>
+                {c ? <Badge kind="ok">Done</Badge> : p.key === now ? <Badge kind="accent">This shift</Badge> : <Badge>Waiting</Badge>}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="row-wrap">
+          <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
+          <button type="button" className="btn btn-primary" onClick={() => setStep('dates')}>
+            Continue <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
       </div>
     );
   }
@@ -240,7 +279,7 @@ export default function EomCheck() {
           </section>
         ))}
         <div className="row-wrap">
-          <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
+          <button type="button" className="btn" onClick={() => setStep('progress')}>Back</button>
           <button type="button" className="btn btn-primary" disabled={bad.length > 0} onClick={next}>
             Next <ChevronRight size={18} aria-hidden />
           </button>
