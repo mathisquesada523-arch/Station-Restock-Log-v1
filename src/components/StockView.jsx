@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
-import { groupBy } from '../lib/usage.js';
-import { matchesSearch } from '../lib/usage.js';
+import { ChevronRight, Search } from 'lucide-react';
+import { matchesSearch, supplyGroups } from '../lib/usage.js';
 import { formatAge, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
 import { query } from '../lib/supabase.js';
@@ -35,7 +34,8 @@ export default function StockView({ rows }) {
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
     && (filter === 'all' || (filter === 'short' && r.shortfall > 0) || (filter === 'check' && r.check_flag) || (filter === 'nopar' && !r.par_set))),
   (r) => r.category, (r) => r.item_name);
-  const grouped = groupBy(shown, (r) => r.category);
+  const grouped = supplyGroups(shown, 'Other');
+  const searching = Boolean(search.trim());
 
   return (
     <div className="stack">
@@ -49,35 +49,56 @@ export default function StockView({ rows }) {
         ))}
       </div>
       {shown.length === 0 && <EmptyState title="Nothing to show">Try another filter.</EmptyState>}
-      {[...grouped.entries()].map(([cat, list]) => (
-        <section key={cat} className="stack-sm">
-          <h2 className="section-title">{cat}</h2>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>{th('Item', 'item')}{th('On hand', 'on_hand', 'num')}{th('PAR', 'par', 'num')}{th('Short', 'short', 'num')}{th('Last counted', 'counted', 'hide-sm')}{th('Last restocked', 'restocked', 'hide-sm')}</tr>
-              </thead>
-              <tbody>
-                {sortRows(list, STOCK_SORT, sort).map((r) => (
-                  <tr key={r.item_id} className={r.check_flag ? 'row-check' : r.shortfall > 0 ? 'row-short' : ''}>
-                    <td>
-                      <div>{r.item_name}</div>
-                      <UnitNote unit={units[r.item_id]} />
-                      {r.pack_note && <div className="muted small">{r.pack_note}</div>}
-                      {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
-                    </td>
-                    <td className="num strong">{r.on_hand}</td>
-                    <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
-                    <td className="num">{r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
-                    <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>
-                    <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
+      {grouped.length > 0 && (
+        <div className={searching ? 'stack' : 'supply-categories'}>
+          {grouped.map(([cat, list]) => {
+            const table = (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>{th('Item', 'item')}{th('On hand', 'on_hand', 'num')}{th('PAR', 'par', 'num')}{th('Short', 'short', 'num')}{th('Last counted', 'counted', 'hide-sm')}{th('Last restocked', 'restocked', 'hide-sm')}</tr>
+                  </thead>
+                  <tbody>
+                    {sortRows(list, STOCK_SORT, sort).map((r) => (
+                      <tr key={r.item_id} className={r.check_flag ? 'row-check' : r.shortfall > 0 ? 'row-short' : ''}>
+                        <td>
+                          <div>{r.item_name}</div>
+                          <UnitNote unit={units[r.item_id]} />
+                          {r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                          {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
+                        </td>
+                        <td className="num strong">{r.on_hand}</td>
+                        <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
+                        <td className="num">{r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
+                        <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>
+                        <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+            if (searching) {
+              return (
+                <section key={cat} className="stack-sm">
+                  <h2 className="section-title">{cat}</h2>
+                  {table}
+                </section>
+              );
+            }
+            return (
+              <details key={cat} name="stock-category">
+                <summary>
+                  <span>{cat}</span>
+                  <span className="small muted">{list.length} {list.length === 1 ? 'item' : 'items'}</span>
+                  <ChevronRight size={18} aria-hidden />
+                </summary>
+                {table}
+              </details>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

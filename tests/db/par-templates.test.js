@@ -35,7 +35,8 @@ test('admins can create a template from scratch, use it on a station, and delete
   const admin = await makeUser(db, { badge: '70031', role: 'admin' });
   const supervisor = await makeUser(db, { badge: '70032', role: 'supervisor' });
   const { station } = await ids(db);
-  const { rows: list } = await db.query('select id from public.items where active order by id limit 2');
+  // Random UUID order can otherwise select a hub-only item or an empty tank.
+  const { rows: list } = await db.query('select id from public.items where active and not hub_only and empty_of is null order by id limit 2');
   const lines = JSON.stringify([{ item_id: list[0].id, par: 4 }, { item_id: list[1].id, par: 0 }]);
 
   expect((await call(db, ANON, 'admin_create_par_template', ['2 rigs', lines])).ok).toBe(false);
