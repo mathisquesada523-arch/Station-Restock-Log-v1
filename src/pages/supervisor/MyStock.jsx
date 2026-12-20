@@ -43,7 +43,7 @@ export default function MyStock() {
               <PersonalCount key={profile.home_location_id} />
             </InfoRow>
           )}
-          <InfoRow label="Last restocked"><WhenBy at={loc.last_restock_at} by={loc.last_restock_by_name} /></InfoRow>
+          {staff && <InfoRow label="Last restocked"><WhenBy at={loc.last_restock_at} by={loc.last_restock_by_name} /></InfoRow>}
         </InfoList>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
