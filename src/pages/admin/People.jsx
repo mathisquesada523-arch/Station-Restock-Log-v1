@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Download, KeyRound, Search, Upload } from 'lucide-react';
 import { friendlyError, query, rpc, supabase } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
@@ -11,6 +11,7 @@ import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../compone
 const isPlaceholder = (email) => /@restock\.invalid$/i.test(email || '');
 const signInState = (p) => (!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? 'Badge only'
   : p.auth_user_id ? (p.must_change_password ? 'Temp password' : 'Yes') : p.email ? 'Not set up' : 'Needs email');
+const PAGE_SIZE = 8;
 const PEOPLE_SORT = {
   badge: (p) => p.badge,
   name: (p) => p.display_name,
@@ -58,13 +59,27 @@ export default function People() {
   const [tempPw, setTempPw] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [page, setPage] = useState(0);
+  const [expanded, setExpanded] = useState(null);
+  const changePage = (next) => {
+    setPage(next);
+    setExpanded(null);
+  };
+  const closeEditor = () => {
+    if (busyId) return;
+    setDraft(null);
+    setError(null);
+  };
   const { sort, onSort } = useSort();
-  const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={onSort} className={className} />;
+  const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={key => { changePage(0); onSort(key); }} className={className} />;
 
   const roster = people.data?.rows;
   const rows = useMemo(() => (roster || []).filter((p) =>
     (showInactive || p.active)
-    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.position || ''}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
+    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.position || ''} ${ROLE_LABELS[p.role]}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
+
+  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1)) * PAGE_SIZE;
+  const visible = sortRows(rows, PEOPLE_SORT, sort).slice(start, start + PAGE_SIZE);
 
   const act = async (p, fn) => {
     setBusyId(p.id);
@@ -80,13 +95,16 @@ export default function People() {
   };
 
   const login = (p, action) => act(p, async () => {
+    if (action === 'reset' && !window.confirm(`Reset the password for ${p.display_name} (${p.badge})? Their current password will stop working.`)) return;
     const r = await callCreateUser(p.id, action);
     setTempPw({ name: p.display_name, email: p.email, password: r.temp_password });
     people.reload();
   });
 
   const setActive = (p, active) => act(p, async () => {
+    if (!active && !window.confirm(`Deactivate ${p.display_name} (${p.badge})? They will lose access until reactivated.`)) return;
     await rpc('admin_set_user_active', { p_user_id: p.id, p_active: active });
+    setExpanded(null);
     setMessage(`${p.display_name} is now ${active ? 'active' : 'deactivated'}.`);
     people.reload();
   });
@@ -103,13 +121,11 @@ export default function People() {
   const savePerson = (event) => {
     event.preventDefault();
     return act({ id: 'editor' }, async () => {
-      const id = await rpc('admin_save_roster_person', {
+      await rpc('admin_save_person_with_home', {
+        p_location_id: draft.home_location_id || null,
         p_id: draft.id || null, p_name: draft.display_name, p_badge: draft.badge,
         p_position: draft.position || null, p_role: draft.role, p_email: draft.email || null,
       });
-      const before = roster?.find((p) => p.id === draft.id)?.home_location_id || null;
-      const home = draft.home_location_id || null;
-      if (home !== before) await rpc('admin_set_home_station', { p_user_id: draft.id || id, p_location_id: home });
       setDraft(null);
       setMessage('Roster changes saved.');
       people.reload();
@@ -124,24 +140,33 @@ export default function People() {
       <section className="stack">
         <div className="card-head">
           <h2 className="section-title">Roster ({(roster || []).filter((p) => p.active).length} active)</h2>
-          {people.data?.editable && <button type="button" className="btn btn-primary" onClick={() => setDraft({ display_name: '', badge: '', position: '', role: 'emt', email: '' })}>Add person</button>}
+          {people.data?.editable && <button type="button" className="btn btn-primary" onClick={() => { setError(null); setDraft({ display_name: '', badge: '', position: '', role: 'emt', email: '' }); }}>Add person</button>}
         </div>
         {people.data && !people.data.editable && <Notice kind="info">Roster editing becomes available after the database update.</Notice>}
         <div className="search-row">
           <Search size={20} aria-hidden className="search-icon" />
-          <input type="search" className="search" placeholder="Search badge, name, email or position" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search people" />
+          <input type="search" className="search" placeholder="Search badge, name, email or position" value={search} onChange={(e) => { changePage(0); setSearch(e.target.value); }} aria-label="Search people" />
         </div>
-        <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Show deactivated</span></label>
+        <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => { changePage(0); setShowInactive(e.target.checked); }} /> <span>Show deactivated</span></label>
         {message && <Notice kind="ok">{message}</Notice>}
-        {error && <Notice kind="error">{error}</Notice>}
+        {!draft && error && <Notice kind="error">{error}</Notice>}
         {people.error && <Notice kind="error">{people.error}</Notice>}
         {people.loading && !people.data && <Loading />}
+        {rows.length > PAGE_SIZE && (
+          <nav className="card-head" aria-label="Roster pages">
+            <button type="button" className="btn btn-sm" disabled={!start} onClick={() => changePage(start / PAGE_SIZE - 1)}>Previous</button>
+            <span className="small" aria-live="polite">{start + 1}&ndash;{start + visible.length} of {rows.length}</span>
+            <button type="button" className="btn btn-sm" disabled={start + PAGE_SIZE >= rows.length} onClick={() => changePage(start / PAGE_SIZE + 1)}>Next</button>
+          </nav>
+        )}
+        {roster && !rows.length && <p role="status" className="muted">No people match. Try another search or show deactivated people.</p>}
         <div className="table-wrap">
           <table className="table">
             <thead><tr>{th('Badge', 'badge')}{th('Name', 'name')}{th('Position', 'position', 'hide-sm')}{th('Email', 'email', 'hide-sm')}{th('Home', 'home', 'hide-sm')}{th('Sign-in', 'signin', 'hide-sm')}<th></th></tr></thead>
             <tbody>
-              {sortRows(rows, PEOPLE_SORT, sort).map((p) => (
-                <tr key={p.id} className={p.active ? '' : 'row-inactive'}>
+              {visible.map((p) => (
+              <Fragment key={p.id}>
+                <tr className={p.active ? '' : 'row-inactive'}>
                   <td className="mono">{p.badge}</td>
                   <td>
                     {p.display_name}{!p.active && <> <Badge>inactive</Badge></>}
@@ -155,31 +180,38 @@ export default function People() {
                       : p.auth_user_id ? (p.must_change_password ? <Badge kind="warn">Temp password</Badge> : <Badge kind="ok">Yes</Badge>)
                         : p.email ? <span className="muted">Not set up</span> : <span className="muted">Needs email</span>}
                   </td>
-                  <td className="actions actions-stack">
-                    {people.data?.editable && <button type="button" className="btn btn-sm" onClick={() => { setError(null); setDraft(p); }}>Edit</button>}
+                  <td className="num">
+                    <button type="button" className="btn btn-sm" aria-label={`Actions for ${p.display_name}, ${p.badge}`}
+                      aria-expanded={expanded === p.id} onClick={() => setExpanded(expanded === p.id ? null : p.id)}>Actions</button>
+                  </td>
+                </tr>
+                {expanded === p.id && <tr><td colSpan={7}>
+                  <div className="row-wrap">
+                    {people.data?.editable && <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => { setError(null); setDraft(p); }}>Edit</button>}
                     {p.active && p.email && p.role !== 'emt' && !p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>
+                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>
                     )}
                     {p.active && p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => login(p, 'reset')}>Reset password</button>
+                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => login(p, 'reset')}>Reset password</button>
                     )}
                     {p.active && p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={busyId === p.id} onClick={() => resetPin(p)}>Reset PIN</button>
+                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => resetPin(p)}>Reset PIN</button>
                     )}
                     {p.id !== profile?.id && (
-                      <button type="button" className="btn btn-sm btn-ghost" disabled={busyId === p.id} onClick={() => setActive(p, !p.active)}>
+                      <button type="button" className="btn btn-sm btn-ghost" disabled={Boolean(busyId)} onClick={() => setActive(p, !p.active)}>
                         {p.active ? 'Deactivate' : 'Reactivate'}
                       </button>
                     )}
-                  </td>
-                </tr>
+                  </div>
+                </td></tr>}
+              </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       </section>
 
-      <Modal open={Boolean(draft)} onClose={() => { if (!busyId) setDraft(null); }} title={draft?.id ? 'Edit person' : 'Add person'}>
+      <Modal open={Boolean(draft)} onClose={closeEditor} title={draft?.id ? 'Edit person' : 'Add person'}>
         {draft && <form className="stack" onSubmit={savePerson}>
           <label className="field"><span>Name</span><input required maxLength={100} value={draft.display_name}
             onChange={(event) => setDraft({ ...draft, display_name: event.target.value })} /></label>
@@ -203,7 +235,7 @@ export default function People() {
               (Someone who signs in with their email can't change it here: saving will say so.)</span>}</label>
           {error && <Notice kind="error">{error}</Notice>}
           <div className="modal-actions">
-            <button type="button" className="btn" disabled={Boolean(busyId)} onClick={() => setDraft(null)}>Cancel</button>
+            <button type="button" className="btn" disabled={Boolean(busyId)} onClick={closeEditor}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={Boolean(busyId)}>Save person</button>
           </div>
         </form>}
@@ -230,16 +262,33 @@ function RosterImport({ onDone }) {
   const [serverErrors, setServerErrors] = useState(null);
   const [error, setError] = useState(null);
 
-  const readFile = async (file) => {
+  const resetImport = () => {
+    setParsed(null);
+    setFileName('');
+    setDeactivateMissing(false);
     setServerErrors(null);
     setError(null);
+  };
+
+  const readFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
+    resetImport();
     if (file.size > 2_000_000) return setError('That file is too big for a roster (2 MB max).');
-    setFileName(file.name);
-    setParsed(parseRosterCsv(await file.text()));
+    setBusy(true);
+    try {
+      setFileName(file.name);
+      setParsed(parseRosterCsv(await file.text()));
+    } catch {
+      setError('Could not read the file. Choose a CSV and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const doImport = async () => {
+    if (deactivateMissing && !window.confirm(`Import ${fileName} and deactivate everyone missing from it except yourself?`)) return;
     setBusy(true);
     setError(null);
     try {
@@ -247,8 +296,7 @@ function RosterImport({ onDone }) {
       if (!r.ok) {
         setServerErrors(r.errors);
       } else {
-        setParsed(null);
-        setFileName('');
+        resetImport();
         onDone(`Roster imported: ${r.inserted} added, ${r.updated} updated${r.deactivated ? `, ${r.deactivated} deactivated` : ''}.`);
       }
     } catch (err) {
@@ -273,13 +321,13 @@ function RosterImport({ onDone }) {
       <label className="file-drop">
         <Upload size={22} aria-hidden />
         <span>{fileName || 'Choose a .csv file'}</span>
-        <input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} />
+        <input type="file" accept=".csv,text/csv" disabled={busy} onChange={readFile} />
       </label>
       {error && <Notice kind="error">{error}</Notice>}
       {parsed && (
         <div className="stack">
           {parsed.fileErrors.map((m) => <Notice key={m} kind="error">{m}</Notice>)}
-          <p><strong>{parsed.rows.length}</strong> rows read. {bad.length ? <span className="text-danger">{bad.length} need fixing.</span> : 'No problems found.'}</p>
+          <p><strong>{parsed.rows.length}</strong> {parsed.rows.length === 1 ? 'row' : 'rows'} read. {bad.length ? <span className="text-danger">{bad.length} need fixing.</span> : 'No problems found.'}</p>
           {bad.length > 0 && (
             <ul className="plain-list small">
               {bad.slice(0, 50).map((r) => <li key={r.row}>Row {r.row} ({r.badge || 'no badge'}): {r.problems.join('; ')}</li>)}
@@ -291,12 +339,12 @@ function RosterImport({ onDone }) {
             </Notice>
           )}
           <label className="check">
-            <input type="checkbox" checked={deactivateMissing} onChange={(e) => setDeactivateMissing(e.target.checked)} />
+            <input type="checkbox" disabled={busy} checked={deactivateMissing} onChange={(e) => setDeactivateMissing(e.target.checked)} />
             <span>Deactivate anyone who is not in this file (you stay active)</span>
           </label>
           <div className="row-wrap">
-            <button type="button" className="btn btn-primary" disabled={busy || !parsed.ok} onClick={doImport}>{busy ? 'Importing…' : `Import ${parsed.rows.length} rows`}</button>
-            <button type="button" className="btn" onClick={() => { setParsed(null); setFileName(''); setServerErrors(null); }}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={busy || !parsed.ok} onClick={doImport}>{busy ? 'Importing…' : `Import ${parsed.rows.length} ${parsed.rows.length === 1 ? 'row' : 'rows'}`}</button>
+            <button type="button" className="btn" disabled={busy} onClick={resetImport}>Cancel</button>
           </div>
         </div>
       )}

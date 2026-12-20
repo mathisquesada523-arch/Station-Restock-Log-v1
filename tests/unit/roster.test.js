@@ -35,3 +35,9 @@ test('role defaults to emt; import rows use nulls for blanks', () => {
   expect(r.rows[0].role).toBe('emt');
   expect(toImportRows(r.rows)).toEqual([{ badge: '70001', name: 'A', role: 'emt', email: null, home_station: null }]);
 });
+
+test('CSV badge format matches the People editor', () => {
+  for (const badge of ['123', '71001', '70abc', '700000']) {
+    expect(parseRosterCsv('badge,name\n' + badge + ',Person').ok).toBe(false);
+  }
+});

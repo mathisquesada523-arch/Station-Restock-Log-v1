@@ -61,7 +61,7 @@ export function parseRosterCsv(text) {
 function rowProblems(r) {
   const p = [];
   if (!r.badge) p.push('Badge is missing');
-  if (r.badge.length > 20) p.push('Badge is too long');
+  else if (!/^70[0-9]{3}$/.test(r.badge)) p.push('Use a five-digit badge beginning with 70');
   if (!r.name) p.push('Name is missing');
   if (!ROLES.includes(r.role)) p.push('Role must be emt, fto, supervisor, admin or director');
   if (EMAIL_ROLES.includes(r.role) && !r.email) p.push('Email is required for this role');

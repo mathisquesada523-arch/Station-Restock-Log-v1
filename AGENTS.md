@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] People fixes verified locally. Admin Supplies open on orange Docker 5175, audit next. Migrations 0900 and 1000 Docker only. Get approval before live migrations and rebuild-v2 push and compare fingerprints.
+
 [Codex] Admin People audit Docker 5175 complete, fixes pending owner direction. Reproduced Cancel retaining deactivate-missing across CSVs, same file cannot be reselected, CSV accepts badge 123 (rolled back), Add reopens with old duplicate error, search misses displayed EMT fallback, empty results blank. Review import SQL self-role and linked email protections, split person/home saves, confirmation for password resets and deactivation. Roster 4053px on 375px, recommend compact rows and paging. Template link present, download unconfirmed. Disposable add/edit/home, deactivation/reactivation, login creation, password and PIN reset, CSV insert/update, six sorts tested. Removed both QA people and test auth user, original 21 row fingerprint unchanged. No live changes. Next fix People then retest before Supplies. Live 0900 and push still require approval.
 
 [Codex] Supervisor review complete locally. Admin People next, owner switches from Supervisor to 70019 on orange Docker 5175. No live changes. Approval and fingerprints required before live 0900 and rebuild-v2 push.
@@ -207,6 +209,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Admin People 10 fixes LOCAL. Eight rows with Actions, search by role, empty state, editor reset, confirmations, CSV resets and badge validation. Migration 1000 adds atomic save with home and protects own role and linked emails. Imports no longer auto-link auth accounts. 316 Docker tests, lint, build passed. Tested browser desktop and 375px. Removed disposable users and checked 10 data fingerprints unchanged. Template download remains unverified.
 
 [Codex] Oxygen search and Add Items search repaired. All/D/M shortcuts share Bottle filter. Bare digits match both sizes on All. Docker Supervisor desktop and 375px filters verified, 379 unseen bottles. Placed and dated cases tested with fixtures. 313 Docker tests passed, lint and build clean.
 
