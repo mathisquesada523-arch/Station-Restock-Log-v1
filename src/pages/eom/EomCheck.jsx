@@ -22,7 +22,7 @@ async function load() {
 }
 
 export default function EomCheck() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const data = useAsync(load, 'eom-check');
   const [badge, setBadge] = useState(() => {
     const saved = readLocal('restock.badge', '');
@@ -117,6 +117,18 @@ export default function EomCheck() {
     </div>
   );
 
+  const resetDraft = () => {
+    setPieces([]);
+    setAnswers({});
+    setFindings({});
+    setNote('');
+    setIds({});
+    setSent({});
+    setDateValues({});
+    setDateText({});
+    setError(null);
+  };
+
   // ---------- step: vehicle, then kit
   if (step === 'vehicle' || step === 'kit') {
     const isKit = step === 'kit';
@@ -129,6 +141,11 @@ export default function EomCheck() {
           setError('Pick a vehicle or unitized items. Both can’t be None.');
           return;
         }
+        if (id === kitId) {
+          setStep(skipDates ? 'progress' : 'dates');
+          return;
+        }
+        resetDraft();
         setKitId(id);
         // Prefill dates from what is on file (latest value up to this month).
         const values = {};
@@ -158,6 +175,10 @@ export default function EomCheck() {
         setPieces(nowPiece && !nowDone ? [now] : []);
         setStep(datesDoneFor(vehicleId, id) ? 'progress' : 'dates');
       } else {
+        if (id !== vehicleId) {
+          resetDraft();
+          setKitId(null);
+        }
         setVehicleId(id);
         // A truck usually carries the same kit: suggest last time's pairing.
         setStep('kit');
@@ -338,10 +359,13 @@ export default function EomCheck() {
           {Object.values(sent).some((r) => r.used > 0) && <p className="small muted">Replacements taken from a station were logged as used there.</p>}
         </div>
         <div className="row-wrap">
-          <Link className="btn" to="/eom">See the EOM board</Link>
+          <Link className="btn" to="/eom">{can('logs.read_all') ? 'See the EOM board' : 'Back to EOM'}</Link>
           <button type="button" className="btn btn-primary" onClick={() => {
-            setStep('vehicle'); setVehicleId(null); setKitId(null); setPieces([]); setAnswers({}); setFindings({});
-            setNote(''); setIds({}); setSent({}); data.reload();
+            resetDraft();
+            setStep('vehicle');
+            setVehicleId(null);
+            setKitId(null);
+            data.reload();
           }}>Check another</button>
         </div>
       </div>
@@ -353,7 +377,12 @@ export default function EomCheck() {
   const itemByName = new Map(d.items.map((i) => [i.name.toLowerCase(), i]));
   const missing = pieces.flatMap((pk) => SECTIONS[pk].filter((s) => answers[`${pk}:${s.key}`] === undefined).map((s) => s.title));
   // Why Save is not ready yet, in plain words (shown under the form).
-  const findingProblems = pieces.flatMap((pk) => (findings[pk] || []).flatMap((f) => {
+  // The API takes findings per piece. Keep each section's draft separate until submission.
+  const findingsFor = (pk) => SECTIONS[pk].flatMap((section) => {
+    const key = `${pk}:${section.key}`;
+    return answers[key] === false ? findings[key] || [] : [];
+  });
+  const findingProblems = pieces.flatMap((pk) => findingsFor(pk).flatMap((f) => {
     const name = f.item.trim() || 'an item';
     const out = [];
     if (!f.item.trim()) out.push(`Type the name of each item found (${PIECE[pk].label}).`);
@@ -364,9 +393,13 @@ export default function EomCheck() {
   const badPieceDate = pieces.some((pk) => pieceDefs(pk).some((def) => parseMonthText(dateText[def.key] ?? '') === null));
   const badFinding = findingProblems.length > 0 || badPieceDate;
 
-  const setFinding = (pk, i, patch) => setFindings((s) => ({ ...s, [pk]: s[pk].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
-  const addFinding = (pk) => setFindings((s) => ({ ...s, [pk]: [...(s[pk] || []), { item: '', expText: '', qty: 1, outcome: 'replaced', from: '' }] }));
-  const removeFinding = (pk, i) => setFindings((s) => ({ ...s, [pk]: s[pk].filter((_, j) => j !== i) }));
+  const setFinding = (key, i, patch) => setFindings((s) => ({ ...s, [key]: s[key].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
+  const addFinding = (key) => setFindings((s) => ({ ...s, [key]: [...(s[key] || []), { item: '', expText: '', qty: 1, outcome: 'replaced', from: '' }] }));
+  const removeFinding = (key, i) => {
+    const remaining = findings[key].filter((_, j) => j !== i);
+    setFindings((prev) => ({ ...prev, [key]: remaining }));
+    if (!remaining.length) setAnswers((prev) => ({ ...prev, [key]: undefined }));
+  };
 
   const send = async () => {
     setBusy(true);
@@ -389,7 +422,7 @@ export default function EomCheck() {
           p_vehicle_id: vehicle?.id ?? null,
           p_kit_id: kit?.id ?? null,
           p_sections: SECTIONS[pk].map((s) => ({ key: s.key, ok: answers[`${pk}:${s.key}`] })),
-          p_findings: (findings[pk] || []).map((f) => {
+          p_findings: findingsFor(pk).map((f) => {
             const match = itemByName.get(f.item.trim().toLowerCase());
             return {
               item: f.item.trim(), item_id: match?.id ?? null, qty: f.qty, exp: parseMonthText(f.expText) || null,
@@ -423,7 +456,8 @@ export default function EomCheck() {
           <section key={pk} className="stack">
             <h1 className="eom-piece-title">{piece.label} {sent[pk] && <Badge kind="ok">Saved</Badge>}</h1>
             {SECTIONS[pk].map((s) => {
-              const a = answers[`${pk}:${s.key}`];
+              const key = `${pk}:${s.key}`;
+              const a = answers[key];
               const list = s.interior ? INTERIOR_LIST : [{ title: null, items: s.items }];
               return (
                 <div key={s.key} className={`card stack-sm eom-section ${a === true ? 'ok' : a === false ? 'found' : ''}`}>
@@ -446,58 +480,61 @@ export default function EomCheck() {
                   </div>
                   <div className="segmented">
                     <button type="button" className={a === true ? 'seg on' : 'seg'} disabled={Boolean(sent[pk])}
-                      onClick={() => setAnswers((x) => ({ ...x, [`${pk}:${s.key}`]: true }))}>All good</button>
+                      onClick={() => {
+                        setAnswers((x) => ({ ...x, [key]: true }));
+                        setFindings((x) => ({ ...x, [key]: [] }));
+                      }}>All good</button>
                     <button type="button" className={a === false ? 'seg on' : 'seg'} disabled={Boolean(sent[pk])}
                       onClick={() => {
-                        setAnswers((x) => ({ ...x, [`${pk}:${s.key}`]: false }));
-                        if (!(findings[pk] || []).length) addFinding(pk);
+                        setAnswers((x) => ({ ...x, [key]: false }));
+                        if (!findings[key]?.length) addFinding(key);
                       }}>Found something</button>
                   </div>
+                  {a === false && (
+                    <div className="stack-sm">
+                      <strong>Items found</strong>
+                      {findings[key].map((f, i) => (
+                        <div key={i} className="eom-finding stack-xs">
+                          <div className="row-wrap">
+                            <input className="eom-item-input" list="eom-items" placeholder="Item" value={f.item}
+                              onChange={(e) => setFinding(key, i, { item: e.target.value })} aria-label="Item" />
+                            <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => removeFinding(key, i)}><X size={18} /></button>
+                          </div>
+                          <div className="row-wrap">
+                            <label className="inline-field">Exp <input inputMode="numeric" placeholder="MM/YY" maxLength={7} value={f.expText}
+                              aria-invalid={parseMonthText(f.expText) === null}
+                              onChange={(e) => setFinding(key, i, { expText: e.target.value })} /></label>
+                            <label className="inline-field">How many <input type="number" min={1} max={50} value={f.qty}
+                              onChange={(e) => setFinding(key, i, { qty: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></label>
+                          </div>
+                          <div className="segmented">
+                            {[['replaced', 'Replaced'], ['supervisor', 'Needs a supervisor'], ['open', 'Not replaced']].map(([k, label]) => (
+                              <button key={k} type="button" className={f.outcome === k ? 'seg on' : 'seg'}
+                                onClick={() => setFinding(key, i, { outcome: k })}>{label}</button>
+                            ))}
+                          </div>
+                          {f.outcome === 'replaced' && (
+                            <label className="field">
+                              <span>Taken from</span>
+                              <select value={f.from} onChange={(e) => setFinding(key, i, { from: e.target.value })}>
+                                <option value="">Pick a station…</option>
+                                {stations.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                              </select>
+                              {itemByName.get(f.item.trim().toLowerCase())
+                                ? <span className="tiny muted">Logged as used at that station.</span>
+                                : <span className="tiny muted">Not a Supplies item, so station stock is not changed.</span>}
+                            </label>
+                          )}
+                          {f.outcome === 'supervisor' && <span className="tiny muted">Locked items (meds): goes on the supervisors’ list.</span>}
+                        </div>
+                      ))}
+                      <button type="button" className="btn btn-sm" onClick={() => addFinding(key)}><Plus size={16} aria-hidden /> Another item</button>
+                    </div>
+                  )}
                   {pieceDefs(pk).filter((def) => def.section === s.key).map((def) => monthRow(def, Boolean(sent[pk])))}
                 </div>
               );
             })}
-            {(findings[pk] || []).length > 0 && (
-              <div className="card stack-sm">
-                <strong>Items found ({piece.label})</strong>
-                {findings[pk].map((f, i) => (
-                  <div key={i} className="eom-finding stack-xs">
-                    <div className="row-wrap">
-                      <input className="eom-item-input" list="eom-items" placeholder="Item" value={f.item}
-                        onChange={(e) => setFinding(pk, i, { item: e.target.value })} aria-label="Item" />
-                      <button type="button" className="icon-btn" aria-label="Remove item" onClick={() => removeFinding(pk, i)}><X size={18} /></button>
-                    </div>
-                    <div className="row-wrap">
-                      <label className="inline-field">Exp <input inputMode="numeric" placeholder="MM/YY" maxLength={7} value={f.expText}
-                        aria-invalid={parseMonthText(f.expText) === null}
-                        onChange={(e) => setFinding(pk, i, { expText: e.target.value })} /></label>
-                      <label className="inline-field">How many <input type="number" min={1} max={50} value={f.qty}
-                        onChange={(e) => setFinding(pk, i, { qty: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></label>
-                    </div>
-                    <div className="segmented">
-                      {[['replaced', 'Replaced'], ['supervisor', 'Needs a supervisor'], ['open', 'Not replaced']].map(([k, label]) => (
-                        <button key={k} type="button" className={f.outcome === k ? 'seg on' : 'seg'}
-                          onClick={() => setFinding(pk, i, { outcome: k })}>{label}</button>
-                      ))}
-                    </div>
-                    {f.outcome === 'replaced' && (
-                      <label className="field">
-                        <span>Taken from</span>
-                        <select value={f.from} onChange={(e) => setFinding(pk, i, { from: e.target.value })}>
-                          <option value="">Pick a station…</option>
-                          {stations.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-                        </select>
-                        {itemByName.get(f.item.trim().toLowerCase())
-                          ? <span className="tiny muted">Logged as used at that station.</span>
-                          : <span className="tiny muted">Not a Supplies item, so station stock is not changed.</span>}
-                      </label>
-                    )}
-                    {f.outcome === 'supervisor' && <span className="tiny muted">Locked items (meds): goes on the supervisors’ list.</span>}
-                  </div>
-                ))}
-                <button type="button" className="btn btn-sm" onClick={() => addFinding(pk)}><Plus size={16} aria-hidden /> Another item</button>
-              </div>
-            )}
           </section>
         );
       })}
@@ -511,7 +548,7 @@ export default function EomCheck() {
       </label>
       {error && <Notice kind="error">{error}</Notice>}
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
-      {findingProblems.map((m) => <p key={m} className="small text-danger">{m}</p>)}
+      {[...new Set(findingProblems)].map((m) => <p key={m} className="small text-danger">{m}</p>)}
       {badPieceDate && <p className="small text-danger">A date is not in MM/YY. Type it like 6/27, or leave it blank.</p>}
       <div className="row-wrap">
         <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('progress')}>Back</button>

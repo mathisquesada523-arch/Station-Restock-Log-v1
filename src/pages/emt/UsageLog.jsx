@@ -284,30 +284,31 @@ export default function UsageLog({ requireBadge = false }) {
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
         {lines.length > 0 && (
-          <details className="card">
+          <details className="card" name="supply-review">
             <summary>Review selected supplies ({lines.length})</summary>
             <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} />
           </details>
         )}
         {tankSizes.length > 0 && (
-          <section className="card stack-sm" aria-label="Oxygen bottle numbers">
-            <strong>Oxygen bottle numbers <span className="muted small">(optional)</span></strong>
-            {tankSizes.map((size) => (
-              <div key={size} className="row-wrap">
-                <label className="field small">
-                  <span>{size} bottle you took (full)</span>
-                  <input inputMode="numeric" autoComplete="off" value={bottles[size]?.full || ''} placeholder={size === 'D' ? 'e.g. 123' : 'e.g. 7'}
-                    onChange={(e) => setBottle(size, 'full', e.target.value)} aria-invalid={Boolean(bottles[size]?.full) && !bottleNumber(bottles[size].full, size)} />
-                </label>
-                <label className="field small">
-                  <span>{size} empty you left here</span>
-                  <input inputMode="numeric" autoComplete="off" value={bottles[size]?.empty || ''}
-                    onChange={(e) => setBottle(size, 'empty', e.target.value)} aria-invalid={Boolean(bottles[size]?.empty) && !bottleNumber(bottles[size].empty, size)} />
-                </label>
-              </div>
-            ))}
-            <p className="muted small">Numbers only; skip if you do not know them.</p>
-          </section>
+          <details className="card" name="supply-review">
+            <summary>Oxygen bottle numbers <span className="muted small">{bottleLines.length ? '(entered)' : '(optional)'}</span></summary>
+            <div className="bottle-fields stack-sm">
+              {tankSizes.map((size) => (
+                <div key={size} className="row-wrap">
+                  <label className="field small">
+                    <span>{size} bottle you took (full)</span>
+                    <input inputMode="numeric" autoComplete="off" value={bottles[size]?.full || ''} placeholder={size === 'D' ? 'e.g. 123' : 'e.g. 7'}
+                      onChange={(e) => setBottle(size, 'full', e.target.value)} aria-invalid={Boolean(bottles[size]?.full) && !bottleNumber(bottles[size].full, size)} />
+                  </label>
+                  <label className="field small">
+                    <span>{size} empty you left here</span>
+                    <input inputMode="numeric" autoComplete="off" value={bottles[size]?.empty || ''}
+                      onChange={(e) => setBottle(size, 'empty', e.target.value)} aria-invalid={Boolean(bottles[size]?.empty) && !bottleNumber(bottles[size].empty, size)} />
+                  </label>
+                </div>
+              ))}
+            </div>
+          </details>
         )}
         <label className="check">
           <input type="checkbox" checked={usedEarlier} onChange={(e) => { touch(); setUsedEarlier(e.target.checked); }} />

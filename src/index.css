@@ -501,6 +501,12 @@ details.card[open] > summary { margin-bottom: 10px; }
   border-top: 1px solid var(--border);
 }
 .submit-bar details.card { padding: 12px 14px; box-shadow: none; }
+.submit-bar details > .item-list, .submit-bar .bottle-fields {
+  max-height: 30dvh; overflow-y: auto;
+}
+.submit-bar .bottle-fields .row-wrap { align-items: flex-end; }
+.submit-bar .bottle-fields .field { flex: 1; min-width: 0; }
+.submit-bar .bottle-fields input { width: 100%; min-width: 0; }
 
 /* Label / value / action list (station page info) */
 .info-list {
@@ -764,7 +770,9 @@ details.card[open] > summary { margin-bottom: 10px; }
 
 @media (max-width: 639px) {
   .submit-bar { gap: 8px; padding-top: 10px; }
-  .submit-bar .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .submit-bar details > .item-list, .submit-bar .bottle-fields { max-height: clamp(100px, 62dvh - 280px, 30dvh); }
+  .submit-bar details.card { padding: 9px 10px; }
+  .submit-bar details.card > summary { font-size: 0.88rem; flex-wrap: wrap; gap: 5px; }
   .submit-bar .field input { min-height: 42px; }
   .tabs-inner { padding-right: 36px; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
   .tab { padding: 0 9px; }

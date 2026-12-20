@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Codex, Dec 20 — EMT fixes verified locally.** Ready for owner-led FTO review. All five findings below addressed on rebuild-v2. Live deployment awaits owner approval.
+
 **Codex, Dec 20 — EMT test findings.** Before moving to FTO, address EOM draft isolation and finding validation in EomCheck.jsx. Reproduced on localhost with no submits. Mark Driver side interior All good on SO-50, Back through the picker, change to SO-51 and choose the same piece. Save is enabled immediately using the prior answer. Findings and note also persist in component state. Found something then All good leaves an empty finding blocking Save. Found something then Remove item permits Save with zero findings. The crew receipt link says See the EOM board but leads to Start a check. Browser checks of saved receipts, Done rows and date skipping remain open. Verify the phone layout for mixed D/M tanks with Review expanded (takes most of a 375x812 screen).
 
 **Codex, Dec 20.** Continue the EMT review on /log with the new category order and green selection badges. Local only.
@@ -161,6 +163,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- **Codex, Dec 20.** EOM resets drafts when the vehicle or unitized set changes. Each section owns its findings. All good clears only that section, and removing its final finding requires answering again. Crew receipt says Back to EOM, staff retain the board link. Supply review and bottle inputs open separately with bounded scrolling and visible labels. Browser retest passed for SO-50 to SO-51, MS111 to Event 1, two simultaneous findings, removing/correcting findings and mixed tanks at 320 and 375 px. Receipt links tested with offline React rendering for both permission paths. Lint, build and 292 tests passed. No live submissions.
 
 - **Codex, Dec 20 — EMT testing only.** Verified badge checks, station selection, supply search/quantities/review, both tank fields, earlier-shift toggle, EOM selections and all 15 section answers, feedback open/cancel, theme cycle and 22 guarded routes redirecting to sign-in. 292 tests passed, lint/build passed. Extra offline PGlite run alternated two badges over all seven pieces, retried each submission and verified separate vehicle/set progress and three retained monthly vehicle answers. Live data read only.
 
