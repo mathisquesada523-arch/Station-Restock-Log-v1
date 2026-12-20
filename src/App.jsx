@@ -62,7 +62,7 @@ export default function App() {
             <Route path="stations/:id/walkthrough" element={guard('walkthrough.write', <Walkthrough />)} />
             <Route path="stations/:id/restock" element={guard('walkthrough.write', <Restock />)} />
             <Route path="stations/:id/receive" element={guard('walkthrough.write', <Receive />)} />
-            <Route path="stations/:id/add" element={guard('report.submit', <AddItems />)} />
+            <Route path="stations/:id/add" element={guard('walkthrough.write', <AddItems />)} />
             <Route path="stations/:id/oxygen" element={guard('walkthrough.write', <OxygenSwap />)} />
             <Route path="oxygen" element={guard('stock.read_all', <OxygenBottles />)} />
             <Route path="oxygen/move" element={guard('walkthrough.write', <BottleMove />)} />
