@@ -7,7 +7,8 @@ export function walkthroughLines(entries) {
   for (const [item_id, e] of Object.entries(entries || {})) {
     const line = { item_id };
     if (Number.isInteger(e?.count) && e.count >= 0) {
-      line.count = e.count;
+      // Extras set aside are taken off the shelf: the count saves what stays.
+      line.count = Math.max(e.count - asideQty(e), 0);
       if (e.expiry) line.expiry = e.expiry;
     }
     if (Number.isInteger(e?.need) && e.need >= 0) {
@@ -133,10 +134,26 @@ export function onHandEntries(rows, last) {
 }
 
 // Only numbers that are new or changed: an item still at the number it was counted at
-// earlier is not saved again.
+// earlier is not saved again (unless some of it is being set aside).
 export function changedEntries(entries) {
   return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
-    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null)));
+    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null && !asideQty(e))));
+}
+
+// Set aside (count only to PAR): how many of an item are taken out of this count.
+export function asideQty(e) {
+  return Number.isInteger(e?.aside) && e.aside > 0 && Number.isInteger(e?.count) ? e.aside : 0;
+}
+
+// record_set_aside lines for a count: [{ item_id, qty }].
+export function asideLines(entries) {
+  return Object.entries(entries || {}).filter(([, e]) => asideQty(e) > 0)
+    .map(([item_id, e]) => ({ item_id, qty: asideQty(e) }));
+}
+
+// Items where more is set aside than was counted (Save stays off until fixed).
+export function badAsides(entries) {
+  return Object.entries(entries || {}).filter(([, e]) => asideQty(e) > e.count).map(([id]) => id);
 }
 
 // Oxygen in a count: each tank size has a Full box (the normal count line) and an Empty box.

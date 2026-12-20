@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { changedEntries, lastCountEntries, onHandEntries, walkthroughLines } from '../../src/lib/walkthrough.js';
+import { asideLines, badAsides, changedEntries, lastCountEntries, onHandEntries, walkthroughLines } from '../../src/lib/walkthrough.js';
 
 const ev = (item_id, quantity, recorded_at, extra = {}) => ({ item_id, quantity, recorded_at, event_type: 'count', is_void: false, ...extra });
 
@@ -38,4 +38,17 @@ test('edit count: every item filled with today\'s on-hand, expiry from the last 
   });
   // nothing changed: nothing to save
   expect(walkthroughLines(changedEntries(onHandEntries(rows, last)))).toEqual([]);
+});
+
+test('set aside: the count saves what stays on the shelf, extras become set-aside lines', () => {
+  const entries = {
+    a: { count: 14, prev: 14, aside: 4 }, // edit: unchanged count but 4 taken out -> saved as 10
+    b: { count: 3, prev: 3 }, // unchanged, nothing to save
+    c: { count: 2, aside: 5 }, // more set aside than counted
+  };
+  const lines = walkthroughLines(changedEntries(entries));
+  expect(lines.find((l) => l.item_id === 'a').count).toBe(10);
+  expect(lines.some((l) => l.item_id === 'b')).toBe(false);
+  expect(asideLines(entries)).toEqual([{ item_id: 'a', qty: 4 }, { item_id: 'c', qty: 5 }]);
+  expect(badAsides(entries)).toEqual(['c']);
 });

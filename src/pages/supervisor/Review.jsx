@@ -26,6 +26,8 @@ const FILTERS = [
   ['history', 'History'],
 ];
 const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
+// An Add (set aside / other) is saved as a delivery line at a station whose note starts "Added".
+const typeLabel = (e) => (e.event_type === 'delivery_received' && e.note?.startsWith('Added') ? 'Added' : TYPE_LABEL[e.event_type] || e.event_type);
 const TYPE_ICON = { usage: MinusCircle, transfer: ArrowRightLeft, delivery_received: PackagePlus };
 
 function readRecentPreferences(key) {
@@ -112,7 +114,7 @@ export default function Review() {
   return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} />;
 }
 
-const WHAT = (e) => (e.event_type === 'delivery_received' ? 'delivery' : e.event_type === 'usage' ? 'crew entry' : 'restock');
+const WHAT = (e) => (e.note?.startsWith('Added') ? 'add' : e.event_type === 'delivery_received' ? 'delivery' : e.event_type === 'usage' ? 'crew entry' : 'restock');
 
 function Activity({ can, hiddenKey }) {
   const [filter, setFilter] = useState('all');
@@ -284,7 +286,7 @@ function Activity({ can, hiddenKey }) {
                 <Badge>{e.void ? 'Reversed' : 'Hidden'}</Badge>
               </summary>
               <div className="history-detail stack-sm small">
-                <span>{TYPE_LABEL[e.event_type] || e.event_type}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
+                <span>{typeLabel(e)}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
                 {e.note && <span>Note: {e.note}</span>}
                 {e.void && <span>Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name || 'Unknown'}: {e.void.note}</span>}
                 <div className="row-wrap">
@@ -314,7 +316,7 @@ function Activity({ can, hiddenKey }) {
               <div className="row-title">
                 <strong>{e.item?.name}</strong>
                 <span className="event-qty">× {e.quantity}</span>
-                <Badge>{TYPE_LABEL[e.event_type] || e.event_type}</Badge>
+                <Badge>{typeLabel(e)}</Badge>
                 {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
                 {e.void && <Badge>Reversed</Badge>}
               </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardList, Cylinder, MapPin, NotebookPen, PackagePlus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
+import { ClipboardList, Cylinder, MapPin, NotebookPen, PackagePlus, Plus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
@@ -220,6 +220,11 @@ export default function StationDetail() {
             {oxyRows.length > 0 && (
               <Link to={`/stations/${id}/oxygen`} className="btn btn-xl">
                 <Cylinder size={20} aria-hidden /> Oxygen swap
+              </Link>
+            )}
+            {loc?.type !== 'hub' && can('report.submit') && (
+              <Link to={`/stations/${id}/add`} className="btn btn-xl">
+                <Plus size={20} aria-hidden /> Add
               </Link>
             )}
             {loc?.type !== 'hub' && supplier && (

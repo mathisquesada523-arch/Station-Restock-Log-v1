@@ -92,6 +92,8 @@ export default function StationReport() {
         </select>
       </label>
 
+      {station && <Link to={`/stations/${station}/add`} className="btn">Add items to {stationName || 'this station'} (set aside or other)</Link>}
+
       {station && <>
         <p className="muted small">Type what is on the shelf now for every item. Type 0 if there are none. A full count means every item has a number.</p>
         <p className={lines.length === items.length ? 'small' : 'muted small'} aria-live="polite">

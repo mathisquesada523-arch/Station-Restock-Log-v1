@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { groupBy, matchesSearch } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
+import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -91,6 +91,8 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   }, [draftKey, entries, note, submissionId, continuing]);
 
   const lines = walkthroughLines(changedEntries(entries));
+  const asides = jot ? [] : asideLines(entries);
+  const tooMuchAside = jot ? [] : badAsides(entries);
   const emptyFixes = jot ? [] : emptyTankChanges(entries, oxygen.data);
   const total = lines.length + emptyFixes.filter((f) => !lines.some((l) => l.item_id === f.item_id)).length;
   const changedCount = Object.keys(changedEntries(entries)).filter((k) => entries[k]?.count != null || entries[k]?.need != null).length;
@@ -137,6 +139,12 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         for (const f of emptyFixes) await rpc('set_empty_tanks', { p_location_id: id, p_full_item_id: f.item_id, p_qty: f.qty });
         r.empties = emptyFixes.length;
         if (emptyFixes.length) oxygen.reload();
+        // Extras taken out of the count wait on the Set aside list for an Add elsewhere.
+        if (asides.length) {
+          const a = await rpc('record_set_aside', { p_location_id: id, p_lines: asides, p_client_submission_id: `${sid}-aside` });
+          r.asides = asides.reduce((n, l) => n + l.qty, 0);
+          r.asideLines = a?.set_aside ?? asides.length;
+        }
       }
       if (r.status === 'confirm_needed') {
         setConfirm(r);
@@ -166,6 +174,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         <Notice kind="ok" title={jot ? 'Needs saved' : 'Count or needs saved'}>
           {done.duplicate ? 'This entry was already saved.' : jot ? `${done.needs} need${done.needs === 1 ? '' : 's'} written down for ${name}. They show on Needs (Temporarily: Inventory Needs).` : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
           {done.empties > 0 && ` Empty tanks updated for ${done.empties} tank size${done.empties === 1 ? '' : 's'}.`}
+          {done.asides > 0 && ` ${done.asides} extra${done.asides === 1 ? '' : 's'} set aside: add them at another station with Add (they wait on the Set aside list).`}
           {done.replaced > 0 && ` ${done.replaced} older need${done.replaced === 1 ? ' was' : 's were'} replaced.`}
         </Notice>
         {!isHub && !jot && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
@@ -254,6 +263,23 @@ function CountWalkthrough({ id, draftKey, prefill }) {
                       {mode === 'count' && e.need != null && ` · need ${e.need}`}
                       {mode === 'need' && e.count != null && ` · counted ${e.count}`}
                     </span>}
+                    {mode === 'count' && !jot && !isHub && !tank && e.count > 0 && (e.aside == null ? (
+                      <button type="button" className="link-btn small" disabled={busy}
+                        onClick={() => edit(r.item_id, { aside: r.par_set && e.count > r.par ? e.count - r.par : 1 })}
+                        aria-label={`Set aside extra ${r.item_name}`}>
+                        Set aside extra{r.par_set && e.count > r.par ? ` (${e.count - r.par} over PAR)` : ''}
+                      </button>
+                    ) : (
+                      <div className="aside-row">
+                        <span className="small">Set aside</span>
+                        <Stepper size="md" value={e.aside} min={1} max={e.count} label={`set aside ${r.item_name}`}
+                          onChange={(v) => edit(r.item_id, { aside: v })} />
+                        <span className={e.aside > e.count ? 'small error-text' : 'muted small'}>
+                          {e.aside > e.count ? 'More than you counted' : `Shelf keeps ${e.count - e.aside}`}
+                        </span>
+                        <button type="button" className="link-btn small" disabled={busy} onClick={() => edit(r.item_id, { aside: undefined })}>Undo</button>
+                      </div>
+                    ))}
                     {mode === 'count' && r.tracks_expiry && e.count != null && (
                       <label className="inline-field small">
                         Earliest expiry <input type="date" value={e.expiry || ''} onChange={(ev) => edit(r.item_id, { expiry: ev.target.value })} />
@@ -298,7 +324,8 @@ function CountWalkthrough({ id, draftKey, prefill }) {
           <span>Note (optional)</span>
           <input value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => { setNote(e.target.value); setSubmissionId(null); }} />
         </label>
-        <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0} onClick={() => send(false)}>
+        {tooMuchAside.length > 0 && <Notice kind="error">More is set aside than was counted for {tooMuchAside.length} item{tooMuchAside.length === 1 ? '' : 's'}. Fix it to save.</Notice>}
+        <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send(false)}>
           {busy ? 'Saving…' : total === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${total} item${total === 1 ? '' : 's'}`}
         </button>
         {draftKey && total > 0 && (

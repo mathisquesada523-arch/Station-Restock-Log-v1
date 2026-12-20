@@ -838,3 +838,9 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .eom-sheet-table th, .eom-sheet-table td { border-color: #999; }
   .eom-sheet .muted, .eom-sheet .tiny { color: #333 !important; }
 }
+
+/* Count: "Set aside extra" (count only to PAR) */
+.aside-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.error-text { color: var(--danger); font-weight: 600; }
+.add-source { flex-wrap: wrap; }
+.add-source .seg { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
