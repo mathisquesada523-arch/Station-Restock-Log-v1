@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
-import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). It goes to the
@@ -35,6 +35,18 @@ export default function StationReport() {
     setSubmissionId(null);
     setError(null);
     setEntries((e) => ({ ...e, [itemId]: { ...e[itemId], ...patch } }));
+  };
+
+  // Numbers belong to one station: switching starts a clean count (asks first if any were typed).
+  const changeStation = (id) => {
+    if (id === station) return;
+    const typed = Object.values(entries).some((e) => e?.count != null);
+    if (typed && !window.confirm('Switch station? The numbers you typed will be cleared.')) return;
+    setStationId(id);
+    setEntries({});
+    setOnlyEntered(false);
+    setSubmissionId(null);
+    setError(null);
   };
 
   const send = async () => {
@@ -83,7 +95,7 @@ export default function StationReport() {
 
       <label className="field">
         <span>Station</span>
-        <select value={station} onChange={(e) => { setStationId(e.target.value); setSubmissionId(null); }}>
+        <select value={station} onChange={(e) => changeStation(e.target.value)}>
           <option value="">Pick a station</option>
           {[...byRegion.entries()].map(([region, list]) => (
             <optgroup key={region} label={region}>
@@ -115,6 +127,8 @@ export default function StationReport() {
                   <li key={r.id} className={e.count != null ? 'item-row on' : 'item-row'}>
                     <div className="item-name static">
                       <span>{r.name}</span>
+                      <UnitNote unit={r.unit} />
+                      {r.pack_note && <span className="muted small">{r.pack_note}</span>}
                     </div>
                     <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
                       onChange={(v) => edit(r.id, { count: v })} />

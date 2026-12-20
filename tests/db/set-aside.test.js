@@ -36,7 +36,10 @@ describe('set aside and add', () => {
     const l = await list();
     expect(l).toHaveLength(1);
     expect(l[0]).toMatchObject({ qty: 4, qty_left: 4, from_location_id: st, set_by_me: true });
-    expect((await list(fto))[0].set_by_me).toBe(false);
+    // FTOs neither see the list nor put items on it (20261220000600).
+    expect((await as(db, fto, 'select * from public.set_aside_list()')).ok).toBe(false);
+    expect((await call(db, fto, 'record_set_aside', [st, j([{ item_id: item, qty: 1 }]), sid()])).ok).toBe(false);
+    expect(await list()).toHaveLength(1);
   });
 
   test('Add 3 of them at Station 23: 23 goes up, 1 stays on the list; reverse puts 3 back', async () => {
@@ -84,6 +87,7 @@ describe('set aside and add', () => {
     expect((await call(db, emt, 'record_set_aside', [st, j([{ item_id: item, qty: 1 }]), sid()])).ok).toBe(false);
     expect((await call(db, emt, 'add_to_station', [st, j([{ item_id: item, qty: 1 }]), null, sid()])).ok).toBe(false);
     expect((await as(db, emt, 'select * from public.set_aside_list()')).ok).toBe(false);
+    expect((await as(db, fto, 'select * from public.set_aside_list()')).ok).toBe(false);
     expect((await call(db, sup, 'record_set_aside', [st, j([{ item_id: tank, qty: 1 }]), sid()])).ok).toBe(false);
     expect((await call(db, sup, 'add_to_station', [st, j([{ item_id: tank, qty: 1 }]), null, sid()])).ok).toBe(false);
     expect((await call(db, sup, 'add_to_station', [L.hub, j([{ item_id: item, qty: 1 }]), null, sid()])).ok).toBe(false);
