@@ -12,7 +12,7 @@ import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, e
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
-import { Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
 
 // A station walkthrough: enter on-hand counts and/or what the station needs.
 // Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
@@ -190,6 +190,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || isTyped(entries[r.item_id])));
   const grouped = groupForCount(shown, spots, groupMode, supplyGroups);
+  const listOpen = Boolean(search.trim()) || onlyEntered;
 
   return (
     <div className="stack walkthrough">
@@ -243,9 +244,10 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
       </div>
 
+      <CategoryList open={listOpen}>
       {grouped.map(([cat, list]) => (
-        <section key={cat} className="stack-sm">
-          <h2 className="section-title">{cat}</h2>
+        <CategorySection key={cat} title={cat} group="count-category" open={listOpen} count={list.length}
+          done={list.filter((r) => isTyped(entries[r.item_id])).length}>
           <ul className="item-list">
             {list.map((r) => {
               const e = entries[r.item_id] || {};
@@ -315,8 +317,9 @@ function CountWalkthrough({ id, draftKey, prefill }) {
               );
             })}
           </ul>
-        </section>
+        </CategorySection>
       ))}
+      </CategoryList>
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}

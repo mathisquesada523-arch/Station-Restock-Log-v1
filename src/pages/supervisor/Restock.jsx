@@ -5,11 +5,11 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
 import { newSubmissionId, readLocal } from '../../lib/device.js';
 import { JOTTED, NEEDS_MODE_KEY } from '../../lib/needs.js';
-import { matchesSearch } from '../../lib/usage.js';
+import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatAge } from '../../lib/time.js';
 import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
-import { EmptyState, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
 
 // Restock / transfer to one station. Fill needs fully or partly; whatever isn't brought stays open.
 export default function Restock() {
@@ -164,8 +164,12 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
             <button type="button" className="btn" onClick={() => { touch(); setQty({}); }}>Fill all</button>
             <button type="button" className="btn" onClick={() => { touch(); setQty(Object.fromEntries(needRows.map((n) => [n.key, 0]))); }}>Clear all</button>
           </div>
+          <CategoryList open={needRows.length <= 8}>
+          {supplyGroups(needRows, 'Other').map(([cat, list]) => (
+          <CategorySection key={cat} title={cat} group="restock-category" open={needRows.length <= 8} count={list.length}
+            done={list.filter((n) => n.qty > 0).length} doneLabel="to restock">
           <ul className="item-list">
-            {needRows.map((n) => (
+            {list.map((n) => (
               <li key={n.key} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
                 <div className="item-name static">
                   <span>{n.item_name}</span>
@@ -180,6 +184,9 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
               </li>
             ))}
           </ul>
+          </CategorySection>
+          ))}
+          </CategoryList>
         </>
       )}
 

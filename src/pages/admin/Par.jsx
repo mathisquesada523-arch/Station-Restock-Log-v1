@@ -5,7 +5,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
-import { Badge, Loading, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
+import { Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
@@ -270,9 +270,10 @@ export default function Par() {
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)} aria-label="Search template items" />
           </div>
+          <CategoryList open={Boolean(templateSearch.trim())}>
           {supplyGroups(allItems.filter((item) => matchesSearch(item, templateSearch))).map(([cat, list]) => (
-            <section key={cat} className="stack-sm">
-              <h2 className="section-title">{cat}</h2>
+            <CategorySection key={cat} title={cat} group="template-category" open={Boolean(templateSearch.trim())} count={list.length}
+              done={list.filter((i) => (templateDraft.targets[i.id] ?? '') !== '').length} doneLabel="filled">
               <div className="table-wrap target-table">
                 <table className="table">
                   <thead><tr>{th('Item', 'item')}{th('Target', 'target', 'num')}</tr></thead>
@@ -292,8 +293,9 @@ export default function Par() {
                   </tbody>
                 </table>
               </div>
-            </section>
+            </CategorySection>
           ))}
+          </CategoryList>
           {invalidTemplate && <Notice kind="warn">Enter whole numbers from 0 to 100,000, or leave blank.</Notice>}
           <div className="row-wrap">
             <button className="btn" type="button" disabled={busy} onClick={() => setTemplateDraft(null)}>Cancel</button>
@@ -392,9 +394,10 @@ export default function Par() {
           </div>
           <label className="check"><input type="checkbox" checked={onlySet} onChange={(e) => setOnlySet(e.target.checked)} /> <span>Only items with a PAR here</span></label>
 
+          <CategoryList open={Boolean(search.trim())}>
           {grouped.map(([cat, list]) => (
-            <section key={cat} className="stack-sm">
-              <h2 className="section-title">{cat}</h2>
+            <CategorySection key={cat} title={cat} group="par-category" open={Boolean(search.trim())} count={list.length}
+              done={editing ? list.filter((i) => lines.some((l) => l.item_id === i.id) || invalid.includes(i.id)).length : 0} doneLabel="changed">
               <div className="table-wrap target-table">
                 <table className="table">
                   <thead><tr>{th('Item', 'item')}{th(loc.type === 'hub' ? 'All stations' : 'Default target', 'default', 'num')}{th(loc.type === 'hub' ? 'Freehold target' : 'Station target', 'target', 'num')}</tr></thead>
@@ -427,8 +430,9 @@ export default function Par() {
                   </tbody>
                 </table>
               </div>
-            </section>
+            </CategorySection>
           ))}
+          </CategoryList>
         </>
       )}
       {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} unit={boxItem.item.unit} purpose="target"

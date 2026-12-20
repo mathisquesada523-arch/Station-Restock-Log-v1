@@ -4,7 +4,7 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
+import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import { UNIT_CHOICES, unitPlural } from '../../lib/units.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
@@ -72,6 +72,7 @@ export default function Supplies() {
 
   const shown = items.filter((i) => (showInactive || i.active) && matchesSearch(i, search));
   const searching = search.trim() !== '';
+  const flatList = searching || Boolean(orderEdit);
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -214,21 +215,22 @@ export default function Supplies() {
         </Notice>
       )}
 
+      <CategoryList open={flatList}>
       {categories.map((c) => {
         const all = items.filter((i) => i.category === c.name);
         const list = shown.filter((i) => i.category === c.name);
         if (searching && list.length === 0) return null;
+        const activeCount = all.filter((i) => i.active).length;
+        const title = flatList ? <>{c.name} <span className="muted">· {activeCount} active{all.length > activeCount ? `, ${all.length - activeCount} inactive` : ''}</span></> : c.name;
         return (
-          <section key={c.id} className="stack-sm">
-            <div className="card-head">
-              <h2 className="section-title">{c.name} <span className="muted">· {all.filter((i) => i.active).length} active{all.length > all.filter((i) => i.active).length ? `, ${all.length - all.filter((i) => i.active).length} inactive` : ''}</span></h2>
+          <CategorySection key={c.id} title={title} group="supplies-category" open={flatList} count={all.length}
+            done={all.filter((i) => selected.has(i.id)).length} doneLabel="selected" actions={
               <span className="row-wrap">
                 {all.length > 1 && <button type="button" className="btn btn-sm btn-ghost" disabled={Boolean(orderEdit)} onClick={() => { setError(null); setOrderEdit({ category: c.name, ids: all.map((i) => i.id) }); }}><ListOrdered size={16} aria-hidden /> Edit order</button>}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => openItem(null, c.name)}><Plus size={16} aria-hidden /> Item</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatEdit({ id: c.id, name: c.name }); }}><Pencil size={16} aria-hidden /> Rename</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatDelete({ id: c.id, name: c.name, count: all.length, moveTo: '' }); }}><Trash2 size={16} aria-hidden /> Delete</button>
-              </span>
-            </div>
+              </span>}>
             {orderEdit?.category === c.name ? (
               <div className="card stack-sm">
                 <p className="muted small">Move items with the arrows. This becomes the order everyone sees first on Supplies; the Item and Status headers still sort on top of it.</p>
@@ -281,9 +283,10 @@ export default function Supplies() {
                 </table>
               </div>
             )}
-          </section>
+          </CategorySection>
         );
       })}
+      </CategoryList>
 
       <Modal open={Boolean(catEdit)} onClose={() => setCatEdit(null)} title={catEdit?.id ? 'Rename category' : 'Add category'}
         actions={<>

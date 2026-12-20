@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
 const TANKS = 'Oxygen Tanks';
 
@@ -135,9 +135,10 @@ export default function AddItems() {
             <Search size={18} aria-hidden />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" aria-label="Search items" />
           </label>
+          <CategoryList open={Boolean(search.trim())}>
           {grouped.map(([cat, list]) => (
-            <section key={cat} className="stack-sm">
-              <h2 className="section-title">{cat}</h2>
+            <CategorySection key={cat} title={cat} group="add-category" open={Boolean(search.trim())} count={list.length}
+              done={list.filter((i) => qty[i.id] > 0).length}>
               <ul className="item-list">
                 {list.map((i) => (
                   <li key={i.id} className={qty[i.id] > 0 ? 'item-row on' : 'item-row'}>
@@ -146,8 +147,9 @@ export default function AddItems() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </CategorySection>
           ))}
+          </CategoryList>
         </section>
       )}
 

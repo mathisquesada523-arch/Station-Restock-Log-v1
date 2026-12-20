@@ -7,7 +7,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
-import { Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). It goes to the
@@ -75,6 +75,7 @@ export default function StationReport() {
   const shown = items.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || entries[r.id]?.count != null));
   const grouped = supplyGroups(shown);
+  const listOpen = Boolean(search.trim()) || onlyEntered;
 
   return (
     <div className="stack walkthrough">
@@ -105,9 +106,10 @@ export default function StationReport() {
           <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
         </div>
 
+        <CategoryList open={listOpen}>
         {grouped.map(([cat, list]) => (
-          <section key={cat} className="stack-sm">
-            <h2 className="section-title">{cat}</h2>
+          <CategorySection key={cat} title={cat} group="report-category" open={listOpen} count={list.length}
+            done={list.filter((r) => entries[r.id]?.count != null).length}>
             <ul className="item-list">
               {list.map((r) => {
                 const e = entries[r.id] || {};
@@ -122,8 +124,9 @@ export default function StationReport() {
                 );
               })}
             </ul>
-          </section>
+          </CategorySection>
         ))}
+        </CategoryList>
       </>}
 
       <div className="submit-bar">

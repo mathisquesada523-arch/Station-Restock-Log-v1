@@ -902,3 +902,5 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .error-text { color: var(--danger); font-weight: 600; }
 .add-source { flex-wrap: wrap; }
 .add-source .seg { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.supply-categories .category-actions { padding: 6px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.supply-categories .category-body > .table-wrap, .supply-categories .category-body > .card { border-left: 0; border-right: 0; border-radius: 0; box-shadow: none; }

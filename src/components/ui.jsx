@@ -272,3 +272,32 @@ export function UnitNote({ unit }) {
   const text = countedIn(unit);
   return text ? <div className="muted small unit-note">{text}</div> : null;
 }
+
+// One supply category that opens on tap (one at a time per `group`), like the crew log.
+// With `open` (searching, or a short filtered list) it is a plain heading with its list.
+// Wrap a run of these in <CategoryList open={…}>.
+export function CategoryList({ open, children }) {
+  return <div className={open ? 'stack' : 'supply-categories'}>{children}</div>;
+}
+export function CategorySection({ title, count, done, doneLabel = 'entered', group, open, actions, children }) {
+  if (open) {
+    return (
+      <section className="stack-sm">
+        {actions ? <div className="card-head"><h2 className="section-title">{title}</h2>{actions}</div> : <h2 className="section-title">{title}</h2>}
+        {children}
+      </section>
+    );
+  }
+  return (
+    <details name={group}>
+      <summary>
+        <span>{title}</span>
+        {done > 0 && <Badge kind="ok">{done} {doneLabel}</Badge>}
+        {count != null && <span className="small muted">{count} {count === 1 ? 'item' : 'items'}</span>}
+        <ChevronRight size={18} aria-hidden />
+      </summary>
+      {actions && <div className="category-actions">{actions}</div>}
+      <div className="category-body">{children}</div>
+    </details>
+  );
+}
