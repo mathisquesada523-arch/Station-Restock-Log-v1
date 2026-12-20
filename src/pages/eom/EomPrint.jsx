@@ -40,7 +40,7 @@ export default function EomPrint() {
     <div className="stack-lg eom-print">
       <div className="no-print stack">
         <PageHeader eyebrow="EOM" title={`Print · ${formatMonth(b.month)}`}
-          sub="One page per vehicle or unit kit. Use your browser's print, or Save as PDF.">
+          sub="One page per vehicle or unitized items. Use your browser's print, or Save as PDF.">
           <Link className="btn" to="/eom"><ChevronLeft size={18} aria-hidden /> Back</Link>
           <button type="button" className="btn btn-primary" onClick={() => window.print()} disabled={!pages.length}>
             <Printer size={18} aria-hidden /> Print {pages.length} {pages.length === 1 ? 'page' : 'pages'}
@@ -48,7 +48,7 @@ export default function EomPrint() {
         </PageHeader>
         {!single && (
           <div className="segmented" role="tablist">
-            {[['all', 'Everything'], ['vehicles', 'Vehicles'], ['kits', 'Unit kits']].map(([k, label]) => (
+            {[['all', 'Everything'], ['vehicles', 'Vehicles'], ['kits', 'Unitized items']].map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={which === k} className={which === k ? 'seg on' : 'seg'}
                 onClick={() => setWhich(k)}>{label}</button>
             ))}
@@ -61,7 +61,7 @@ export default function EomPrint() {
         <section key={`${s.type}-${s.row.id}`} className="eom-sheet">
           <header className="eom-sheet-head">
             <div>
-              <div className="tiny muted">End of month checklist · {s.type === 'vehicle' ? 'Vehicle' : 'Unit kit'}</div>
+              <div className="tiny muted">End of month checklist · {s.type === 'vehicle' ? 'Vehicle' : 'Unitized items'}</div>
               <h2>{s.row.label}{s.type === 'kit' && s.row.is_spare ? ' (spare)' : ''}</h2>
               {s.type === 'kit' && <div className="small">Home station: {s.row.home_name || '—'}</div>}
               {s.type === 'vehicle' && !s.row.in_service && <div className="small">Out of service{s.row.note ? `: ${s.row.note}` : ''}</div>}

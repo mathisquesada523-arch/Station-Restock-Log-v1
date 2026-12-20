@@ -217,7 +217,7 @@ export default function UsageLog({ requireBadge = false }) {
             <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
             <span className="eom-callout-text">
               <strong>End of month check (EOM)</strong>
-              <span>Checking a vehicle or unit kit? Start here.</span>
+              <span>Checking a vehicle or unitized items? Start here.</span>
             </span>
             <ChevronRight size={18} aria-hidden />
           </Link>

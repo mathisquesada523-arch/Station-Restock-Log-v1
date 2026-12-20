@@ -52,7 +52,7 @@ export default function Eom() {
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
           <h1>End of month check</h1>
-          <p>Pick the vehicle and unit kit, see what is already done this month, then check your piece.</p>
+          <p>Pick the vehicle and unitized items, see what is already done this month, then check your piece.</p>
         </div>
         <div className="cover-body">
           <Link className="btn btn-primary btn-xl" to="/eom/check">
@@ -96,7 +96,7 @@ export default function Eom() {
   return (
     <div className="stack-lg eom-page">
       <PageHeader eyebrow="EOM" title="End of month checklist"
-        sub={isStaff ? 'Every vehicle and unit kit once a month. Usual window 25th–27th; overdue after 7am on the 28th.' : null}>
+        sub={isStaff ? 'Every vehicle and all unitized items once a month. Usual window 25th–27th; overdue after 7am on the 28th.' : null}>
         {isStaff && <RefreshButton source={board} />}
         {isSup && <Link className="btn" to="/eom/roster"><Settings2 size={18} aria-hidden /> Roster</Link>}
         {isAdmin && <Link className="btn" to={`/eom/print?month=${b.month}`}><Printer size={18} aria-hidden /> Print</Link>}
@@ -119,13 +119,13 @@ export default function Eom() {
 
       {isStaff && <div className="stats">
         <Stat label="Vehicles done" value={`${vehiclesDone}/${vehicles.length}`} />
-        <Stat label="Unit kits done" value={`${kitsDone}/${kits.length}`} />
+        <Stat label="Unitized items done" value={`${kitsDone}/${kits.length}`} />
         <Stat label="Overdue pieces" value={overdue} tone={overdue ? 'danger' : 'neutral'} hint={pastDue ? null : 'After 7am on the 28th'} />
         <Stat label="Expiring" value={expiring.length} tone={expiring.some((e) => e.tone === 'now') ? 'warn' : 'neutral'} hint="This month and next" />
       </div>}
 
       <div className="segmented" role="tablist">
-        {[['vehicles', 'Vehicles'], ['kits', 'Unit kits'],
+        {[['vehicles', 'Vehicles'], ['kits', 'Unitized items'],
           ...(isStaff ? [['expiring', `Expiring (${expiring.length})`], ['supervisor', `Supervisor items (${openSup.length})`]] : [])].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'seg on' : 'seg'}
             onClick={() => setView(k)}>{label}</button>
@@ -166,7 +166,7 @@ export default function Eom() {
           <table className="table eom-table">
             <thead>
               <tr>
-                <th>Unit kit</th>
+                <th>Unitized items</th>
                 {KIT_PIECES.map((p) => <th key={p.key}>{p.label}<div className="tiny muted">{p.shift}</div></th>)}
                 {isStaff && <th>Key dates</th>}
                 {isStaff && <th>Reviewed</th>}
@@ -204,7 +204,7 @@ export default function Eom() {
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Expires</th><th>Item</th><th>Vehicle / kit</th><th /></tr></thead>
+              <thead><tr><th>Expires</th><th>Item</th><th>Vehicle / unitized items</th><th /></tr></thead>
               <tbody>
                 {expiring.map((e) => (
                   <tr key={e.id}>
@@ -229,7 +229,7 @@ export default function Eom() {
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Item</th><th>Vehicle / kit</th><th>Expires</th><th /></tr></thead>
+              <thead><tr><th>Item</th><th>Vehicle / unitized items</th><th>Expires</th><th /></tr></thead>
               <tbody>
                 {supItems.map((f) => (
                   <tr key={f.id} className={f.resolved_at ? 'row-inactive' : ''}>

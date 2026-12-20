@@ -67,10 +67,10 @@ export default function EomCheck() {
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
           <h1>EOM check</h1>
-          <p>Check a vehicle or unit kit for expired and missing items. No sign-in needed.</p>
+          <p>Check a vehicle or unitized items for expired and missing items. No sign-in needed.</p>
           <div className="cover-steps" aria-hidden>
             <span className="now"><b>1</b>Badge</span>
-            <span><b>2</b>Vehicle + kit</span>
+            <span><b>2</b>Vehicle + unitized items</span>
             <span><b>3</b>Check</span>
           </div>
         </div>
@@ -124,7 +124,7 @@ export default function EomCheck() {
     const pick = (id) => {
       if (isKit) {
         if (id === NONE && vehicleId === NONE) {
-          setError('Pick a vehicle or a unit kit. Both can’t be None.');
+          setError('Pick a vehicle or unitized items. Both can’t be None.');
           return;
         }
         setKitId(id);
@@ -165,15 +165,15 @@ export default function EomCheck() {
     return (
       <div className="stack narrow">
         {whoBar}
-        <h1>{isKit ? 'Which unit kit?' : 'Which vehicle?'}</h1>
+        <h1>{isKit ? 'Which unitized items?' : 'Which vehicle?'}</h1>
         <p className="muted">
-          {isKit ? 'The unitized items (jump bag, oxygen bag, AED…). Pick None if this truck has no unit.'
-            : 'The SO number. Pick None if you are only checking a unit kit.'}
+          {isKit ? 'The unitized items (jump bag, oxygen bag, AED…). Pick None if this truck has no unitized items.'
+            : 'The SO number. Pick None if you are only checking unitized items.'}
         </p>
         {error && <Notice kind="error">{error}</Notice>}
         <div className="station-grid eom-pick">
           <button type="button" className={suggested === NONE ? 'station-btn on' : 'station-btn'} onClick={() => pick(NONE)}>
-            None<span className="small">{isKit ? 'No unit kit' : 'Kit only'}{suggested === NONE ? ' Last time' : ''}</span>
+            None<span className="small">{isKit ? 'No unitized items' : 'Unitized only'}{suggested === NONE ? ' Last time' : ''}</span>
           </button>
           {list.map((x) => (
             <button key={x.id} type="button" className={x.id === suggested ? 'station-btn on' : 'station-btn'} onClick={() => pick(x.id)}>
@@ -275,7 +275,7 @@ export default function EomCheck() {
   if (step === 'dates') {
     const groups = [];
     if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES.filter((def) => !def.piece) });
-    if (kit) groups.push({ title: `${kit.label}: unit kit`, defs: KIT_DATES });
+    if (kit) groups.push({ title: `${kit.label}: unitized items`, defs: KIT_DATES });
     const pieceKeys = new Set(VEHICLE_DATES.filter((def) => def.piece).map((def) => def.key));
     const bad = Object.entries(dateText).filter(([k, t]) => !pieceKeys.has(k) && parseMonthText(t) === null);
     const next = () => {
@@ -436,7 +436,7 @@ export default function EomCheck() {
                           <ul>
                             {g.items.filter((it) => kit || !it.ui).map((it) => {
                               const name = typeof it === 'string' ? it : it.name;
-                              return <li key={name}>{name}{it.ui ? <span className="tiny muted"> (unit kit)</span> : ''}</li>;
+                              return <li key={name}>{name}{it.ui ? <span className="tiny muted"> (unitized)</span> : ''}</li>;
                             })}
                           </ul>
                         </div>

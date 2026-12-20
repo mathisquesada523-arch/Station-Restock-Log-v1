@@ -44,7 +44,7 @@ export default function EomRoster() {
 
   return (
     <div className="stack-lg">
-      <PageHeader eyebrow="EOM" title="EOM roster" sub="Vehicles and unit kits checked each month. Turn one off instead of deleting it; its history stays.">
+      <PageHeader eyebrow="EOM" title="EOM roster" sub="Vehicles and unitized items checked each month. Turn one off instead of deleting it; its history stays.">
         <Link className="btn" to="/eom">Back to EOM</Link>
         <button type="button" className="btn btn-primary" onClick={() => {
           setError(null);
@@ -52,7 +52,7 @@ export default function EomRoster() {
             ? { type: 'vehicle', row: { label: 'SO-', in_service: true, active: true, note: '' } }
             : { type: 'kit', row: { label: 'MS', home_location_id: '', is_spare: false, active: true } });
         }}>
-          <Plus size={18} aria-hidden /> Add {view === 'vehicles' ? 'vehicle' : 'unit kit'}
+          <Plus size={18} aria-hidden /> Add {view === 'vehicles' ? 'vehicle' : 'unitized items'}
         </button>
       </PageHeader>
 
@@ -61,7 +61,7 @@ export default function EomRoster() {
           Vehicles ({board.vehicles.filter((v) => v.active).length})
         </button>
         <button type="button" role="tab" aria-selected={view === 'kits'} className={view === 'kits' ? 'seg on' : 'seg'} onClick={() => setView('kits')}>
-          Unit kits ({board.kits.filter((k) => k.active).length})
+          Unitized items ({board.kits.filter((k) => k.active).length})
         </button>
       </div>
 
@@ -70,7 +70,7 @@ export default function EomRoster() {
           <thead>
             {view === 'vehicles'
               ? <tr><th>Vehicle</th><th>Status</th><th>Note</th><th /></tr>
-              : <tr><th>Unit kit</th><th>Home station</th><th>Status</th><th /></tr>}
+              : <tr><th>Unitized items</th><th>Home station</th><th>Status</th><th /></tr>}
           </thead>
           <tbody>
             {(view === 'vehicles' ? board.vehicles : board.kits).map((r) => (
@@ -91,7 +91,7 @@ export default function EomRoster() {
       </div>
 
       <Modal open={Boolean(edit)} onClose={() => setEdit(null)}
-        title={edit ? `${edit.row.id ? 'Edit' : 'Add'} ${edit.type === 'vehicle' ? 'vehicle' : 'unit kit'}` : ''}
+        title={edit ? `${edit.row.id ? 'Edit' : 'Add'} ${edit.type === 'vehicle' ? 'vehicle' : 'unitized items'}` : ''}
         actions={<>
           <button type="button" className="btn" onClick={() => setEdit(null)}>Cancel</button>
           <button type="button" className="btn btn-primary" disabled={busy || !edit?.row.label.trim()} onClick={save}>Save</button>
@@ -114,7 +114,7 @@ export default function EomRoster() {
             ) : (
               <>
                 <label className="field">
-                  <span>Home station (where the kit sits)</span>
+                  <span>Home station (where the unitized items sit)</span>
                   <select value={edit.row.home_location_id || ''} onChange={(e) => set({ home_location_id: e.target.value })}>
                     <option value="">None (moves around, like events)</option>
                     {edit.row.home_location_id && !locations.some((l) => l.id === edit.row.home_location_id) && (
