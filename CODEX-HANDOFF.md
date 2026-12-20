@@ -1,3 +1,82 @@
+# >>> CODEX: START HERE (Claude -> Codex handoff, Dec 20, 2026, owner "going to codex") <<<
+
+Claude's usage ran out (94%). The owner asked for a full handoff so Codex can carry on alone. Read this whole section, then `AGENTS.md` "Next step" (newest entries on top: those are the detailed record of every change), then `docs/testcopy.md`. Older sections below this one (Dec 14) are history only.
+
+## 1. Where things stand right now
+
+- Branch `rebuild-v2`. Local HEAD `d1e4866` + this notes commit. **GitHub/live is at `26a3a59` (app code `cf0ce33`)**. 14 local commits are waiting for ONE push (owner rule: batch pushes, push only when the owner says "push").
+- Live DB `restock-v2` (Supabase id `jkyelquzbxkfhxqqwnpy`) has every migration **through `20261220000700`**. Migration **`20261220000800_v2_fto_report_tanks.sql` is NOT live** (applied to the local test copy only).
+- Test site: https://restock-v2.netlify.app/ (branch deploy of `rebuild-v2`). `main` = legacy app (tag `legacy-v1`), never touch; a push to `main` deploys production.
+- Nothing is half-done. Working tree clean except the untracked `.claude/` folder (leave it).
+- Checks at `d1e4866`: 303 tests pass (`npm.cmd test`), lint clean, build OK.
+
+## 2. The very next step (only when the owner says push)
+
+1. Snapshot live first (read-only SQL): counts of batches, stock_events (+ max id), par_overrides, par_templates, app_users, items, fto_reports, eom tables, plus md5 of the on-hand rows (`_stock_rows(null)`) and PAR rows. Last known: batches 62 / events 1158 (max 1338) / PAR 1119 / templates 4 / people 21 / items 175 / fto 0, on-hand md5 `7c99fcb2d8c4f5d53dfc14d5e1639639` (may have changed if the owner counted since; just compare before vs after).
+2. Apply `supabase/migrations/20261220000800_v2_fto_report_tanks.sql` to `restock-v2` (functions only: Station report lists items kept OR with stock at the station; tanks Full + Empty; `set_empty_tanks` on accept). Re-run the snapshot: must be identical. Check anon cannot run new/changed functions.
+3. `git push origin rebuild-v2`. Check the test site serves the new bundle and `main` site still answers 200.
+4. Then write the result in AGENTS.md Next step + Completed fixes, commit with `[Codex]`.
+
+Order matters: apply 0800 BEFORE pushing, or the Station report keeps the old list and the Empty tank boxes do not show.
+
+## 3. What the 14 waiting local commits contain
+
+- `01573f0` Log supplies: bottom bar one row (List (N) beside Submit, hidden until an item is picked); "Used earlier this shift" removed (DB param kept).
+- `2486987` EMTs/FTOs see only "Counted in ..." under item names; staff keep box/pack notes.
+- `9a2f13a`, `969d050` Open category in every category list is boxed (border, shaded heading, shadow).
+- `c2ee433`, `ff94876` Which station?: mains first per region, Home tag, no Keep button, no "Step 2 of 3" when signed in, bigger tiles on computers.
+- `2d620c2` Item-list pages max 860px on computers (CSS `:has`), 7 long page descriptions shortened, Station report top tidier.
+- `ce15a91` Local TEST COPY (see section 4).
+- `6f7dbf6` Restock groups PAR lines by category (bug: `restockNeeds` in `src/lib/walkthrough.js` dropped `category`/`pack_note`); new `formatAgo` in `src/lib/time.js` (no more "just now ago").
+- `8902cb6` Supervisor FTO reports (Waiting) show Sent / Now / PAR per line and flag far-off numbers "check" (`src/lib/ftoReport.js` `looksOff`); stock fetched per waiting station (`stock_levels(null)` is cut at 1000 rows); a read note shows "Read"/"Read by".
+- `d1e4866` Findings c-h fixed: (c) Activity groups 4+ lines saved together into one row ("Restock: 103 lines · 2,371 units", opens to the lines with Reverse; admin Delete for good on the row), loads up to 500 lines, sorting/History show lines flat (`src/lib/activity.js` `groupEntries`); (d) crew receipt counts units like the Submit button; (e) EOM "Needs a supervisor" hint no longer says only meds; (f)+(h) migration 0800 (see above); (g) "Updated" times show seconds app-wide.
+- Plus notes commits.
+
+## 4. Local TEST COPY (use it for any test that writes numbers)
+
+- Owner rule: number tests go on the local copy, NEVER on live. Port **5175** = test copy (orange TEST COPY banner). Port 5173/5174 dev server = LIVE database, read-only clicking only.
+- Needs Docker Desktop running. `npx.cmd supabase start` (local Supabase, all migrations), `npm.cmd run dev:test` (app on 5175), `npm.cmd run testcopy:reset` (reload the live snapshot, wipes test rows). Full how-to and local test PINs: `docs/testcopy.md`.
+- The test copy currently holds test rows from Claude's FTO + Supervisor run (7 Station reports, crew logs, 2 EOM checks, a Station 12 restock, a Station 31 tank report 3 full / 2 empty). Reset when you want it clean.
+- Test badges: 70019 = owner (admin), 70999 = Test FTO (home Station 31), 70998 = Test Supervisor. Never write PINs in Git, notes or output.
+
+## 5. What the owner is doing and how they want work done
+
+- **Page-by-page review, one role at a time:** EMT (done), FTO (mostly done), then **Supervisor**, Director, Admin. A fix asked on one page = the same fix everywhere in the app, at each role's own permission level. Say which other places changed.
+- **Never change the owner's numbers on live:** real counts, restocks, deliveries, crew logs, PAR values/templates, People, items, stations, storage spots. No edits, reversals or deletes of real rows. Only rows you created in a test may be removed (one transaction with `set_config('restock.admin_delete','on',true)`). Migrations must leave data unchanged: snapshot counts + md5 before and after.
+- **Ask before:** any push, any live DB write or migration, any account/settings change. Owner says the words ("push", "Apply and push").
+- **Batch pushes:** keep fixes local, push all together when the owner says ready.
+- **Pages must not be super long:** use the shared `CategoryList`/`CategorySection` in `src/components/ui.jsx` (one category open at a time) for long item lists.
+- Plain, short English in the app and in notes. No jargon to the owner.
+- Browser pane cancels `confirm()`/`prompt()`: run `window.confirm=()=>true; window.prompt=(m,d)=>d||'Test entry'` on the page before clicking a confirm button.
+- Windows: use `npm.cmd`/`npx.cmd`. The Vite watcher sometimes misses a file change; restart the dev server if a page shows old text.
+- Commits: start with `[Codex]`, owner's Git identity. Record every change in AGENTS.md "Next step" (newest on top) and a one-liner in "Completed fixes", so Claude can resume with "back from codex".
+
+## 6. Everything built in the v2 rebuild (summary; details in AGENTS.md)
+
+- **Stack:** React + Vite front end (`src/`), Supabase Postgres with RLS, all writes through SECURITY DEFINER functions that check permissions (`role_permissions`, see `RLS-MATRIX.md`). Offline DB tests run on PGlite (`tests/db/`), unit tests in `tests/unit/`.
+- **Sign-in (testing phase):** badge + shared PIN via Edge Function `pin-login`; first sign-in makes the person create their own 4-digit PIN (`badge_pins`); 5 wrong tries lock 15 min; admin "Reset PIN" on People. Before real use: retire `pin-login`/`test_login` and move to real sign-ins.
+- **Roles:** EMT (no sign-in, badge only: Log supplies + EOM start), FTO (`report.submit`: My station, Station report, crew log, EOM start), Supervisor (`walkthrough.write`: Stations, Needs, FTO reports, Activity, Count, Restock, Add, Oxygen), Director, Admin (People, Supplies, PAR, Delete for good, EOM print/delete).
+- **Stations:** regions with a main station each (Station 42 main of its region, 41 sub; Station 12 West main); Station 11 merged into the Freehold hub (`Station 11 / Freehold`); Station 32 = oxygen supply.
+- **Crew log** (`/log`): badge > station > items by category (one open at a time, green selected counts) > review > submit; tank bottle numbers optional; rate-limited.
+- **Counts** (station page Count / Edit / Continue count / Jot down needs / Back up to PAR): Edit prefills today's on-hand; device draft save point; Set aside extra; tanks Full + Empty boxes; count notes shown in Activity > Counts.
+- **PAR:** templates (FREEHOLD PAR, 1 Truck, 2 Truck, MAINs) linked to stations (`locations.par_template_id`); editing a template updates its stations; per-station overrides; "Counted in" unit per item (roll/box).
+- **Needs:** per region > Freehold load list > station drop-offs; "Temporarily: Inventory Needs" switch (written-down needs only, per device); empty tanks to pick up.
+- **Restock / Receive delivery** (hub, cases x boxes x each, invoice paste), **Add** (from Set aside / Freehold / Other), **Activity** (Reverse, Reverse all, Undo count, admin Delete for good, now grouped).
+- **Oxygen:** D/M tanks, empties tracked automatically when crews log a full tank used, Oxygen swap screen, bottles tracked by number (D0001-D0326, M001-M053), Oxygen tab with Move / Mark / Vendor swap.
+- **FTO reports:** FTO sends on-hand counts + note for any station; supervisor sees full vs partial, Sent/Now/PAR, Accept and save / Dismiss / Mark read.
+- **EOM (end of month checks):** vehicles SO-50..87, 90, 91; Unitized items kits (MS numbers); crew flow vehicle > kit > Key dates (once a month, vehicle only, Missing button) > pick pieces (shows what is done this month) > All good / Found something per section; staff board with Expiring, Supervisor items, Reviewed, Roster, admin Print.
+- **Design:** calm light header, near-black main buttons, blue only for links/focus, dark mode, phone-first (checked at 375px).
+
+## 7. Open items / ideas not built (ask the owner before starting any)
+
+- Owner's next review: **Supervisor pages** (after the push). Then Director, Admin.
+- After the review: extensive live test as 70019 / 70999 / 70998 with snapshot + full cleanup (method in AGENTS.md, Dec 20 live click-through entry).
+- Open owner questions: done EOM pieces stay visible or hidden; Unitized items has no set shift; pry bar listed under Equipment.
+- Not built: set aside inside an FTO Station report; reminder for old set-aside lines; admin edit of a saved EOM check; reversing an oxygen move fixes tank counts only, not bottle places; photo/OCR invoice scanning (needs owner OK for an outside service).
+- Before production: real individual sign-ins, retire the old open legacy app, Supabase backups, own domain, 2FA on all accounts (roadmap doc in memory).
+
+---
+
 # Restock v2 handoff — December 14, 2026
 
 Claude stopped on `rebuild-v2` after testing and writing up the findings. In the last Git check, local HEAD was `01a95de` and GitHub was at `6a504ca`. The two local commits were notes-only.
