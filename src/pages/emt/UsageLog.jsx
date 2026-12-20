@@ -234,16 +234,15 @@ export default function UsageLog({ requireBadge = false }) {
           <section key={region} className="stack">
             <h2 className="section-title">{region}</h2>
             <div className="station-grid">
-              {list.map((s) => (
+              {[...list].sort((a, b) => (a.type === 'main' ? 0 : 1) - (b.type === 'main' ? 0 : 1)).map((s) => (
                 <button key={s.id} type="button" className={s.id === stationId ? 'station-btn on' : 'station-btn'} onClick={() => chooseStation(s.id)}>
-                  <span className="small">{s.type === 'main' ? 'Main' : 'Sub'}</span>
+                  <span className="small">{s.id === profile?.home_location_id ? 'Home' : s.type === 'main' ? 'Main' : 'Sub'}</span>
                   {s.station_number ?? s.name}
                 </button>
               ))}
             </div>
           </section>
         ))}
-        {station && <button type="button" className="btn" onClick={() => setPickingStation(false)}>Keep {station.name}</button>}
       </div>
     );
   }
