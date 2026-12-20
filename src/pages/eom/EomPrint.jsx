@@ -107,6 +107,7 @@ export default function EomPrint() {
                   <td>
                     {!d.value ? '—'
                       : d.bool ? (d.value.value_bool ? 'Yes' : 'MISSING')
+                        : d.value.value_bool === false ? 'MISSING'
                         : formatMonth(d.value.value_month)}
                     {d.tone === 'now' && ' · replace now'}
                     {d.tone === 'soon' && ' · order ahead'}

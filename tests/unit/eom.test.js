@@ -82,6 +82,8 @@ describe('EOM helpers', () => {
     expect(datesPayload(VEHICLE_DATES, { registration: '2027-06', insurance_card: false, ob_kit: '' }))
       .toEqual([{ key: 'registration', month: '2027-06' }, { key: 'insurance_card', present: false }]);
     expect(datesPayload(KIT_DATES, {})).toEqual([]);
+    expect(datesPayload(VEHICLE_DATES, { registration: 'missing', inspection: 'missing', ob_kit: 'missing' }))
+      .toEqual([{ key: 'registration', present: false }, { key: 'inspection', present: false }]);
   });
 });
 

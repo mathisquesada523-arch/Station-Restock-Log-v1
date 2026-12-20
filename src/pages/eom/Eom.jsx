@@ -321,6 +321,7 @@ function Detail({ open, onClose, board, isSup, isAdmin, busy, reviewed, onReview
                   <span>
                     {!v ? <span className="muted">—</span>
                       : d.bool ? (v.value_bool ? 'Yes' : <Badge kind="danger">Missing</Badge>)
+                        : v.value_bool === false ? <Badge kind="danger">Missing</Badge>
                         : tone ? <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{formatMonth(v.value_month)}</Badge>
                           : formatMonth(v.value_month)}
                     {v && !v.this_month && <span className="tiny muted"> (earlier month)</span>}

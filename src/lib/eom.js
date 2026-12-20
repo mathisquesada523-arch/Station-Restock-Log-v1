@@ -72,8 +72,8 @@ export const SECTIONS = {
 export const INTERIOR_LIST = INTERIOR;
 
 export const VEHICLE_DATES = [
-  { key: 'registration', label: 'Registration exp', hint: 'Glove box' },
-  { key: 'inspection', label: 'Inspection exp', hint: 'Windshield sticker, bottom left' },
+  { key: 'registration', label: 'Registration exp', hint: 'Glove box', canMiss: true },
+  { key: 'inspection', label: 'Inspection exp', hint: 'Windshield sticker, bottom left', canMiss: true },
   { key: 'insurance_card', label: 'Insurance card in glove box', bool: true },
   // Asked inside the Driver side interior check (Cabinet 6), not on the Key dates page.
   { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int' },
@@ -204,6 +204,8 @@ export function datesPayload(defs, values) {
     const v = values[d.key];
     if (d.bool) {
       if (v === true || v === false) out.push({ key: d.key, present: v });
+    } else if (v === 'missing') {
+      if (d.canMiss) out.push({ key: d.key, present: false });
     } else if (v) {
       out.push({ key: d.key, month: v });
     }
@@ -224,7 +226,7 @@ export function summaryFor(board, type, row) {
   const dates = dateDefs.map((d) => {
     const v = (board.dates || []).find((x) => x[field] === row.id && x.key === d.key) || null;
     return { ...d, value: v, tone: v && !d.bool ? expiryTone(v.value_month, board.month) : null,
-      missing: Boolean(d.bool && v && v.value_bool === false) };
+      missing: Boolean(v && v.value_bool === false) };
   });
   const ids = new Set(checks.map((c) => c.id));
   const findings = (board.findings || []).filter((f) => ids.has(f.check_id));

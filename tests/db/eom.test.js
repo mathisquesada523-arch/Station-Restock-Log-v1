@@ -82,6 +82,17 @@ describe('crew sends pieces with a badge', () => {
     expect(b.dates.find((d) => d.key === 'insurance_card')).toMatchObject({ value_bool: true, vehicle_id: vehicle('SO-60') });
   });
 
+  test('registration and inspection can be marked missing (no month)', async () => {
+    const dates = [{ key: 'registration', present: false }, { key: 'inspection', present: false, month: '2027-01' }];
+    const r = await send(ANON, 'passenger_ext', vehicle('SO-87'), null, { dates });
+    expect(r.error).toBeUndefined();
+    const b = await loadBoard();
+    for (const key of ['registration', 'inspection']) {
+      expect(b.dates.find((d) => d.key === key && d.vehicle_id === vehicle('SO-87')))
+        .toMatchObject({ value_bool: false, value_month: null });
+    }
+  });
+
   test('refusals: unknown badge, wrong target for the piece, no sections, bad dates, kit date on a vehicle only', async () => {
     expect((await send(ANON, 'jump_bag', vehicle('SO-61'), kit('MS111'), { badge: '79999' })).error).toMatch(/not on the active roster/);
     expect((await send(ANON, 'jump_bag', vehicle('SO-61'), null)).error).toMatch(/unit kit/);

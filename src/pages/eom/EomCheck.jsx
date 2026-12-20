@@ -136,6 +136,7 @@ export default function EomCheck() {
             const v = latest(field, targetId, def.key);
             if (!v) continue;
             if (def.bool) values[def.key] = v.value_bool;
+            else if (def.canMiss && v.value_bool === false) values[def.key] = 'missing';
             else if (v.value_month) {
               values[def.key] = toMonthInput(v.value_month);
               text[def.key] = formatShort(v.value_month);
@@ -236,22 +237,33 @@ export default function EomCheck() {
     const t = dateText[def.key] ?? '';
     const parsed = parseMonthText(t);
     const tone = parsed ? expiryTone(`${parsed}-01`, board.month) : null;
+    const missing = dateValues[def.key] === 'missing';
+    const toggleMissing = () => {
+      setDateText((s) => ({ ...s, [def.key]: '' }));
+      setDateValues((s) => ({ ...s, [def.key]: missing ? '' : 'missing' }));
+    };
     return (
-      <label key={def.key} className="eom-date-row">
+      <div key={def.key} className="eom-date-row">
         <span>{def.label}{def.hint && <span className="tiny muted"> · {def.hint}</span>}</span>
         <span className="eom-date-input">
-          <input inputMode="numeric" placeholder="MM/YY" value={t} maxLength={7} disabled={disabled}
+          {missing ? <Badge kind="danger">Missing</Badge> : <input inputMode="numeric" placeholder="MM/YY" value={t} maxLength={7}
+            disabled={disabled} aria-label={def.label}
             aria-invalid={parsed === null}
             onChange={(e) => {
               const text = e.target.value;
               setDateText((s) => ({ ...s, [def.key]: text }));
               const p = parseMonthText(text);
               setDateValues((s) => ({ ...s, [def.key]: p || '' }));
-            }} />
-          {tone && <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{tone === 'now' ? 'Replace now' : 'Next month'}</Badge>}
-          {parsed === null && <span className="tiny danger-text">Use MM/YY</span>}
+            }} />}
+          {!missing && tone && <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{tone === 'now' ? 'Replace now' : 'Next month'}</Badge>}
+          {!missing && parsed === null && <span className="tiny danger-text">Use MM/YY</span>}
+          {def.canMiss && !disabled && (
+            <button type="button" className={missing ? 'btn btn-sm' : 'link-btn'} onClick={toggleMissing}>
+              {missing ? 'Found it' : 'Missing'}
+            </button>
+          )}
         </span>
-      </label>
+      </div>
     );
   };
 
