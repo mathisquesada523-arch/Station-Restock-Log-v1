@@ -525,7 +525,7 @@ export default function EomCheck() {
                                 : <span className="tiny muted">Not a Supplies item, so station stock is not changed.</span>}
                             </label>
                           )}
-                          {f.outcome === 'supervisor' && <span className="tiny muted">Locked items (meds): goes on the supervisors’ list.</span>}
+                          {f.outcome === 'supervisor' && <span className="tiny muted">A supervisor will replace it (for example locked meds or gear the crew cannot get). Goes on the supervisors’ list.</span>}
                         </div>
                       ))}
                       <button type="button" className="btn btn-sm" onClick={() => addFinding(key)}><Plus size={16} aria-hidden /> Another item</button>

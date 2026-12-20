@@ -939,3 +939,10 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .add-source .seg { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .supply-categories .category-actions { padding: 6px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 .supply-categories .category-body > .table-wrap, .supply-categories .category-body > .card { border-left: 0; border-right: 0; border-radius: 0; box-shadow: none; }
+
+/* Activity: one row for an entry of many lines (big restock); opens to its lines. */
+.event-group > details > summary { display: flex; flex-direction: column; gap: 3px; cursor: pointer; list-style: none; }
+.event-group > details > summary::-webkit-details-marker { display: none; }
+.event-group > details > summary .tiny { color: var(--link, var(--text-2)); text-decoration: underline; }
+.event-group > details[open] > summary .tiny { display: none; }
+.activity-page .event-list .event-group-lines { margin-top: 10px; box-shadow: none; }

@@ -176,7 +176,7 @@ export default function UsageLog({ requireBadge = false }) {
           <CircleCheck size={48} aria-hidden />
           <h1>Saved</h1>
           <p>
-            {receipt.lines.length} item{receipt.lines.length === 1 ? '' : 's'} for <strong>{receipt.station}</strong>
+            {(() => { const n = receipt.lines.reduce((t, l) => t + l.qty, 0); return `${n} item${n === 1 ? '' : 's'}`; })()} for <strong>{receipt.station}</strong>
             {receipt.name ? <> by <strong>{receipt.name}</strong></> : null} at {formatTime(receipt.recorded_at)}.
           </p>
           <ul className="receipt-lines">

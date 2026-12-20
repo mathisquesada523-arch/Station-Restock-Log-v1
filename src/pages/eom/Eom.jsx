@@ -225,7 +225,7 @@ export default function Eom() {
 
       {isStaff && view === 'supervisor' && (
         supItems.length === 0 ? (
-          <EmptyState title="No supervisor items">Locked items (meds) a crew could not replace show here.</EmptyState>
+          <EmptyState title="No supervisor items">Items a crew could not replace themselves (locked meds, gear) show here.</EmptyState>
         ) : (
           <div className="table-wrap">
             <table className="table">

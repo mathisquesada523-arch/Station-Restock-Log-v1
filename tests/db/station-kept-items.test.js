@@ -2,13 +2,14 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
-let db, L, fto, emt;
+let db, L, fto, emt, sup;
 
 beforeAll(async () => {
   db = await freshDb();
   L = await ids(db);
   fto = await makeUser(db, { badge: '70301', role: 'fto' });
   emt = await makeUser(db, { badge: '70302', role: 'emt' });
+  sup = await makeUser(db, { badge: '70303', role: 'supervisor' });
 }, 120000);
 
 describe('station_kept_items', () => {
@@ -36,5 +37,54 @@ describe('station_kept_items', () => {
     expect(r.ok, r.error).toBe(true);
     const row = (await db.query('select items_total from public.fto_reports where id = $1', [r.value.id])).rows[0];
     expect(row.items_total).toBe(kept);
+  });
+
+  // Test-copy finding (f): accepting a full report left old stock on items with PAR 0.
+  test('items with stock here are listed even with PAR 0, and a full report clears them', async () => {
+    const st = L.station[23];
+    const item = L.items[2].id;
+    await db.query('insert into public.par_overrides (location_id, item_id, par) values ($1, $2, 0)', [st, item]);
+    const before = await as(db, fto, 'select item_id from public.station_kept_items($1)', [st]);
+    expect(before.rows.map((x) => x.item_id)).not.toContain(item);
+    const c = await call(db, sup, 'record_walkthrough', [st, JSON.stringify([{ item_id: item, count: 4, source: 'entered' }]), true, sid(), null]);
+    expect(c.ok, c.error).toBe(true);
+    const after = await as(db, fto, 'select item_id from public.station_kept_items($1)', [st]);
+    expect(after.rows.map((x) => x.item_id)).toContain(item);
+    expect(after.rows).toHaveLength(before.rows.length + 1);
+    const r = await call(db, fto, 'submit_fto_report', [st, JSON.stringify([{ item_id: item, count: 0 }]), null, sid()]);
+    const row = (await db.query('select items_total from public.fto_reports where id = $1', [r.value.id])).rows[0];
+    expect(row.items_total).toBe(after.rows.length);
+    expect((await call(db, sup, 'review_fto_report', [r.value.id, 'accept', null])).ok).toBe(true);
+    const left = (await db.query('select on_hand from public._stock_rows($1) where item_id = $2', [st, item])).rows[0];
+    expect(Number(left.on_hand)).toBe(0);
+  });
+
+  // Test-copy finding (h): tanks get Full + Empty in the FTO report too.
+  test('tanks are marked; empty tanks are sent and set when accepted', async () => {
+    const st = L.station[23];
+    const tank = (await db.query(`select f.id, e.id as empty_id from public.items f join public.items e on e.empty_of = f.id
+      where f.active and e.active order by f.name limit 1`)).rows[0];
+    await db.query('insert into public.par_overrides (location_id, item_id, par) values ($1, $2, 2) on conflict (location_id, item_id) do update set par = 2', [st, tank.id]);
+    const kept = (await as(db, fto, 'select * from public.station_kept_items($1)', [st])).rows;
+    expect(kept.find((x) => x.item_id === tank.id)?.tank).toBe(true);
+    expect(kept.filter((x) => x.tank).every((x) => x.item_id !== L.items[0].id)).toBe(true);
+    // Empty on a non-tank item, or a bad number, is refused.
+    expect((await call(db, fto, 'submit_fto_report', [st, JSON.stringify([{ item_id: L.items[0].id, empty: 1 }]), null, sid()])).ok).toBe(false);
+    expect((await call(db, fto, 'submit_fto_report', [st, JSON.stringify([{ item_id: tank.id, empty: 1.5 }]), null, sid()])).ok).toBe(false);
+    // Full + empty on one line, and an empty-only line.
+    const r = await call(db, fto, 'submit_fto_report', [st, JSON.stringify([{ item_id: tank.id, count: 2, empty: 3 }]), null, sid()]);
+    expect(r.ok, r.error).toBe(true);
+    const list = (await as(db, sup, `select * from public.fto_reports_list('open')`)).rows.find((x) => x.id === r.value.id);
+    expect(list.lines[0]).toMatchObject({ count: 2, empty: 3 });
+    const acc = await call(db, sup, 'review_fto_report', [r.value.id, 'accept', null]);
+    expect(acc.ok, acc.error).toBe(true);
+    const onHand = async (item) => Number((await db.query('select on_hand from public._stock_rows($1) where item_id = $2', [st, item])).rows[0]?.on_hand ?? 0);
+    expect(await onHand(tank.id)).toBe(2);
+    expect(await onHand(tank.empty_id)).toBe(3);
+    const only = await call(db, fto, 'submit_fto_report', [st, JSON.stringify([{ item_id: tank.id, empty: 1 }]), null, sid()]);
+    expect(only.ok, only.error).toBe(true);
+    expect((await call(db, sup, 'review_fto_report', [only.value.id, 'accept', null])).ok).toBe(true);
+    expect(await onHand(tank.id)).toBe(2);
+    expect(await onHand(tank.empty_id)).toBe(1);
   });
 });

@@ -217,10 +217,10 @@ export function SortBar({ options, sort, onSort }) {
 }
 
 // Refresh button that shows it is working: the icon spins while loading,
-// then "Updated 5:42 PM" says when the numbers on screen were fetched.
+// then "Updated 5:42:07 PM" says (seconds, so a reload in the same minute visibly changes it) when the numbers on screen were fetched.
 export function RefreshButton({ source }) {
   const time = source.updatedAt
-    ? new Date(source.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    ? new Date(source.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
     : null;
   return (
     <span className="refresh">

@@ -32,7 +32,7 @@ export default function FtoReports() {
     try {
       await rpc('review_fto_report', { p_id: pending.report.id, p_action: pending.action, p_note: null });
       setMsg(pending.action === 'accept'
-        ? `Saved as a count for ${pending.report.location_name}.`
+        ? `Saved as a count for ${pending.report.location_name}.${pending.report.lines.some((l) => l.empty != null) ? ' Empty tanks updated.' : ''}`
         : pending.report.lines.length
           ? `Report from ${pending.report.submitted_by_name} dismissed. Stock unchanged.`
           : `Note from ${pending.report.submitted_by_name} marked read.`);
@@ -96,7 +96,7 @@ export default function FtoReports() {
                   <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => (
                     <tr key={l.item_id} className={l.off ? 'row-warn' : undefined}>
                       <td>{l.item_name}{l.off && <> <Badge kind="warn">check</Badge></>}</td>
-                      <td className="num">{l.count.toLocaleString()}</td>
+                      <td className="num">{l.count != null ? l.count.toLocaleString() : '–'}{l.empty != null && <span className="muted"> full · {l.empty} empty</span>}</td>
                       {lookup && <><td className="num muted">{l.now ?? '–'}</td><td className="num muted">{l.par ?? '–'}</td></>}
                     </tr>
                   ))}</tbody>

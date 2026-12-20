@@ -6,7 +6,6 @@ import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
-import { walkthroughLines } from '../../lib/walkthrough.js';
 import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
@@ -22,9 +21,12 @@ export default function StationReport() {
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  // Items this station keeps (PAR above 0). If it cannot be read, every item is listed.
+  // Items this station keeps (PAR above 0) or has in stock, and which are oxygen tanks (Full +
+  // Empty boxes, like a supervisor count). If it cannot be read, every item is listed.
   const kept = useAsync(() => (station
-    ? rpc('station_kept_items', { p_location_id: station }).then((r) => (r?.length ? new Set(r.map((x) => x.item_id)) : null), () => null)
+    ? rpc('station_kept_items', { p_location_id: station }).then((r) => (r?.length
+      ? { set: new Set(r.map((x) => x.item_id)), tanks: new Set(r.filter((x) => x.tank).map((x) => x.item_id)) }
+      : null), () => null)
     : null), `kept-${station}`);
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,13 @@ export default function StationReport() {
 
   const [locations, items] = data.data || [[], []];
   const byRegion = useMemo(() => groupBy(locations, (l) => l.region_name || 'Other'), [locations]);
-  const lines = walkthroughLines(entries).filter((l) => l.count != null).map(({ item_id, count }) => ({ item_id, count }));
+  const tanks = kept.data?.tanks || new Set();
+  // A line has a count, and for a tank maybe an empty number (or only that).
+  const lines = Object.entries(entries)
+    .map(([item_id, e]) => ({ item_id, count: e?.count ?? null, empty: tanks.has(item_id) ? e?.empty ?? null : null }))
+    .filter((l) => l.count != null || l.empty != null)
+    .map(({ item_id, count, empty }) => ({ item_id, count, ...(empty != null ? { empty } : {}) }));
+  const entered = (e) => e?.count != null || e?.empty != null;
   const stationName = locations.find((l) => l.id === station)?.name;
 
   const edit = (itemId, patch) => {
@@ -45,7 +53,7 @@ export default function StationReport() {
   // Numbers belong to one station: switching starts a clean count (asks first if any were typed).
   const changeStation = (id) => {
     if (id === station) return;
-    const typed = Object.values(entries).some((e) => e?.count != null);
+    const typed = Object.values(entries).some(entered);
     if (typed && !window.confirm('Switch station? The numbers you typed will be cleared.')) return;
     setStationId(id);
     setEntries({});
@@ -90,11 +98,11 @@ export default function StationReport() {
     );
   }
 
-  const keptSet = kept.data;
-  const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entries[r.id]?.count != null) : items;
+  const keptSet = kept.data?.set;
+  const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entered(entries[r.id])) : items;
   const keptCount = keptSet ? items.filter((r) => keptSet.has(r.id)).length : items.length;
   const shown = base.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
-    && (!onlyEntered || entries[r.id]?.count != null));
+    && (!onlyEntered || entered(entries[r.id])));
   const grouped = supplyGroups(shown);
   const listOpen = Boolean(search.trim()) || onlyEntered;
 
@@ -115,11 +123,11 @@ export default function StationReport() {
       </label>
 
       {station && <>
-        <p className={lines.length === items.length ? 'small' : 'muted small'} aria-live="polite">
+        <p className={lines.length >= keptCount ? 'small' : 'muted small'} aria-live="polite">
           <strong>{lines.length} of {keptCount}</strong> items counted{lines.length >= keptCount && keptCount > 0 ? ': full count' : ' · type 0 if there are none'}
         </p>
         {keptSet && (
-          <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept here</span></label>
+          <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept or stocked here</span></label>
         )}
         <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I entered</span></label>
         <div className="search-row">
@@ -130,18 +138,29 @@ export default function StationReport() {
         <CategoryList open={listOpen}>
         {grouped.map(([cat, list]) => (
           <CategorySection key={cat} title={cat} group="report-category" open={listOpen} count={list.length}
-            done={list.filter((r) => entries[r.id]?.count != null).length}>
+            done={list.filter((r) => entered(entries[r.id])).length}>
             <ul className="item-list">
               {list.map((r) => {
                 const e = entries[r.id] || {};
                 return (
-                  <li key={r.id} className={e.count != null ? 'item-row on' : 'item-row'}>
+                  <li key={r.id} className={`${entered(e) ? 'item-row on' : 'item-row'}${tanks.has(r.id) ? ' tank-row' : ''}`}>
                     <div className="item-name static">
                       <span>{r.name}</span>
-                      <UnitNote unit={r.unit} />
+                      {!tanks.has(r.id) && <UnitNote unit={r.unit} />}
                     </div>
-                    <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
-                      onChange={(v) => edit(r.id, { count: v })} />
+                    {tanks.has(r.id) ? (
+                      <div className="tank-steppers">
+                        <div className="tank-box"><span>Full</span>
+                          <Stepper allowBlank size="md" value={e.count ?? null} label={`full ${r.name} count`}
+                            onChange={(v) => edit(r.id, { count: v })} /></div>
+                        <div className="tank-box"><span>Empty</span>
+                          <Stepper allowBlank size="md" value={e.empty ?? null} label={`empty ${r.name} count`}
+                            onChange={(v) => edit(r.id, { empty: v })} /></div>
+                      </div>
+                    ) : (
+                      <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
+                        onChange={(v) => edit(r.id, { count: v })} />
+                    )}
                   </li>
                 );
               })}

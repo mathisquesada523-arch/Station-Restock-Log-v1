@@ -3,6 +3,7 @@ import { ArrowRightLeft, MinusCircle, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
+import { groupEntries } from '../../lib/activity.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
@@ -50,7 +51,7 @@ async function loadEvents(filter) {
       .gte('occurred_at', since)
       .order('occurred_at', { ascending: false })
       .order('id', { ascending: false })
-      .limit(200);
+      .limit(500);
     if (filter === 'flagged') q = q.eq('event_type', 'usage').eq('flagged', true);
     else if (filter === 'usage') q = q.eq('event_type', 'usage');
     else if (filter === 'restock') q = q.in('event_type', ['transfer', 'delivery_received']);
@@ -200,7 +201,10 @@ function Activity({ can, hiddenKey }) {
     && (!history || removedIds.has(e.id) === showRemoved)
     && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
       .some((value) => String(value ?? '').toLowerCase().includes(term))), EVENT_SORT, sort);
-  const shown = rows.slice(0, limit);
+  // Default order: an entry of 4+ lines (a big restock) is one row that opens to its lines.
+  const groups = history || sort ? rows.map((e) => ({ key: `event-${e.id}`, lines: [e] })) : groupEntries(rows);
+  const shownGroups = groups.slice(0, limit);
+  const shown = shownGroups.flatMap((g) => g.lines);
   const resetList = () => { setSelected([]); setSelecting(false); setLimit(PAGE_SIZE); };
   const updateHidden = (next) => {
     setHidden(next);
@@ -221,9 +225,70 @@ function Activity({ can, hiddenKey }) {
     resetList();
     setMessage(`${additions.length} entr${additions.length === 1 ? 'y' : 'ies'} moved to History in this browser.`);
   };
+  const renderEvent = (e) => (
+            <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
+              <EventIcon type={e.event_type} />
+              <div className="event-main">
+                {selecting && <label className="check small">
+                  <input type="checkbox" checked={selected.includes(e.id)}
+                    onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, e.id] : ids.filter((id) => id !== e.id))} />
+                  Select {e.item?.name} · {e.location?.name} · {formatDateTime(e.occurred_at)}
+                </label>}
+                <div className="row-title">
+                  <strong>{e.item?.name}</strong>
+                  <span className="event-qty">× {e.quantity}</span>
+                  <Badge>{typeLabel(e)}</Badge>
+                  {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
+                  {e.void && <Badge>Reversed</Badge>}
+                </div>
+                <div className="muted small">
+                  {e.event_type === 'transfer' ? <>{e.from_location?.name} → {e.location?.name}</> : e.location?.name}
+                  {' · '}{formatDateTime(e.occurred_at)}
+                  {' · '}{e.actor ? `${e.actor.display_name}${(e.event_type === 'usage' || /^Added/.test(e.note || '')) && e.actor.badge ? ` (${e.actor.badge})` : ''}` : 'Unknown'}
+                </div>
+                {e.note && <div className="small">Note: {e.note}</div>}
+                {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
+                {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
+              </div>
+              {!selecting && (can('events.void') || can('admin.manage')) && <div className="stack-xs event-actions">
+                {can('events.void') && !e.void && <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>}
+                {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
+              </div>}
+            </li>
+  );
+  const renderGroup = (g) => {
+    const first = g.lines[0];
+    const units = g.lines.reduce((t, l) => t + Number(l.quantity || 0), 0);
+    const flagged = g.lines.filter((l) => l.flagged).length;
+    const label = { add: 'Added', delivery: 'Delivery', 'crew entry': 'Crew entry', restock: 'Restock' }[WHAT(first)];
+    return (
+      <li key={g.key} className={flagged ? 'event event-group flagged' : 'event event-group'}>
+        <EventIcon type={first.event_type} />
+        <details className="event-main">
+          <summary>
+            <span className="row-title">
+              <strong>{label}: {g.lines.length} lines</strong>
+              <span className="event-qty">{units.toLocaleString()} units</span>
+              {flagged > 0 && <Badge kind="warn">{flagged} flagged</Badge>}
+            </span>
+            <span className="muted small">
+              {first.event_type === 'transfer' ? <>{first.from_location?.name} → {first.location?.name}</> : first.location?.name}
+              {' · '}{formatDateTime(first.occurred_at)}
+              {' · '}{first.actor ? first.actor.display_name : 'Unknown'}
+            </span>
+            <span className="muted tiny">Show the {g.lines.length} lines</span>
+          </summary>
+          <ul className="plain-list event-list event-group-lines">{g.lines.map(renderEvent)}</ul>
+        </details>
+        {!selecting && can('admin.manage') && <div className="stack-xs event-actions">
+          <DeleteForGood batchId={first.batch_id} what={WHAT(first)} onDone={afterDelete} onError={setError} />
+        </div>}
+      </li>
+    );
+  };
   return (
     <div className="stack-lg activity-page">
-      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Up to 200 recent entries from the last ${DAYS} days.`}>
+      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Up to 500 recent lines from the last ${DAYS} days.`}>
         <RefreshButton source={events} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
@@ -277,7 +342,7 @@ function Activity({ can, hiddenKey }) {
         </EmptyState>
       )}
       <ul className="plain-list event-list">
-        {shown.map((e) => history ? (
+        {shownGroups.map((g) => [g, g.lines[0]]).map(([g, e]) => history ? (
           <li key={e.id} className="history-row">
             <details>
               <summary>
@@ -304,40 +369,10 @@ function Activity({ can, hiddenKey }) {
               </div>
             </details>
           </li>
-        ) : (
-          <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
-            <EventIcon type={e.event_type} />
-            <div className="event-main">
-              {selecting && <label className="check small">
-                <input type="checkbox" checked={selected.includes(e.id)}
-                  onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, e.id] : ids.filter((id) => id !== e.id))} />
-                Select {e.item?.name} · {e.location?.name} · {formatDateTime(e.occurred_at)}
-              </label>}
-              <div className="row-title">
-                <strong>{e.item?.name}</strong>
-                <span className="event-qty">× {e.quantity}</span>
-                <Badge>{typeLabel(e)}</Badge>
-                {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
-                {e.void && <Badge>Reversed</Badge>}
-              </div>
-              <div className="muted small">
-                {e.event_type === 'transfer' ? <>{e.from_location?.name} → {e.location?.name}</> : e.location?.name}
-                {' · '}{formatDateTime(e.occurred_at)}
-                {' · '}{e.actor ? `${e.actor.display_name}${(e.event_type === 'usage' || /^Added/.test(e.note || '')) && e.actor.badge ? ` (${e.actor.badge})` : ''}` : 'Unknown'}
-              </div>
-              {e.note && <div className="small">Note: {e.note}</div>}
-              {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
-              {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
-            </div>
-            {!selecting && (can('events.void') || can('admin.manage')) && <div className="stack-xs event-actions">
-              {can('events.void') && !e.void && <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>}
-              {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
-            </div>}
-          </li>
-        ))}
+        ) : g.lines.length > 1 ? renderGroup(g) : renderEvent(e))}
       </ul>
-      {shown.length < rows.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + PAGE_SIZE)}>
-        Show more ({shown.length} of {rows.length})
+      {shownGroups.length < groups.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + PAGE_SIZE)}>
+        Show more ({shownGroups.length} of {groups.length})
       </button>}
       </>}
 
