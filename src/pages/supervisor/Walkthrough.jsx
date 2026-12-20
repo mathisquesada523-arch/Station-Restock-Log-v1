@@ -6,7 +6,7 @@ import { useAsync, useItemUnits } from '../../lib/hooks.js';
 import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
-import { groupBy, matchesSearch } from '../../lib/usage.js';
+import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
@@ -189,7 +189,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   const shown = rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || isTyped(entries[r.item_id])));
-  const grouped = groupForCount(shown, spots, groupMode, groupBy);
+  const grouped = groupForCount(shown, spots, groupMode, supplyGroups);
 
   return (
     <div className="stack walkthrough">

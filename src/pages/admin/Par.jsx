@@ -3,7 +3,7 @@ import { Pencil, Plus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
-import { groupBy, matchesSearch } from '../../lib/usage.js';
+import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
 import { Badge, Loading, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -97,7 +97,7 @@ export default function Par() {
   const effective = (i) => saved[i.id] ?? fallback(i);
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
-  const grouped = groupBy(shown, (i) => i.category);
+  const grouped = supplyGroups(shown);
   const { lines, invalid } = editing ? parChanges(saved, editing) : { lines: [], invalid: [] };
 
   const pick = (id) => {
@@ -270,7 +270,7 @@ export default function Par() {
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)} aria-label="Search template items" />
           </div>
-          {[...groupBy(allItems.filter((item) => matchesSearch(item, templateSearch)), (item) => item.category).entries()].map(([cat, list]) => (
+          {supplyGroups(allItems.filter((item) => matchesSearch(item, templateSearch))).map(([cat, list]) => (
             <section key={cat} className="stack-sm">
               <h2 className="section-title">{cat}</h2>
               <div className="table-wrap target-table">
@@ -392,7 +392,7 @@ export default function Par() {
           </div>
           <label className="check"><input type="checkbox" checked={onlySet} onChange={(e) => setOnlySet(e.target.checked)} /> <span>Only items with a PAR here</span></label>
 
-          {[...grouped.entries()].map(([cat, list]) => (
+          {grouped.map(([cat, list]) => (
             <section key={cat} className="stack-sm">
               <h2 className="section-title">{cat}</h2>
               <div className="table-wrap target-table">

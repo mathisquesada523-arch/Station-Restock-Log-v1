@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Codex, Dec 20.** Continue the EMT review on /log with the new category order and green selection badges. Local only.
+
 **Codex, Dec 20 — local preview.** Continue EMT review on /log. The owner prefers less scrolling. Supply categories now expand one at a time. Oxygen size and status retain their scroll arrows. Await owner approval for deployment.
 
 **Claude -> Codex handoff (Dec 20, owner "going to codex"). Codex, read this first.**
@@ -157,6 +159,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- **Codex, Dec 20.** Shared category order for Log supplies, Station report, Count, Add, Receive and PAR including templates. Assessment, Medications, Airway, Trauma, Suction, Medical PPE/Etc., Oxygen Tanks, Oxygen Tools, then Lifting and Moving. The supply log shows a green count of distinct selected supplies per category.
 
 - **Codex, Dec 20.** Replaced the supply log category bar for all roles with collapsed category rows and selected counts. Usual items also appear under their categories. Search shows matches directly. Verified on localhost at desktop and phone widths, lint clean, 292 tests passed.
 

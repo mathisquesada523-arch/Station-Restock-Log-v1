@@ -4,9 +4,9 @@ import { CalendarCheck, ChevronRight, CircleCheck, ClipboardList, Plus, Search, 
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
-import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents } from '../../lib/usage.js';
+import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents, supplyGroups } from '../../lib/usage.js';
 import { formatTime } from '../../lib/time.js';
-import { Loading, Notice, Stepper } from '../../components/ui.jsx';
+import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { bottleNumber } from '../../lib/bottles.js';
@@ -248,7 +248,7 @@ export default function UsageLog({ requireBadge = false }) {
   // ---- step 3: items
   const searching = Boolean(search.trim());
   const visible = searching ? items.filter((i) => matchesSearch(i, search)) : items;
-  const grouped = groupBy(visible, (i) => i.category);
+  const grouped = supplyGroups(visible);
   const { recent } = orderItems(items, recents);
 
   return (
@@ -266,7 +266,7 @@ export default function UsageLog({ requireBadge = false }) {
           <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setSearch('')}><X size={20} aria-hidden /></button>
         )}
       </div>
-      {searching ? [...grouped.entries()].map(([cat, list]) => (
+      {searching ? grouped.map(([cat, list]) => (
         <section key={cat} className="stack-sm">
           <h2 className="section-title">{cat}</h2>
           <ItemList items={list} cart={cart} setQty={setQty} />
@@ -274,7 +274,7 @@ export default function UsageLog({ requireBadge = false }) {
       )) : (
         <div className="supply-categories">
           {recent.length > 0 && <SupplyCategory title="Your usual items" items={recent} cart={cart} setQty={setQty} />}
-          {[...grouped.entries()].map(([cat, list]) => (
+          {grouped.map(([cat, list]) => (
             <SupplyCategory key={cat} title={cat} items={list} cart={cart} setQty={setQty} />
           ))}
         </div>
@@ -339,7 +339,7 @@ function SupplyCategory({ title, items, cart, setQty }) {
     <details name="supply-category">
       <summary>
         <span>{title}</span>
-        {selected > 0 && <span className="small">{selected} selected</span>}
+        {selected > 0 && <Badge kind="ok">{selected} selected</Badge>}
         <ChevronRight size={18} aria-hidden />
       </summary>
       <ItemList items={items} cart={cart} setQty={setQty} />

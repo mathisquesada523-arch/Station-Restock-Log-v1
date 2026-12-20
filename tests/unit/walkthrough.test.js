@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { backToParLines, changedEntries, draftItemCount, emptyTankChanges, groupForCount, walkthroughLines } from '../../src/lib/walkthrough.js';
-import { groupBy } from '../../src/lib/usage.js';
+import { supplyGroups } from '../../src/lib/usage.js';
 
 const rows = [
   { item_id: 'aed', item_name: 'AED', category: 'Assessment' },
@@ -12,11 +12,11 @@ const spots = [{ name: 'Front Closet', item_ids: ['tpod', 'aed', 'missing'] }, {
 
 describe('count grouping', () => {
   test('by category ignores spots', () => {
-    expect(groupForCount(rows, spots, 'category', groupBy).map(([name, list]) => [name, list.length]))
+    expect(groupForCount(rows, spots, 'category', supplyGroups).map(([name, list]) => [name, list.length]))
       .toEqual([['Assessment', 2], ['Trauma', 2]]);
   });
   test('by storage spot keeps shelf order and lists every other item, so nothing is lost', () => {
-    const g = groupForCount(rows, spots, 'spot', groupBy);
+    const g = groupForCount(rows, spots, 'spot', supplyGroups);
     expect(g.map(([name, list]) => [name, list.map((r) => r.item_id)])).toEqual([
       ['Front Closet', ['tpod', 'aed']],
       ['Not in a spot yet · Assessment', ['pads']],
@@ -25,7 +25,7 @@ describe('count grouping', () => {
     expect(g.flatMap(([, list]) => list)).toHaveLength(rows.length);
   });
   test('falls back to categories when there are no spots', () => {
-    expect(groupForCount(rows, [], 'spot', groupBy)[0][0]).toBe('Assessment');
+    expect(groupForCount(rows, [], 'spot', supplyGroups)[0][0]).toBe('Assessment');
   });
 });
 

@@ -5,7 +5,7 @@ import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
-import { groupBy, matchesSearch } from '../../lib/usage.js';
+import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { walkthroughLines } from '../../lib/walkthrough.js';
 import { Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
@@ -74,7 +74,7 @@ export default function StationReport() {
 
   const shown = items.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
     && (!onlyEntered || entries[r.id]?.count != null));
-  const grouped = [...groupBy(shown, (r) => r.category).entries()];
+  const grouped = supplyGroups(shown);
 
   return (
     <div className="stack walkthrough">

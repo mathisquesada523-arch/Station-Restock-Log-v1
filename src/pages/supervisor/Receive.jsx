@@ -4,7 +4,7 @@ import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
-import { groupBy, matchesSearch } from '../../lib/usage.js';
+import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
 import { invoiceRowTotal, parseInvoice } from '../../lib/invoice.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
@@ -50,7 +50,7 @@ export default function Receive() {
     : `${form.cases} boxes × ${form.boxesPerCase} units/box × ${form.eachPerBox} items/unit = ${calc.total}`;
   const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + l.total, 0);
   const matches = rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search));
-  const grouped = groupBy(matches, (r) => r.category || 'Other supplies');
+  const grouped = supplyGroups(matches, 'Other supplies');
 
   const selectItem = (row, entryMode) => {
     setItem(row);
@@ -196,7 +196,7 @@ export default function Receive() {
               onChange={(e) => { setSearch(e.target.value); setDone(null); }} aria-label="Find item" />
           </div>
           {search.trim() && matches.length === 0 && <EmptyState title="No match">Try another word.</EmptyState>}
-          {[...grouped.entries()].map(([name, list]) => {
+          {grouped.map(([name, list]) => {
             const expanded = Boolean(search.trim()) || category === name;
             return <section className="card-list" key={name}>
               <button type="button" className="row-link" aria-expanded={expanded}

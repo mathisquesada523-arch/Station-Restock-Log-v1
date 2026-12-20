@@ -57,6 +57,21 @@ export function cartLines(cart) {
     .map(([item_id, qty]) => ({ item_id, qty }));
 }
 
+const categoryOrder = [
+  'Assessment', 'Medications', 'Airway', 'Trauma', 'Suction',
+  'Medical PPE/Etc.', 'Oxygen Tanks', 'Oxygen Tools', 'Lifting and Moving',
+];
+
+// Keep the catalog's item order within each group and append any new categories.
+export function supplyGroups(rows, fallback) {
+  const groups = groupBy(rows, (row) => row.category || fallback);
+  const rank = (name) => {
+    const index = categoryOrder.indexOf(name);
+    return index < 0 ? categoryOrder.length : index;
+  };
+  return [...groups].sort(([a], [b]) => rank(a) - rank(b));
+}
+
 // Groups rows by a key, keeping first-seen order.
 export function groupBy(rows, keyFn) {
   const out = new Map();

@@ -5,7 +5,7 @@ import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
-import { groupBy, matchesSearch } from '../../lib/usage.js';
+import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { Loading, Notice, PageHeader, Stepper } from '../../components/ui.jsx';
 
@@ -32,7 +32,7 @@ export default function AddItems() {
   const name = locations.find((l) => l.id === id)?.name || 'Station';
   const shownItems = useMemo(() => items.filter((i) => i.category !== TANKS
     && matchesSearch({ name: i.name, category: i.category, pack_note: i.pack_note }, search)), [items, search]);
-  const grouped = useMemo(() => [...groupBy(shownItems, (i) => i.category || 'Other')], [shownItems]);
+  const grouped = useMemo(() => supplyGroups(shownItems, 'Other'), [shownItems]);
   const waiting = asides.filter((a) => a.from_location_id !== id);
   const here = asides.filter((a) => a.from_location_id === id);
 
