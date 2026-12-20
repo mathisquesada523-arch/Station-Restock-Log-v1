@@ -503,6 +503,7 @@ details.card[open] > summary { margin-bottom: 10px; }
   border-top: 1px solid var(--border);
 }
 .submit-bar details.card { padding: 12px 14px; box-shadow: none; }
+.submit-bar .supply-list-panel { padding: 8px 12px; box-shadow: none; max-height: 40dvh; overflow-y: auto; }
 .submit-bar .btn-xl { min-height: var(--tap); }
 .submit-row { display: flex; gap: 8px; }
 .submit-row > .btn-xl { flex: 1; width: auto; min-width: 0; }

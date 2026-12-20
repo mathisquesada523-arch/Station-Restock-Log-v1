@@ -39,7 +39,7 @@ export default function UsageLog({ requireBadge = false }) {
   const [pickingStation, setPickingStation] = useState(requireBadge);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
-  const [usedEarlier, setUsedEarlier] = useState(false);
+  const [showList, setShowList] = useState(false);
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -106,7 +106,6 @@ export default function UsageLog({ requireBadge = false }) {
         p_lines: lines,
         p_client_submission_id: sid,
         p_device_label: deviceLabel(),
-        p_used_earlier: usedEarlier,
       });
       let bottleResult = null;
       if (bottleLines.length) {
@@ -123,7 +122,7 @@ export default function UsageLog({ requireBadge = false }) {
       setCart({});
       setBottles({});
       setSearch('');
-      setUsedEarlier(false);
+      setShowList(false);
       setSubmissionId(null);
     } catch (err) {
       setError(err.message);
@@ -285,13 +284,12 @@ export default function UsageLog({ requireBadge = false }) {
       )}
       {visible.length === 0 && <p className="muted center">No items match “{search}”.</p>}
 
-      <div className="submit-bar">
+      {(lines.length > 0 || error) && <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        {lines.length > 0 && (
-          <details className="card" name="supply-review">
-            <summary>Review selected supplies ({lines.length})</summary>
+        {showList && lines.length > 0 && (
+          <div className="card supply-list-panel">
             <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} />
-          </details>
+          </div>
         )}
         {tankSizes.length > 0 && (
           <details className="card" name="supply-review">
@@ -314,14 +312,17 @@ export default function UsageLog({ requireBadge = false }) {
             </div>
           </details>
         )}
-        <label className="check">
-          <input type="checkbox" checked={usedEarlier} onChange={(e) => { touch(); setUsedEarlier(e.target.checked); }} />
-          <span>Used earlier this shift (logging at end of shift)</span>
-        </label>
-        <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={submit}>
-          {busy ? 'Saving…' : lines.length === 0 ? 'Tap items to add them' : `Submit ${lines.length} item${lines.length === 1 ? '' : 's'} (${totalQty} total)`}
-        </button>
-      </div>
+        <div className="submit-row">
+          {lines.length > 0 && (
+            <button type="button" className="btn note-toggle" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>
+              List ({lines.length})
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={submit}>
+            {busy ? 'Saving…' : `Submit ${totalQty} item${totalQty === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      </div>}
     </div>
   );
 }
