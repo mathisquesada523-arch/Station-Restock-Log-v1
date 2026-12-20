@@ -90,7 +90,8 @@ export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBl
   return (
     <div className={`stepper stepper-${size}`}>
       <button type="button" className="step-btn" aria-label={`Less ${label}`}
-        onClick={() => set(v === null ? min : Math.max(min, v - 1))} disabled={v === null ? false : v <= min}>
+        onClick={() => set(v === null ? min : allowBlank && v <= min ? null : Math.max(min, v - 1))}
+        disabled={allowBlank ? false : v <= min}>
         <Minus size={22} aria-hidden />
       </button>
       <input
