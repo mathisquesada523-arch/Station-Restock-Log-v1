@@ -149,7 +149,11 @@ export default function EomCheck() {
         setDateText(text);
         const now = currentShiftPiece(new Date(), board.timezone);
         const avail = PIECES.filter((p) => (p.kit ? id !== NONE : vehicleId !== NONE));
-        setPieces(avail.some((p) => p.key === now) ? [now] : []);
+        // Pre-tick this shift's piece unless someone already did it this month.
+        const nowPiece = avail.find((p) => p.key === now);
+        const nowDone = nowPiece && board.checks.some((c) => c.piece === now
+          && (nowPiece.kit ? c.kit_id === id : c.vehicle_id === vehicleId));
+        setPieces(nowPiece && !nowDone ? [now] : []);
         setStep(datesDoneFor(vehicleId, id) ? 'progress' : 'dates');
       } else {
         setVehicleId(id);
