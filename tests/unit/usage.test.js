@@ -21,6 +21,11 @@ test('restock suggests only the PAR shortfall not already covered by open reques
     { item_id: 'pads', qty: 4 },
   ]);
 });
+
+test('restock PAR suggestions keep their category so Restock groups them (not all under Other)', () => {
+  const rows = restockNeeds([], [{ item_id: 'pads', item_name: 'Pads', category: 'Trauma', pack_note: 'box of 10', par_set: true, par: 5, on_hand: 1 }]);
+  expect(rows[0]).toMatchObject({ category: 'Trauma', pack_note: 'box of 10', remaining: 4 });
+});
 import { passwordProblem } from '../../src/lib/password.js';
 
 const items = [

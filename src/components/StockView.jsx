@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Search } from 'lucide-react';
 import { matchesSearch, supplyGroups } from '../lib/usage.js';
-import { formatAge, formatDateTime } from '../lib/time.js';
+import { formatAgo, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
 import { query } from '../lib/supabase.js';
 import { useItemUnits, useSort } from '../lib/hooks.js';
@@ -115,7 +115,7 @@ export function WhenBy({ at, by }) {
   return (
     <>
       <span className="info-main">{formatDateTime(at)}</span>
-      <span className="info-sub">{by ? `${by} · ` : ''}{formatAge(at)} ago</span>
+      <span className="info-sub">{by ? `${by} · ` : ''}{formatAgo(at)}</span>
     </>
   );
 }
@@ -124,7 +124,7 @@ export function LastCounted({ at, by, label = 'Last counted' }) {
   if (!at) return <span className="muted">{label}: never</span>;
   return (
     <span>
-      {label}: <strong>{formatDateTime(at)}</strong>{by ? <> by {by}</> : null} <span className="muted">({formatAge(at)} ago)</span>
+      {label}: <strong>{formatDateTime(at)}</strong>{by ? <> by {by}</> : null} <span className="muted">({formatAgo(at)})</span>
     </span>
   );
 }

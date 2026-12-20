@@ -6,7 +6,7 @@ import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
 import { newSubmissionId, readLocal } from '../../lib/device.js';
 import { JOTTED, NEEDS_MODE_KEY } from '../../lib/needs.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
-import { formatAge } from '../../lib/time.js';
+import { formatAgo } from '../../lib/time.js';
 import { defaultSource, restockNeeds, transferLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, Stepper, UnitNote } from '../../components/ui.jsx';
@@ -176,7 +176,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
                   <UnitNote unit={units[n.item_id]} />
                   <span className="muted small">
                     Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''}
-                    {n.need_id ? ` · asked ${formatAge(n.created_at)} ago` : ' · to reach PAR'}
+                    {n.need_id ? ` · asked ${formatAgo(n.created_at)}` : ' · to reach PAR'}
                     {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
                   </span>
                 </div>

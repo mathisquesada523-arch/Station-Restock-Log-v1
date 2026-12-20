@@ -40,6 +40,12 @@ export function formatAge(value, now = new Date()) {
   return `${Math.floor(h / 24)} d`;
 }
 
+// "just now" or "25 min ago" (never "just now ago").
+export function formatAgo(value, now = new Date()) {
+  const age = formatAge(value, now);
+  return !age || age === 'just now' ? age : `${age} ago`;
+}
+
 export function hoursSince(value, now = new Date()) {
   if (!value) return Infinity;
   return (now - new Date(value)) / 3_600_000;

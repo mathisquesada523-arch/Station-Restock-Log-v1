@@ -50,6 +50,8 @@ export function restockNeeds(requests, stock) {
       key: `par-${row.item_id}`,
       item_id: row.item_id,
       item_name: row.item_name,
+      category: row.category,
+      pack_note: row.pack_note,
       remaining,
     }];
   });

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { groupBy } from '../../lib/usage.js';
-import { formatAge, formatDateTime, hoursSince } from '../../lib/time.js';
+import { formatAgo, formatDateTime, hoursSince } from '../../lib/time.js';
 import { Badge, Loading, Notice, PageHeader, Stat, RefreshButton } from '../../components/ui.jsx';
 
 export default function Stations() {
@@ -50,11 +50,11 @@ export default function Stations() {
                     <span>
                       <span className={`dot ${stale(l.last_count_at) ? 'danger' : ''}`} aria-hidden />{' '}
                       {l.last_count_at
-                        ? <>Counted <b>{formatAge(l.last_count_at)} ago</b> by {l.last_count_by_name}</>
+                        ? <>Counted <b>{formatAgo(l.last_count_at)}</b> by {l.last_count_by_name}</>
                         : <b>Never counted</b>}
                     </span>
-                    {l.last_restock_at && <span title={formatDateTime(l.last_restock_at)}>Restocked {formatAge(l.last_restock_at)} ago by {l.last_restock_by_name}</span>}
-                    {l.type === 'hub' && l.last_delivery_at && <span>Delivery {formatAge(l.last_delivery_at)} ago</span>}
+                    {l.last_restock_at && <span title={formatDateTime(l.last_restock_at)}>Restocked {formatAgo(l.last_restock_at)} by {l.last_restock_by_name}</span>}
+                    {l.type === 'hub' && l.last_delivery_at && <span>Delivery {formatAgo(l.last_delivery_at)}</span>}
                   </span>
                   {l.open_needs > 0 && <span className="station-card-foot"><Badge kind="accent">{l.open_needs} open need{l.open_needs === 1 ? '' : 's'}</Badge></span>}
                 </span>
