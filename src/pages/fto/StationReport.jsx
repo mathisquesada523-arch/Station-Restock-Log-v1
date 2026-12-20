@@ -140,7 +140,6 @@ export default function StationReport() {
                     <div className="item-name static">
                       <span>{r.name}</span>
                       <UnitNote unit={r.unit} />
-                      {r.pack_note && <span className="muted small">{r.pack_note}</span>}
                     </div>
                     <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
                       onChange={(v) => edit(r.id, { count: v })} />

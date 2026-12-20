@@ -17,7 +17,8 @@ const STOCK_SORT = {
 };
 
 // Read-only stock table for one location (rows from stock_levels()).
-export default function StockView({ rows, showHistory = true }) {
+// EMTs/FTOs (showPackNotes false) see only "Counted in …" under names, not box notes.
+export default function StockView({ rows, showHistory = true, showPackNotes = true }) {
   const units = useItemUnits(query);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -68,7 +69,7 @@ export default function StockView({ rows, showHistory = true }) {
                         <td>
                           <div>{r.item_name}</div>
                           <UnitNote unit={units[r.item_id]} />
-                          {r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                          {showPackNotes && r.pack_note && <div className="muted small">{r.pack_note}</div>}
                           {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
                         </td>
                         <td className="num strong">{r.on_hand}</td>
