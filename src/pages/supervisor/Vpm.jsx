@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { Modal, PageHeader } from '../../components/ui.jsx';
+import { compareValues } from '../../lib/sort.js';
 import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
 import './vpm.css';
 
@@ -76,7 +77,8 @@ function Board({admin}) {
   };
   const subset = name=>base.filter(v=>(name==='Retired'?!v.active:historical?v.onRoster:v.active) && (!name || cards[name](v)));
   const list = subset(filter);
-  const eligible=all.filter(usable);
+  // Bulk picker in number order (SO-23 before SO-50).
+  const eligible=all.filter(usable).sort((x,y)=>compareValues(x.label,y.label));
   const present=unique(list.map(v=>current(v).region||'Unassigned'));
   const groups=[...regions.filter(r=>present.includes(r)),...present.filter(r=>!regions.includes(r))];
   const done=subset('Checked').length;
@@ -396,7 +398,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
         <label className="field">Optional photo<input type="file" name="picture" accept="image/*"/></label>
       </>}
       {kind==='Damage update' && <>{f('stage','Status',['Acknowledged','Scheduled for repair','Repaired'],true)}{f('note','Note')}</>}
-      {error && <p role="alert" className="due">{error}</p>}
+      {error && !discard && <p role="alert" className="due">{error}</p>}
       {discard?<div className="vp-footer" role="alert">
         <button type="button" className="btn" onClick={()=>askDiscard(false)}>Keep editing</button>
         <button type="button" className="btn btn-danger" onClick={close}>Discard changes</button>
