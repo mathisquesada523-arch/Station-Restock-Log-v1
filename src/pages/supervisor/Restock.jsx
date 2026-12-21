@@ -175,8 +175,9 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
                   <span>{n.item_name}</span>
                   <UnitNote unit={units[n.item_id]} />
                   <span className="muted small">
-                    Needs {n.remaining}{n.filled > 0 ? ` (of ${n.quantity_needed})` : ''}
-                    {n.need_id ? ` · asked ${formatAgo(n.created_at)}` : ' · to reach PAR'}
+                    Needs {n.remaining}
+                    {n.asked > 0 && ` · ${n.par > 0 ? `${n.asked} ` : ''}asked${n.asked_of ? ` (of ${n.asked_of})` : ''} ${formatAgo(n.asked_at)}`}
+                    {n.par > 0 && (n.asked > 0 ? ` + ${n.par} to reach PAR` : ' · to reach PAR')}
                     {n.qty > n.remaining && <strong> · {n.qty - n.remaining} extra</strong>}
                     {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
                   </span>

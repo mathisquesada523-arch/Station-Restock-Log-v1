@@ -2,11 +2,11 @@ import { expect, test } from 'vitest';
 import { bumpRecents, cartLines, clampQty, matchesSearch, orderItems } from '../../src/lib/usage.js';
 import { defaultSource, restockNeeds, transferLines, walkthroughLines } from '../../src/lib/walkthrough.js';
 
-test('restock suggests only the PAR shortfall not already covered by open requests', () => {
+test('restock shows one row per item: asked + the rest of PAR, split again on save', () => {
   const requests = [
-    { need_id: 'first', item_id: 'pads', remaining: 2 },
-    { need_id: 'second', item_id: 'pads', remaining: 1 },
-    { need_id: 'third', item_id: 'masks', remaining: 5 },
+    { need_id: 'second', item_id: 'pads', remaining: 1, created_at: '2026-12-20T10:00:00Z' },
+    { need_id: 'first', item_id: 'pads', remaining: 2, created_at: '2026-12-19T10:00:00Z' },
+    { need_id: 'third', item_id: 'masks', remaining: 5, created_at: '2026-12-19T10:00:00Z' },
   ];
   const stock = [
     { item_id: 'pads', par_set: true, par: 10, on_hand: 3 },
@@ -14,12 +14,19 @@ test('restock suggests only the PAR shortfall not already covered by open reques
     { item_id: 'gloves', par_set: false, par: 0, on_hand: -2 },
   ];
   const rows = restockNeeds(requests, stock);
+  expect(rows.map((r) => [r.item_id, r.asked, r.par, r.remaining])).toEqual([['pads', 3, 4, 7], ['masks', 5, 0, 5]]);
+  expect(rows[0].asked_at).toBe('2026-12-19T10:00:00Z');
   expect(transferLines(rows.map((row) => ({ ...row, qty: row.remaining })))).toEqual([
     { item_id: 'pads', qty: 2, need_id: 'first', expected_remaining: 2 },
     { item_id: 'pads', qty: 1, need_id: 'second', expected_remaining: 1 },
-    { item_id: 'masks', qty: 5, need_id: 'third', expected_remaining: 5 },
     { item_id: 'pads', qty: 4, expected_on_hand: 3 },
+    { item_id: 'masks', qty: 5, need_id: 'third', expected_remaining: 5 },
   ]);
+  // Bringing less fills the oldest request first; the rest stays open.
+  expect(transferLines([{ ...rows[0], qty: 2 }])).toEqual([{ item_id: 'pads', qty: 2, need_id: 'first', expected_remaining: 2 }]);
+  // Bringing more: the extra goes on the PAR line, or on the last request when there is none.
+  expect(transferLines([{ ...rows[0], qty: 9 }]).at(-1)).toEqual({ item_id: 'pads', qty: 6, expected_on_hand: 3 });
+  expect(transferLines([{ ...rows[1], qty: 7 }])).toEqual([{ item_id: 'masks', qty: 7, need_id: 'third', expected_remaining: 5 }]);
 });
 
 test('restock PAR suggestions keep their category so Restock groups them (not all under Other)', () => {

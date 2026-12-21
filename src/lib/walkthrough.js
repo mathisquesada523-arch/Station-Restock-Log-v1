@@ -30,7 +30,7 @@ export function defaultSource(dest, locations) {
 
 // Restock form rows -> record_transfer lines. Rows with qty 0 are skipped (left open).
 export function transferLines(rows) {
-  return rows
+  return rows.flatMap(splitRestock)
     .filter((r) => Number.isInteger(r.qty) && r.qty > 0)
     .map((r) => (r.need_id ? {
       item_id: r.item_id, qty: r.qty, need_id: r.need_id,
@@ -41,28 +41,60 @@ export function transferLines(rows) {
     }));
 }
 
-// Walkthrough requests already cover part or all of the PAR shortfall.
+// One Restock row per item: what was asked (oldest request first) plus what is still short of PAR.
+// The amount brought fills the requests first, then the PAR top-up; anything over goes on the
+// PAR line (or the last request when the item has no PAR line), so every request is still closed.
+export function splitRestock(row) {
+  if (!row.parts) return [row];
+  let left = Number.isInteger(row.qty) ? row.qty : 0;
+  const out = row.parts.map((part) => {
+    const take = Math.min(left, part.remaining);
+    left -= take;
+    return { ...part, qty: take };
+  });
+  if (left > 0 && out.length) out[out.length - 1].qty += left;
+  return out;
+}
+
+// Walkthrough requests already cover part or all of the PAR shortfall: one row per item with
+// asked (open requests) + par (the rest of the PAR shortfall) = remaining.
 export function restockNeeds(requests, stock) {
-  const requested = new Map();
-  for (const row of requests) {
-    requested.set(row.item_id, (requested.get(row.item_id) || 0) + row.remaining);
+  const byItem = new Map();
+  const rowFor = (src) => {
+    if (!byItem.has(src.item_id)) {
+      byItem.set(src.item_id, {
+        key: `item-${src.item_id}`, item_id: src.item_id, item_name: src.item_name,
+        category: src.category, pack_note: src.pack_note, requests: [], par: 0, parPart: null,
+      });
+    }
+    return byItem.get(src.item_id);
+  };
+  for (const req of requests) rowFor(req).requests.push({ ...req, key: req.need_id });
+
+  for (const st of stock) {
+    if (!st.par_set) continue;
+    const asked = byItem.get(st.item_id)?.requests.reduce((sum, r) => sum + r.remaining, 0) || 0;
+    const remaining = st.par - st.on_hand - asked;
+    if (remaining <= 0) continue;
+    const row = rowFor(st);
+    row.par = remaining;
+    row.parPart = { key: `par-${st.item_id}`, item_id: st.item_id, expected_on_hand: st.on_hand, remaining };
   }
 
-  const suggestions = stock.flatMap((row) => {
-    if (!row.par_set) return [];
-    const remaining = row.par - row.on_hand - (requested.get(row.item_id) || 0);
-    if (remaining <= 0) return [];
-    return [{
-      key: `par-${row.item_id}`,
-      expected_on_hand: row.on_hand,
-      item_id: row.item_id,
-      item_name: row.item_name,
-      category: row.category,
-      pack_note: row.pack_note,
-      remaining,
-    }];
+  return [...byItem.values()].map(({ requests: reqs, parPart, ...row }) => {
+    const sorted = [...reqs].sort((x, y) => String(x.created_at || '').localeCompare(String(y.created_at || '')));
+    const asked = sorted.reduce((sum, r) => sum + r.remaining, 0);
+    const one = sorted.length === 1 ? sorted[0] : null;
+    return {
+      ...row,
+      asked,
+      asked_at: sorted[0]?.created_at || null,
+      // "(of 8)" only when one request was partly filled before.
+      asked_of: one && one.filled > 0 ? one.quantity_needed : null,
+      remaining: asked + row.par,
+      parts: [...sorted, ...(parPart ? [parPart] : [])],
+    };
   });
-  return [...requests.map((row) => ({ ...row, key: row.need_id })), ...suggestions];
 }
 
 // Count page grouping. By category: [category, rows]. By storage spot: each spot's rows in
