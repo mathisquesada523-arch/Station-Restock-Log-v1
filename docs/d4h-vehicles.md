@@ -112,3 +112,15 @@ Matches D4H: 66-08, 66-44, ASAP, GATOR, MCRU, TMU-1, TMU-2, SO-20, 21, 25-28, 50
 **Applied on Docker only (owner "go off D4H", Dec 21, direct SQL):** barcodes fixed for SO-67/75/90/91 and filled for SO-52/59/82/87; 66-08/66-44 type QRV; SO-82/87 type Ambulance; SO-81, 83-86 set inactive (not in D4H); SO-23, SO-24 added (QRV, 7354/7355, no station yet). All 50 active vehicles now match D4H barcodes; no shared barcodes left. **Live not changed** (live roster is 40 EOM vehicles; same fixes need owner yes there).
 
 **Shared barcode answered:** in D4H, SO-67 is **7378** and SO-73 is **7368**. The test copy has 7368 on SO-67, so SO-67's barcode is a scan misread (7378 → 7368). D4H also puts SO-67 at Station 23, which matches where VPM shows it now.
+
+## (D) Portable oxygen cylinders (read-only, Dec 21)
+
+Source: D4H Equipment > MCSO MedStar EMS Oxygen > (D) Portable Cylinders, 326 records. Only serial number and manufacturer were read; the "manufacturer" is the bottle type. The D4H Ref is used where the serial has a typo.
+
+- **Steel Tank (30):** D0010, D0012-D0016, D0019-D0022, D0025-D0028, D0030, D0035, D0038, D0046, D0055, D0057-D0060, D0120, D0127, D0128, D0134-D0136, D0138.
+- **No manufacturer (2):** D0009, D0036 (model "Portable D Bottle").
+- **Aluminum Tank:** every other D bottle.
+- **Serial typos:** Ref D0213 has serial "D0123"; Ref D0324 has serial "D0325".
+- **Duplicate records:** old Refs 010954, 010969 and 010970 repeat D0081, D0096 and D0097 (all aluminum).
+- **Not in D4H:** D0182, D0183, D0185.
+- D0123 is "Out of service" in D4H.
