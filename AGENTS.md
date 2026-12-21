@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21, LIVE (owner "lets push this"): migration 1500 `v2_rig_check` applied to `restock-v2` (one transaction via `supabase db query --remote -f`, history row 20261221001500), `rebuild-v2` pushed at `79f4ac9`; test site serves the rig check (index-B-7He0AV.js), `main` 200.** Live vpm_save was exactly the 1300 version before (md5 953eee62...), so the swap only adds Fuel. Fingerprints identical before and after: batches 77, events 1384 (max 1572), PAR 1119, people 21, items 175, bottles 379, moves 0, vehicles 55, kits 26, EOM 0, VPM profiles 55, VPM events 55, config_changes 2602; profiles md5 `5cc5ffbcdb6d54981f3c66fb2c932cf8`, on-hand md5 `f6ed290e1e1c7b60ef0f90e59713444e`, PAR md5 `0732c47f71370a5826e0892510b9d7ec`, bottles md5 `3235b8e5931655f40a31f829da50db59`. Rig lists live: unitized 12, lifting 6, suv 8, sup_units 10, fto_units 4; 0 rig checks; RLS on; anon can submit only. Live /rig loads signed in as 70019 (nothing sent). **Next:** owner and Claude go page by page on the live site again (owner rule: never change real numbers; delete any test rows after).
+
 **Claude, Dec 21 (owner: remove DEF from the QRV check), LOCAL, NOT pushed; migration 1500 edited in place, submit_rig_check re-applied on Docker 5175 only (vpm_profiles md5 unchanged).** SUV/QRV rig check never asks DEF, even on diesel vehicles (`FORMS.suv` in `src/lib/rigcheck.js`; DB `def` asked only when diesel and not SUV). Ambulances unchanged. 357 tests, lint, build OK; SO-20 checked on 5175 (no DEF, nothing saved). **Next:** owner reviews on 5175; live needs migration 1500 (owner yes, fingerprints) before push.
 
 **Claude, Dec 21 (owner: supervisor and FTO units for SUVs), LOCAL, NOT pushed; migration 1500 edited in place, re-applied on Docker 5175 only (vpm_profiles md5 `05e0b482ab2c295d5b2bef534f777733` unchanged; eom_kits untouched).** New admin-editable rig lists `sup_units` (MS101, MS102, MS201, MS202, MS301, MS302, MS401, MS402, MS901, MS902) and `fto_units` (MS110, MS210, MS310, MS410); not added to EOM (owner). SUV/QRV rig check unit picker shows only these, grouped Supervisor units / FTO units; ambulances keep the MS kits (`_rig_unit_label` in the DB, `unitGroups`/`unitAllowed` in `src/lib/rigcheck.js`; a kept unit the vehicle does not offer counts as not picked). Supervisor Reassign offers both. Edit lists has Supervisor units / FTO units boxes (saved in capitals). 357 tests, lint, build OK; SO-20 picker checked on 5175 (nothing saved). **Next:** owner reviews on 5175; live needs migration 1500 (owner yes, fingerprints) before push.
@@ -274,6 +276,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 21, 2026 (live, pushed `79f4ac9`, migration 1500 applied): crew rig check with SUV/QRV form, supervisor Rig checks list.
 - Dec 21, 2026 (local, not pushed): no DEF question on the SUV/QRV rig check.
 - Dec 21, 2026 (local, not pushed): SUV/QRV rig check offers supervisor and FTO units (admin-editable, not in EOM).
 - Dec 21, 2026 (local, not pushed): SUV/QRV short rig check form (equipment list, jump bag PSI, meds).
