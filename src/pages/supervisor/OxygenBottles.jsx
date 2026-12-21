@@ -92,7 +92,7 @@ export default function OxygenBottles() {
                 {summary.rows.map((r) => (
                   <tr key={r.location_id}>
                     <td><button type="button" className="link-btn" onClick={() => setParams(station === r.location_id ? {} : { station: r.location_id })}>{r.name}</button></td>
-                    <td>{r.D.full}</td><td>{r.D.empty || ''}</td><td>{r.M.full || ''}</td><td>{r.M.empty || ''}</td>
+                    <td>{r.D.full || 0}</td><td>{r.D.empty || 0}</td><td>{r.M.full || 0}</td><td>{r.M.empty || 0}</td>
                   </tr>
                 ))}
               </tbody>

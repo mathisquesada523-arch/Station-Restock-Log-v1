@@ -283,6 +283,7 @@ export function InfoRow({ label, children, action }) {
 // main button (children), so the bar stays one row on a phone. Opens on tap, or when a note is typed.
 export function NoteToggle({ value, onChange, label = 'Note', maxLength = 500, children }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   if (!open && !value) {
     return (
       <div className="submit-row">
@@ -293,9 +294,9 @@ export function NoteToggle({ value, onChange, label = 'Note', maxLength = 500, c
   }
   return (
     <>
-      <label className="field small note-field">
+      <label className="field small note-field" htmlFor={id}>
         <span>{label} (optional)</span>
-        <input value={value} maxLength={maxLength} autoFocus={open && !value} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} value={value} maxLength={maxLength} autoFocus={open && !value} onChange={(e) => onChange(e.target.value)} />
       </label>
       {children}
     </>

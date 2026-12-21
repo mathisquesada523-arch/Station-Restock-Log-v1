@@ -300,7 +300,7 @@ export default function UsageLog({ requireBadge = false }) {
                 <div key={size} className="row-wrap">
                   <label className="field small">
                     <span>{size} bottle you took (full)</span>
-                    <input inputMode="numeric" autoComplete="off" value={bottles[size]?.full || ''} placeholder={size === 'D' ? 'e.g. 123' : 'e.g. 7'}
+                    <input inputMode="numeric" autoComplete="off" value={bottles[size]?.full || ''}
                       onChange={(e) => setBottle(size, 'full', e.target.value)} aria-invalid={Boolean(bottles[size]?.full) && !bottleNumber(bottles[size].full, size)} />
                   </label>
                   <label className="field small">

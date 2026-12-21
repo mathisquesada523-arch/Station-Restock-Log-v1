@@ -66,6 +66,10 @@ test('SUVs and QRVs get the short form', () => {
 
 test('vehicles group like the VPM tabs', () => {
   expect(vehicleGroups([qrv, v]).map((g) => g.tab)).toEqual(['Ambulances', 'SUVs']);
+  // Number order inside a tab, whatever order they come in (SO-23 / SO-24 were last).
+  const suv = (label) => ({ ...qrv, id: label, label });
+  const [g] = vehicleGroups([suv('SO-23'), suv('SO-24'), suv('SO-20'), suv('SO-28'), suv('66-08')]);
+  expect(g.list.map((x) => x.label)).toEqual(['66-08', 'SO-20', 'SO-23', 'SO-24', 'SO-28']);
 });
 
 test('SUVs pick supervisor or FTO units; ambulances the MS kits', () => {

@@ -212,7 +212,7 @@ export default function Supplies() {
         </Notice>
       )}
 
-      {searching && !shown.length && <p className="muted" role="status">No items match. Try a different search or show inactive items.</p>}
+      {searching && !shown.length && <p className="muted" role="status">{showInactive ? 'No items match. Try a different search.' : 'No items match. Try a different search or show inactive items.'}</p>}
       <CategoryList open={searching}>
       {categories.map((c) => {
         const all = items.filter((i) => i.category === c.name);
@@ -229,7 +229,7 @@ export default function Supplies() {
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setError(null); setCatDelete({ id: c.id, name: c.name, count: all.length, moveTo: '' }); }}><Trash2 size={16} aria-hidden /> Delete</button>
               </span>}>
             {list.length === 0 ? (
-              <EmptyState title="No items here">{all.length ? 'Only inactive items. Tick "Show inactive items".' : 'Add one, or delete this category.'}</EmptyState>
+              <EmptyState title="No items here">{all.length && !showInactive ? 'Only inactive items. Tick "Show inactive items".' : 'Add one, or delete this category.'}</EmptyState>
             ) : (
               <SupplyPages key={JSON.stringify([search, showInactive, sort])} name={c.name} rows={sortRows(list, ITEM_SORT, sort)}>
                 {page => <div className="table-wrap">

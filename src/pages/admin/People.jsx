@@ -114,6 +114,7 @@ export default function People() {
     if (!window.confirm(`Reset the PIN for ${p.display_name} (${p.badge})? They sign in once with the shared PIN, then create a new 4-digit PIN.`)) return;
     return act(p, async () => {
       await rpc('admin_reset_badge_pin', { p_badge: p.badge });
+      setExpanded(null);
       setMessage(`PIN reset for ${p.display_name}. They sign in once with the shared PIN, then create a new 4-digit PIN.`);
     });
   };
@@ -127,6 +128,7 @@ export default function People() {
         p_position: draft.position || null, p_role: draft.role, p_email: draft.email || null,
       });
       setDraft(null);
+      setExpanded(null);
       setMessage('Roster changes saved.');
       people.reload();
     });

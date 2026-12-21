@@ -45,9 +45,12 @@ export default function StationReport() {
   const [locations, items] = data.data || [[], []];
   const byRegion = useMemo(() => groupBy(locations, (l) => l.region_name || 'Other'), [locations]);
   const tanks = kept.data?.tanks || new Set();
-  // What a box shows: what was typed, else the live on-hand (prev = the live number).
+  // What a box shows: what was typed, else the live on-hand (prev = the live number). An item
+  // with no stock row here has 0 on hand, so it shows 0 (not a blank box). Below zero stays
+  // blank so the FTO types the real number.
+  const liveOf = (id) => (liveMap ? liveMap.get(id) ?? 0 : null);
   const valueOf = (id, typed = entries) => typed[id]
-    ?? (liveMap?.has(id) && liveMap.get(id) >= 0 ? { count: liveMap.get(id), prev: liveMap.get(id) } : {});
+    ?? (liveMap && liveOf(id) >= 0 ? { count: liveOf(id), prev: liveOf(id) } : {});
   // A line has a count (changed from live, or confirmed with Same), and for a tank maybe an empty number.
   const sent = {};
   for (const [item_id, e] of Object.entries(entries)) {
@@ -87,7 +90,7 @@ export default function StationReport() {
       const r = await rpc('submit_fto_report', {
         p_location_id: station, p_lines: lines, p_note: note.trim() || null, p_client_submission_id: sid,
       });
-      setDone({ ...r, name: stationName });
+      setDone({ ...r, name: stationName, noteOnly: lines.length === 0 });
       setEntries({});
       setNote('');
       setSubmissionId(null);
@@ -106,7 +109,7 @@ export default function StationReport() {
     return (
       <div className="stack-lg narrow">
         <Notice kind="ok" title="Submitted">
-          {done.duplicate ? 'This report was already submitted.' : `Thanks, your count for ${done.name} is in.`}
+          {done.duplicate ? 'This report was already submitted.' : `Thanks, your ${done.noteOnly ? 'note' : 'count'} for ${done.name} is in.`}
         </Notice>
         <button type="button" className="btn btn-primary btn-xl" onClick={() => setDone(null)}>Count another station</button>
         {profile?.home_location_id && <Link to="/stock" className="btn btn-xl">My station</Link>}

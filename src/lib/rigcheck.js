@@ -1,5 +1,6 @@
 // Crew rig check (start of every shift). Same rules as submit_rig_check in the database.
 import { fleetTab } from './vpm.js';
+import { compareValues } from './sort.js';
 
 // good = the answer that needs nothing more; the other answer asks what is wrong or missing.
 export const YES_NO = {
@@ -127,7 +128,8 @@ export function rigPayload(vehicle, a) {
 
 // Vehicles grouped like the VPM board tabs.
 export function vehicleGroups(vehicles) {
-  return ['Ambulances', 'SUVs', 'Other'].map((tab) => ({ tab, list: vehicles.filter((v) => fleetTab(v) === tab) }))
+  return ['Ambulances', 'SUVs', 'Other'].map((tab) => ({ tab, list: vehicles.filter((v) => fleetTab(v) === tab)
+    .sort((a, b) => compareValues(a.label, b.label)) }))
     .filter((g) => g.list.length);
 }
 

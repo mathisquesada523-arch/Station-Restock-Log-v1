@@ -18,8 +18,12 @@ const PAIR_KEY = 'restock.eom.pair';
 const NONE = 'none';
 
 async function load() {
-  const [board, locations, items] = await Promise.all([rpc('eom_board', {}), rpc('public_locations'), rpc('public_items')]);
-  return { board, locations, items };
+  // rig_check_form gives each truck's current unit (the last rig check puts it there in VPM).
+  // Only a hint: if it fails, the check works as before.
+  const [board, locations, items, rig] = await Promise.all([rpc('eom_board', {}), rpc('public_locations'), rpc('public_items'),
+    rpc('rig_check_form').catch(() => null)]);
+  const rigUnits = Object.fromEntries((rig?.vehicles || []).filter((v) => v.unit).map((v) => [v.id, v.unit]));
+  return { board, locations, items, rigUnits };
 }
 
 export default function EomCheck() {
@@ -135,7 +139,12 @@ export default function EomCheck() {
     const isKit = step === 'kit';
     const list = isKit ? kits : vehicles;
     // Kit: the one last paired with this truck on this device (None counts too).
-    const suggested = isKit ? (vehicleId && vehicleId !== NONE ? pair.byVehicle?.[vehicleId] : null) : pair.vehicleId;
+    // A unit the rig check put on this truck wins over this device's last pairing.
+    const truck = vehicleId && vehicleId !== NONE ? vehicleId : null;
+    const rigUnit = isKit && truck ? d?.rigUnits?.[truck] : null;
+    const rigKit = rigUnit ? kits.find((k) => k.label?.toUpperCase() === rigUnit.toUpperCase())?.id : null;
+    const suggested = isKit ? (rigKit || (truck ? pair.byVehicle?.[truck] : null)) : pair.vehicleId;
+    const tag = (id) => (id !== suggested ? '' : id === rigKit ? ' On this truck (rig check)' : ' Last time');
     const pick = (id) => {
       if (isKit) {
         if (id === NONE && vehicleId === NONE) {
@@ -197,14 +206,14 @@ export default function EomCheck() {
         {error && <Notice kind="error">{error}</Notice>}
         <div className="station-grid eom-pick">
           <button type="button" className={suggested === NONE ? 'station-btn on' : 'station-btn'} onClick={() => pick(NONE)}>
-            None<span className="small">{isKit ? 'No unitized items' : 'Unitized only'}{suggested === NONE ? ' Last time' : ''}</span>
+            None<span className="small">{isKit ? 'No unitized items' : 'Unitized only'}{tag(NONE)}</span>
           </button>
           {list.map((x) => (
             <button key={x.id} type="button" className={x.id === suggested ? 'station-btn on' : 'station-btn'} onClick={() => pick(x.id)}>
               {x.label}
               <span className="small">
                 {isKit ? (x.home_name || '') : (x.in_service ? '' : 'Out of service')}
-                {x.id === suggested ? ' Last time' : ''}
+                {tag(x.id)}
               </span>
             </button>
           ))}
