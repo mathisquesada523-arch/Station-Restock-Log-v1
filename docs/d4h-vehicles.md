@@ -124,3 +124,10 @@ Source: D4H Equipment > MCSO MedStar EMS Oxygen > (D) Portable Cylinders, 326 re
 - **Duplicate records:** old Refs 010954, 010969 and 010970 repeat D0081, D0096 and D0097 (all aluminum).
 - **Not in D4H:** D0182, D0183, D0185.
 - D0123 is "Out of service" in D4H.
+
+## (M) Main oxygen cylinders (read-only, Dec 21)
+
+Source: D4H (M) Main Cylinders, 53 records (Serial Number = Bottle, Manufacturer = Type).
+- **All 53 are Steel Tank** (M001-M053), matching the app's 53 M bottles.
+- M050-M053 have no serial in D4H; the bottle number comes from the D4H Ref.
+- Out of service in D4H (15): M005, M007, M016, M025, M027-M031, M034, M041, M043, M044, M051, M052.
