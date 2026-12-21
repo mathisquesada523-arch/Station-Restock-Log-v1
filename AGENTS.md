@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21 (crew rig check, PLAN ONLY, owner: don't build yet).** Owner wants a crew rig check (badge, start of every shift) that feeds VPM readings, Friday checks, damage and a supervisor list. Read the ImageTrend Rig Check Form (read-only); owner's new shorter form and open questions in `docs/rig-check-plan.md`. Owner to delete two unsubmitted ImageTrend SO-74 drafts (77586, 77587) themself. **Next:** owner answers the open questions, then approve the build (Docker 5175 first).
+
 **Claude, Dec 21 (save):** nothing half-done. Live test site = `1e1ea05` (Bulk readings sheet by region, VPM opens on Ambulances); notes commits after it are local only. Test copy 5175 is clean (0 VPM events, profiles md5 as before). **Next:** owner sets stations, barcodes and readings on the ambulances (all "Needs setup"), then reviews more VPM pages.
 
 **Claude, Dec 21 (owner: VPM always opens on Ambulances), LIVE (owner "Push"): `rebuild-v2` pushed at `1e1ea05`, test site serves it, `main` 200; front end only.** The board no longer remembers the last tab (`vpm-tab` in localStorage dropped); every visit to VPM starts on Ambulances. Checked on 5175: reload and SUVs > Oxygen > VPM both open Ambulances. 342 tests, lint, build OK. **Next:** owner sets stations/barcodes/readings for the fleet.
