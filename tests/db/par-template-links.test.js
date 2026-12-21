@@ -68,3 +68,38 @@ test('every station setup is confirmed', async () => {
   const { rows } = await db.query('select count(*)::int n from public.locations where unconfirmed');
   expect(rows[0].n).toBe(0);
 });
+
+test('reviewed changes roll back on link failure and support linking without edits', async () => {
+  const admin = await makeUser(db, { badge: '70680', role: 'admin' });
+  const sup = await makeUser(db, { badge: '70681', role: 'supervisor' });
+  const { station, items } = await ids(db);
+  const loc = station[21];
+  const id = items[0].id;
+  const lines = JSON.stringify([{ item_id: id, par: 11 }]);
+  const save = (who, changes, template) => call(db, who, 'admin_save_par_changes', [loc, changes, template]);
+  const template = (await call(db, admin, 'admin_create_par_template', ['Review QA', lines])).value;
+  expect((await save(sup, lines, template)).ok).toBe(false);
+  expect((await save(admin, lines, null)).ok).toBe(true);
+  expect((await save(admin, JSON.stringify([{ item_id: id, par: 49 }]), '00000000-0000-0000-0000-000000000000')).error).toMatch(/template was not found/);
+  expect(await parAt(admin, loc, id)).toBe(11);
+  expect((await save(admin, '[]', template)).value).toMatchObject({ set: 0, cleared: 0 });
+  expect((await db.query('select par_template_id from public.locations where id=$1', [loc])).rows[0].par_template_id).toBe(template);
+  expect(await parAt(admin, loc, id)).toBe(11);
+});
+
+test('PAR excludes pickup-only empties and protects Freehold from station-sourced targets', async () => {
+  const admin = await makeUser(db, { badge: '70682', role: 'admin' });
+  const { station, hub } = await ids(db);
+  const { rows: [tank] } = await db.query('select id, empty_of from public.items where empty_of is not null limit 1');
+  const lines = (id, par) => JSON.stringify([{ item_id: id, par }]);
+  const save = (loc, id, template = null) => call(db, admin, 'admin_save_par_changes', [loc, lines(id, 4), template]);
+  expect((await save(station[21], tank.id)).ok).toBe(false);
+  expect((await save(hub, tank.empty_of)).ok).toBe(false);
+  const template = (await call(db, admin, 'admin_create_par_template', ['Tank QA', lines(tank.empty_of, 4)])).value;
+  expect((await save(station[21], tank.empty_of, template)).ok).toBe(true);
+  expect((await call(db, admin, 'admin_link_par_template', [hub, template])).ok).toBe(true);
+  const before = await parAt(admin, hub, tank.empty_of);
+  expect((await call(db, admin, 'admin_update_par_template', [template, 'Tank QA', lines(tank.empty_of, 8)])).ok).toBe(true);
+  expect(await parAt(admin, hub, tank.empty_of)).toBe(before);
+  expect(await parAt(admin, station[21], tank.empty_of)).toBe(8);
+});

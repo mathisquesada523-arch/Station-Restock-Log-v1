@@ -5,7 +5,8 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
-import { Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
+import SupplyPages from '../../components/SupplyPages.jsx';
+import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
@@ -13,16 +14,10 @@ import BoxCount from '../../components/BoxCount.jsx';
 // edit, delete, and use one on a station (fills its targets; review, then Save).
 // Blank = use the default rule (PAR per ambulance x ambulances, + buffer at a main).
 // 0 = this station does not keep the item.
-// Every item, active or not: templates can hold targets for items that are switched off.
-// hub_only ("Freehold only") needs the Dec 15 database update; without it, nothing is hub only.
-const loadItems = () => {
-  const cols = 'id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active';
-  const load = (extra = '') => query((sb) => sb.from('items').select(cols + extra).order('sort_order').order('name'));
-  return load(', hub_only').catch((err) => {
-    if (!/hub_only.*(does not exist|schema cache)/i.test(err.message)) throw err;
-    return load();
-  });
-};
+// Empty cylinders are a pickup record, not a stock target.
+const loadItems = () => query(sb => sb.from('items')
+  .select('id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
+  .is('empty_of', null).order('sort_order').order('name'));
 
 async function loadBase() {
   const [locations, categories, items, links] = await Promise.all([
@@ -30,7 +25,7 @@ async function loadBase() {
     query((sb) => sb.from('categories').select('name, sort_order').order('sort_order')),
     loadItems(),
     // Which template each station follows (needs the Dec 18 database update; null until then).
-    query((sb) => sb.from('locations').select('id, par_template_id').eq('active', true)).catch(() => null),
+    query((sb) => sb.from('locations').select('id, par_template_id').eq('active', true)),
   ]);
   const catSort = new Map(categories.map((c) => [c.name, c.sort_order]));
   items.sort((a, b) => (catSort.get(a.category) ?? 1e9) - (catSort.get(b.category) ?? 1e9) || a.sort_order - b.sort_order || a.name.localeCompare(b.name));
@@ -48,6 +43,7 @@ export default function Par() {
   const [templateError, setTemplateError] = useState(null);
   const [templateMessage, setTemplateMessage] = useState(null);
   const [locId, setLocId] = useState('');
+  const [review, setReview] = useState(false);
   const [pendingLink, setPendingLink] = useState(null); // template id picked with Use template, linked on Save
   const overrides = useAsync(
     async () => ({
@@ -74,7 +70,7 @@ export default function Par() {
   const templateById = useMemo(() => new Map((templates.data || []).map((t) => [t.id, t])), [templates.data]);
   const followers = (templateIdToFind) => locations.filter((l) => l.par_template_id === templateIdToFind);
   // A station's PAR list: active items, minus Freehold-only ones (Freehold sees those too).
-  const items = useMemo(() => allItems.filter((i) => i.active && (loc?.type === 'hub' || !i.hub_only)), [allItems, loc?.type]);
+  const items = useMemo(() => allItems.filter((i) => i.active && (loc?.type === 'hub' ? !i.supply_location_id : !i.hub_only)), [allItems, loc?.type]);
   const hubDefaults = useAsync(async () => {
     if (loc?.type !== 'hub') return null;
     const stationIds = locations.filter((location) => location.type !== 'hub').map((location) => location.id);
@@ -99,6 +95,13 @@ export default function Par() {
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
   const grouped = supplyGroups(shown);
   const { lines, invalid } = editing ? parChanges(saved, editing) : { lines: [], invalid: [] };
+
+  const linkChange = Boolean(linksReady && pendingLink && pendingLink !== loc?.par_template_id);
+  const canSave = ready && (lines.length > 0 || linkChange) && !invalid.length;
+  const changedTargets = !review ? [] : lines.map(line => {
+    const item = items.find(i => i.id === line.item_id);
+    return { item, before: effective(item), after: line.par ?? fallback(item), reset: line.par === null };
+  });
 
   const pick = (id) => {
     setLocId(id);
@@ -141,11 +144,11 @@ export default function Par() {
     ])));
     const used = items.filter((item) => targets.has(item.id)).length;
     const missing = items.length - used;
-    setPendingLink(template.id);
+    setPendingLink(used ? template.id : null);
     setMessage(`"${template.name}" filled in ${used} of the ${items.length} items at ${loc.name}.`
       + (missing ? ` ${missing} item${missing === 1 ? ' is' : 's are'} not in the template and keep${missing === 1 ? 's' : ''} ${missing === 1 ? 'its' : 'their'} current target (tick "Only items with a PAR here" off to find them).` : '')
-      + ' Change any number you want, then press Save.'
-      + (linksReady ? ` After Save, ${loc.name} follows "${template.name}": editing that template later updates ${loc.name} too.` : ''));
+      + ' Change any number you want, then review the changes.'
+      + (linksReady && used ? ` After Save, ${loc.name} follows "${template.name}": editing that template later updates ${loc.name} too.` : ''));
     setError(null);
   };
 
@@ -177,6 +180,12 @@ export default function Par() {
     const value = parseParInput(raw);
     return value.value === null ? [] : [{ item_id: itemId, par: value.value }];
   }) : [];
+  const originalTargets = new Map((templateById.get(templateDraft?.id)?.lines || []).map(l => [l.item_id, l.par]));
+  const templateChanges = templateDraft?.naming ? allItems.flatMap(item => {
+    const before = originalTargets.get(item.id);
+    const after = num(templateDraft.targets[item.id]) ?? undefined;
+    return before === after ? [] : [{ item, before, after }];
+  }) : [];
   const invalidTemplate = templateDraft && Object.values(templateDraft.targets).some((raw) => !parseParInput(raw).ok);
 
   const updateTemplate = async () => {
@@ -206,17 +215,20 @@ export default function Par() {
   };
 
   const save = async () => {
+    if (!canSave || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await rpc('admin_set_par', { p_location_id: locId, p_lines: lines });
+      const r = await rpc('admin_save_par_changes', {
+        p_location_id: locId, p_lines: lines, p_template_id: linkChange ? pendingLink : null,
+      });
       let linked = '';
-      if (pendingLink && linksReady) {
-        await rpc('admin_link_par_template', { p_location_id: locId, p_template_id: pendingLink });
+      if (linkChange) {
         linked = ` ${loc.name} now follows "${templateById.get(pendingLink)?.name}".`;
         base.reload();
       }
       setMessage(`Saved ${loc.name}: ${r.set} PAR value${r.set === 1 ? '' : 's'} set${r.cleared ? `, ${r.cleared} back to default` : ''}.${linked}`);
+      setReview(false);
       setPendingLink(null);
       setEditing(null);
       overrides.reload();
@@ -264,7 +276,7 @@ export default function Par() {
         {!templateDraft && templateError && <Notice kind="error">{templateError}</Notice>}
         {!templateDraft && templateMessage && <Notice kind="ok">{templateMessage}</Notice>}
         {templateDraft && !templateDraft.naming && <>
-          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. Every item is listed here, including inactive and Freehold-only ones. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
+          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. Includes inactive and Freehold-only supplies. Empty tanks are pickup only. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
@@ -274,25 +286,27 @@ export default function Par() {
           {supplyGroups(allItems.filter((item) => matchesSearch(item, templateSearch))).map(([cat, list]) => (
             <CategorySection key={cat} title={cat} group="template-category" open={Boolean(templateSearch.trim())} count={list.length}
               done={list.filter((i) => (templateDraft.targets[i.id] ?? '') !== '').length} doneLabel="filled">
-              <div className="table-wrap target-table">
-                <table className="table">
-                  <thead><tr>{th('Item', 'item')}{th('Target', 'target', 'num')}</tr></thead>
-                  <tbody>
-                    {sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort).map((item) => (
-                      <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
-                        <td>{item.name}<UnitNote unit={item.unit} /><PackNote note={item.pack_note} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
-                        <td className="num">
-                          <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
-                            aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
-                            onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
-                          <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item, into: 'template' })}
-                            aria-label={`Calculate target from boxes for ${item.name}`}>Use boxes</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SupplyPages key={JSON.stringify([templateSearch, sort])} name={cat} rows={sortRows(list, { item: (i) => i.name, target: (i) => num(templateDraft.targets[i.id]) }, sort)}>
+                {page => <div className="table-wrap target-table">
+                  <table className="table">
+                    <thead><tr>{th('Item', 'item')}{th('Target', 'target', 'num')}</tr></thead>
+                    <tbody>
+                      {page.map((item) => (
+                        <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
+                          <td>{item.name}<UnitNote unit={item.unit} /><PackNote note={item.pack_note} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
+                          <td className="num">
+                            <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
+                              aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
+                              onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
+                            <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item, into: 'template' })}
+                              aria-label={`Calculate target from boxes for ${item.name}`}>Use boxes</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>}
+              </SupplyPages>
             </CategorySection>
           ))}
           </CategoryList>
@@ -312,6 +326,14 @@ export default function Par() {
                 onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} />
             </label>
             <p className="muted small">{editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
+            <div className="supply-review stack-sm">
+              {templateChanges.map(({ item, before, after }) => (
+                <div key={item.id}>{item.name}: {before ?? 'Unset'} &rarr; {after ?? 'Remove target'}</div>
+              ))}
+            </div>
+            {templateDraft.id && followers(templateDraft.id).length > 0 && (
+              <p>Changes also apply to eligible items at {followers(templateDraft.id).map(l => l.name).join(', ')}.</p>
+            )}
             {templateError && <Notice kind="error">{templateError}</Notice>}
             <div className="row-wrap">
               <button className="btn" type="button" disabled={busy} onClick={() => setTemplateDraft({ ...templateDraft, naming: false })}>Back to the list</button>
@@ -342,9 +364,9 @@ export default function Par() {
               <button type="button" className="btn btn-primary" onClick={startEdit} disabled={!ready || Boolean(templateDraft) || busy}><Pencil size={18} aria-hidden /> Edit PAR levels</button>
             ) : (
               <span className="row-wrap">
-                <button type="button" className="btn" onClick={() => { setEditing(null); setPendingLink(null); setError(null); }} disabled={busy}>Cancel</button>
-                <button type="button" className="btn btn-primary" onClick={save} disabled={busy || lines.length === 0 || invalid.length > 0}>
-                  {busy ? 'Saving…' : `Save${lines.length ? ` (${lines.length})` : ''}`}
+                <button type="button" className="btn" onClick={() => { setEditing(null); setPendingLink(null); setError(null); setMessage(null); }} disabled={busy}>Cancel</button>
+                <button type="button" className="btn btn-primary" onClick={() => { setReview(true); setError(null); }} disabled={busy || !canSave}>
+                  {lines.length ? `Review changes (${lines.length})` : linkChange ? 'Review link' : 'Review changes'}
                 </button>
               </span>
             )}
@@ -398,44 +420,64 @@ export default function Par() {
           {grouped.map(([cat, list]) => (
             <CategorySection key={cat} title={cat} group="par-category" open={Boolean(search.trim())} count={list.length}
               done={editing ? list.filter((i) => lines.some((l) => l.item_id === i.id) || invalid.includes(i.id)).length : 0} doneLabel="changed">
-              <div className="table-wrap target-table">
-                <table className="table">
-                  <thead><tr>{th('Item', 'item')}{th(loc.type === 'hub' ? 'All stations' : 'Default target', 'default', 'num')}{th(loc.type === 'hub' ? 'Freehold target' : 'Station target', 'target', 'num')}</tr></thead>
-                  <tbody>
-                    {sortRows(list, {
+              <SupplyPages key={JSON.stringify([locId, search, onlySet, sort])} name={cat} rows={sortRows(list, {
                       item: (i) => i.name,
                       default: (i) => fallback(i),
                       target: (i) => (editing ? num(editing[i.id]) : effective(i)),
-                    }, sort).map((i) => {
-                      const def = fallback(i);
-                      const bad = invalid.includes(i.id);
-                      return (
-                        <tr key={i.id}>
-                          <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={i.pack_note} /></td>
-                          <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
-                          <td className="num">
-                            {editing ? (
-                              <><input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
-                                placeholder={String(def ?? '')}
-                                value={editing[i.id] ?? ''}
-                                onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
-                              <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button></>
-                            ) : saved[i.id] !== undefined ? (
-                              <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
-                            ) : def != null ? <span>{def.toLocaleString()}</span> : <span className="muted">—</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                    }, sort)}>
+                {page => <div className="table-wrap target-table">
+                  <table className="table">
+                    <thead><tr>{th('Item', 'item')}{th(loc.type === 'hub' ? 'All stations' : 'Default target', 'default', 'num')}{th(loc.type === 'hub' ? 'Freehold target' : 'Station target', 'target', 'num')}</tr></thead>
+                    <tbody>
+                      {page.map((i) => {
+                        const def = fallback(i);
+                        const bad = invalid.includes(i.id);
+                        return (
+                          <tr key={i.id}>
+                            <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={i.pack_note} /></td>
+                            <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
+                            <td className="num">
+                              {editing ? (
+                                <><input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
+                                  placeholder={String(def ?? '')}
+                                  value={editing[i.id] ?? ''}
+                                  onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
+                                <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button></>
+                              ) : saved[i.id] !== undefined ? (
+                                <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
+                              ) : def != null ? <span>{def.toLocaleString()}</span> : <span className="muted">—</span>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>}
+              </SupplyPages>
             </CategorySection>
           ))}
           </CategoryList>
           {shown.length === 0 && search.trim() && <EmptyState title="No items match">Nothing matches "{search.trim()}". Check the spelling or try another word.</EmptyState>}
         </>
       )}
+      <Modal open={review} title={`Review PAR for ${loc?.name || ''}`} onClose={() => { if (!busy) setReview(false); }}
+        actions={<>
+          <button type="button" className="btn" disabled={busy} onClick={() => setReview(false)}>Back to editing</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={save}>
+            {busy ? 'Saving...' : lines.length ? 'Save changes' : 'Link template'}
+          </button>
+        </>}>
+        {linkChange && <p>Follow <strong>{templateById.get(pendingLink)?.name}</strong>. Future edits to this template will update this location.</p>}
+        {!lines.length ? <p>No quantities will change.</p> : <>
+          <p>All {lines.length} changes, including items on other pages or hidden by filters.</p>
+          <ul className="supply-review stack-sm">
+            {changedTargets.map(({ item, before, after, reset }) => (
+              <li key={item.id}><strong>{item.name}</strong> {before ?? 'Unset'} &rarr; {after ?? 'Unset'}{reset ? ' (default)' : ''}</li>
+            ))}
+          </ul>
+        </>}
+        {error && <Notice kind="error">{error}</Notice>}
+      </Modal>
       {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} unit={boxItem.item.unit} purpose="target"
         onClose={() => setBoxItem(null)} onApply={(total) => {
           if (boxItem.into === 'template') {

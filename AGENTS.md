@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] SAVE / handoff to Claude. Read CLAUDE-HANDOFF.md first. Owner paused after authorizing the 10 fixes, Docker retest, then v2 migrations and push. Code local, browser retest interrupted on Vendor swap. Rerun full Docker suite, lint and build, finish UI checks, then compare fresh live fingerprints before/after 0900-1200 and deploy rebuild-v2 only. Nothing pushed or migrated live this batch.
+
 [Codex] Admin audit done, wait for owner to request fixes. Docker 5175 only. Oxygen Move text reused as vendor empties, vendor allows non-32 stations and unknown numbers up to save. PAR offers empty tank targets and Freehold station-supplied tanks, cannot link a matching template (Save disabled), Cancel leaves preview message, station targets and template link saved by separate RPCs, edited rows hidden by search, long Trauma list 5907px on phone. Proposed fixes reviewed in chat. No live changes. Migrations 0900/1000/1100 local only. Before deployment verify current pending migrations, obtain approval, compare live snapshots, push rebuild-v2 only.
 
 [Codex] Admin Supplies ten fixes verified on Docker. PAR audit next on orange 5175. Owner is still testing setup, preserve all existing data. Migrations 0900, 1000 and 1100 local only. Get approval and compare fingerprints before/after live migrations, then push rebuild-v2 only with approval.
@@ -215,6 +217,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Local Oxygen task isolation, Station 32 vendor restriction and bottle validation. PAR eligibility, atomic and link-only saves, cancel cleanup, review of hidden edits and shared pagination. Migration 1200 on Docker only. Five targeted PAR tests passed. Full run results unconfirmed. See CLAUDE-HANDOFF.md.
 
 [Codex] Moved FTO reports to /needs/fto-reports, guarded walkthrough.write, old address redirects. Return keeps region and stops. Docker Admin browser audit across Log through PAR, 319 tests passed, lint/build OK. Unlinked disposable PAR template created, edited and removed, 11 comparison hashes matched. Audit trail retained. Stock-changing final actions mostly exercised in fixtures rather than browser. No live changes.
 

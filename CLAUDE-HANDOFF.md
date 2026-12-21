@@ -1,0 +1,30 @@
+# Codex to Claude — Restock, Dec 20, 2026
+
+Mathis paused for save and compact. Read ../PROJECTS.md, AGENTS.md (newest first), git log --oneline -15 and git status. On "back from codex", report status and wait for go. One editor at a time. Leave untracked .claude/ alone. Older CODEX-HANDOFF.md deployment instructions are obsolete.
+
+## Where we stopped
+
+The owner authorized fixing all 10 audit items, retesting on Docker, then applying migrations and pushing everything to the live v2 site with no numbers changed or test data left behind. Work is saved locally on rebuild-v2. No hosted migrations or push during this batch. Live v2 was c73f8bf through 0800. Never push main or touch the legacy Supabase project.
+
+Earlier local commits cover Supervisor safeguards, Oxygen filters, Admin People, Supplies and FTO reports moved into Needs with the old URL redirected. 319 tests passed before the newest edits. The latest work implements the 10 remaining fixes.
+
+- Oxygen BottleMove resets the form per task, asks before discarding entries, fixes vendor to Station 32 and blocks unknown bottles.
+- PAR hides pickup-only empties and filters station-sourced stock at Freehold. New admin_save_par_changes RPC saves targets and template link atomically and allows link-only saves. Template propagation filters ineligible locations. Cancel clears preview messages, review shows changes even under filters, and Supplies and both PAR editors share eight-row pagination.
+- Migration 20261220001200_v2_par_review.sql applied ONLY on local Docker. The five targeted par-template-links tests passed locally including failed-link rollback and matching-value link. The full Docker run, lint and build were started but results could not be retrieved after session interruption. Rerun them.
+
+## Resume testing before deployment
+
+1. See docs/testcopy.md. Only use orange http://127.0.0.1:5175 with local Supabase. Other dev ports can use live data. Owner signs in as Admin 70019 if needed. Never record PINs. Do not reset the Docker snapshot or delete pre-existing test rows.
+2. Run npm.cmd run lint and npm.cmd run build. Full Docker suite from project PowerShell (add Docker resources/bin to PATH if needed):
+```
+docker run --rm --cpus 4 -v "${PWD}/src:/work/src:ro" -v "${PWD}/tests:/work/tests:ro" -v "${PWD}/supabase/migrations:/work/supabase/migrations:ro" -v "${PWD}/package-lock.json:/work/package-lock.json:ro" -v "${PWD}/package.json:/work/package.json:ro" -w /work node:22-alpine sh -c 'npm ci --ignore-scripts --no-fund --no-audit && npm test -- --maxWorkers=4'
+```
+3. Browser paused at /oxygen/move?mode=vendor after dismissing then accepting a switch from Move. Dismiss preserved D0001. Verify accepted switch cleared both fields, fixed Station 32, D9999 disabled, valid bottle enabled, Mark and Move isolated. No submission. Retest desktop and 375px PAR filters, matching-value link, hidden edit review, Cancel, boxes, pagination and template edits. Use isolated fixtures or disposable records only, clean up and compare baseline. No new persistent QA rows created in this batch.
+4. Check for regressions, including sorting and input focus across PAR pages. Confirm no outstanding changes from another editor.
+
+## Hosted deployment still pending
+
+- Verify linked restock-v2 ref jkyelquzbxkfhxqqwnpy. Read-only check found latest live migration v2_fto_report_tanks (0800, hosted version 20261220135638). The hosted timestamps differ from local filenames. Do not replay historical files or use --include-all blindly. A separate temporary workdir with fetched hosted migration history was prepared at C:\Users\mathi\AppData\Local\Temp\3407875c-6141-43c6-b57b-3b4dad7e129a. Re-fetch if stale. No pending files were copied there yet.
+- Compare migration names. Stage only the four new SQL files in order with unique timestamps later than the hosted history, preserving their contents and names after the version. Dry-run the explicit remote Supabase db push with --skip-vault and that isolated workdir. Verify only 0900 supervisor_guards, 1000 people_guards, 1100 supply_save and 1200 par_review are pending. Do not include seeds, vault updates or role changes.
+- Before any live change take fresh read-only row counts and deterministic fingerprints of all app tables, especially batches, stock_events, needs, par_overrides, templates, locations, items, people, EOM, reports, bottles and computed on-hand from _stock_rows(null). No full live baseline taken yet. Compare immediately after migrations and after deployment. Verify grants. Stop on an unexplained difference. Never create test stock on live or erase real data.
+- After verification push only git push origin rebuild-v2. Check https://restock-v2.netlify.app/ serves the new bundle, no old main changes. Record results in AGENTS.md. No credentials or database dumps in Git.

@@ -15,13 +15,18 @@ const MODES = {
 // One screen for the three bottle jobs: move (a trip), mark (what is here) and the vendor swap.
 export default function BottleMove() {
   const [params, setParams] = useSearchParams();
-  const mode = MODES[params.get('mode')] ? params.get('mode') : 'move';
+  const mode = Object.hasOwn(MODES, params.get('mode')) ? params.get('mode') : 'move';
+  const station = params.get('station') || '';
+  return <BottleJob key={`${mode}:${station}`} mode={mode} station={station} setParams={setParams} />;
+}
+
+function BottleJob({ mode, station, setParams }) {
   const data = useAsync(() => Promise.all([rpc('public_locations'), rpc('oxygen_bottles')]), 'bottle-move');
   const [locations, bottles] = data.data || [[], []];
   const byNumber = useMemo(() => new Map(bottles.map((b) => [b.number, b])), [bottles]);
   const oxygenStation = locations.find((l) => l.station_number === 32)?.id || '';
 
-  const [from, setFrom] = useState(params.get('station') || '');
+  const [from, setFrom] = useState(station);
   const [to, setTo] = useState('');
   const [emptiesTo, setEmptiesTo] = useState('');
   const [size, setSize] = useState('D');
@@ -38,13 +43,16 @@ export default function BottleMove() {
   const both = [...a.numbers, ...b.numbers];
   const twice = [...a.twice, ...b.twice, ...a.numbers.filter((n) => b.numbers.includes(n))];
   const bad = [...a.bad, ...b.bad];
-  const vendorAt = mode === 'vendor' ? (from || oxygenStation) : from;
+  const unknown = both.filter(number => !byNumber.has(number));
+  const vendorAt = mode === 'vendor' ? oxygenStation : from;
   const back = emptiesTo || from;
   const name = (id) => locations.find((l) => l.id === id)?.name || 'Station';
 
   let problem = null;
   if (bad.length) problem = `Not a bottle number: ${bad.join(', ')}`;
   else if (twice.length) problem = `Typed twice: ${[...new Set(twice)].join(', ')}`;
+  else if (unknown.length) problem = `Not on the bottle list: ${unknown.join(', ')}`;
+  else if (mode === 'vendor' && !oxygenStation) problem = 'Station 32 is unavailable.';
   else if (mode === 'move' && (!from || !to)) problem = 'Pick both stations.';
   else if (mode === 'move' && from === to) problem = 'From and To are the same station.';
   else if (mode === 'move' && b.numbers.length && back === to) problem = 'Empties go to a different station.';
@@ -52,6 +60,7 @@ export default function BottleMove() {
   else if (both.length === 0) problem = 'Type at least one bottle number.';
 
   const save = async () => {
+    if (busy || problem) return;
     const sid = submissionId || newSubmissionId();
     setSubmissionId(sid);
     setBusy(true);
@@ -137,7 +146,11 @@ export default function BottleMove() {
       <div className="segmented" role="radiogroup" aria-label="What are you doing">
         {Object.entries(MODES).map(([k, m]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? 'seg on' : 'seg'}
-            onClick={() => { touch(); setParams({ mode: k }); }}>{m.title}</button>
+            disabled={busy} onClick={() => {
+              if (mode === k) return;
+              if ((text.a || text.b || note) && !window.confirm('Switch tasks and clear the unsaved bottle entries and note?')) return;
+              setParams({ mode: k });
+            }}>{m.title}</button>
         ))}
       </div>
       <PageHeader eyebrow="Oxygen" title={MODES[mode].title} sub={MODES[mode].sub} />
@@ -169,7 +182,7 @@ export default function BottleMove() {
       )}
       {mode === 'vendor' && (
         <section className="card stack-sm">
-          {stationSelect('Oxygen station', vendorAt, setFrom)}
+          <p>Oxygen station <strong>Station 32</strong></p>
           {box('a', 'Empties going out for fill', a)}
           {box('b', 'Full bottles back from the vendor', b)}
           <p className="muted small">Full bottles back are counted as an oxygen delivery here, so do not also use Receive oxygen for them.</p>
