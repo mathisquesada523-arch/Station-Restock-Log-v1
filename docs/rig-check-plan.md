@@ -32,10 +32,17 @@ Owner: "don't build yet". This is the agreed content so far. Replaces the ImageT
 Dropped from ImageTrend: JSUMC access card, Getac/AED/stair chair/Reeves/backboard/scoop as separate
 questions (now in unitized / lifting groups), airway, bleeding control, Narcan kit, cabinets 1-7 one by one.
 
-## Open questions for owner
-- Unitized items list: same as the EOM "Unitized items" piece (AED, Getac + charger, portable suction +
-  charger, BCON bag, pry bar or axe + halligan, laminated sheet, jump bag, oxygen bag; red bag)?
-- Lifting and moving devices: which (stretcher, stair chair, Reeves, backboard, scoop)?
-- Glucometer controls: typed numbers or pass/fail?
-- O2 levels: PSI typed, or Full / 3/4 / 1/2 / 1/4?
-- On a "No": just flag, or ask what is missing?
+## Owner answers (Dec 21)
+- Unit number: crews are told their vehicle + unit, so a submitted rig check UPDATES VPM: picking SO-50 +
+  MS311 makes MS311 the current unit of SO-50 (VPM current assignment, not the permanent one).
+- Unitized items: same list as the EOM "Unitized items" piece for now; must be editable (admin) any time.
+- Lifting and moving: the devices from the ImageTrend form (stair chair, Reeves, backboard, scoop,
+  immobilization/splinting, stretcher); editable list too.
+- Glucometer control 1 and 2: typed numbers; owner will give the allowed range for each; out of range = error.
+- O2 levels: PSI typed (main, jump bag portable, stretcher portable).
+
+## Still open
+- Glucometer ranges (owner to send).
+- On a "No": just flag for the supervisor, or ask what is missing?
+- Unit already on another vehicle (MS311 was on SO-60): move it off SO-60 automatically, or flag for
+  a supervisor?
