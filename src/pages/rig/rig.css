@@ -11,6 +11,10 @@
 .rig-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .rig-pair > *, .rig-three > * { min-width: 0; }
 .rig-pair input, .rig-three input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Labels that wrap to two lines push their box down: give every label in a row two lines and sit the text at the bottom, so the boxes line up. */
+@media (min-width: 640px) {
+  .rig-three > .field > span:first-child, .rig-pair > .field > span:first-child { min-height: 3em; display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
+}
 .rig-bad input { border-color: var(--danger, #b42318); }
 .rig-err { color: var(--danger, #b42318); }
 .sticky-actions { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));

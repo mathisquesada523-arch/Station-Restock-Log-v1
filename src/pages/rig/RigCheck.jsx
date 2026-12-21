@@ -45,7 +45,7 @@ function Num({ k, a, set }) {
   const bad = outOfRange(k, a[k]);
   return (
     <label className={'field' + (bad ? ' rig-bad' : '')}>
-      <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''} <span className="muted small">{n.unit ? '' : n.min + '-' + n.max}</span></span>
+      <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''}{!n.unit && <span className="muted small">{n.min + '-' + n.max}</span>}</span>
       <input id={k} inputMode="numeric" value={a[k] ?? ''} aria-invalid={bad}
         onChange={(e) => set({ ...a, [k]: e.target.value.replace(/[^\d.]/g, '') })} />
       {bad && <small className="rig-err">Must be {n.min} to {n.max}.</small>}
