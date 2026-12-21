@@ -4,9 +4,9 @@
 //   (the reply asks for it with need_new_pin; the app sends it back as new_pin).
 //   After that only their own PIN works for that badge. An admin can reset it.
 // - 5 wrong tries lock that badge for 15 minutes (public.badge_pins).
-// - A badge already on the roster as supervisor, admin or director keeps that role.
-// - Any other badge signs in with basic FTO access. A new badge gets a roster row
-//   ("Badge 70123") so every action is still recorded under the badge that did it.
+// - A badge on the roster keeps its role (EMT, FTO, supervisor, director, admin); sign-in never changes it.
+// - A badge not on the roster yet signs in as an EMT (owner, Dec 21, 2026): it gets a roster row
+//   ("Badge 70123", EMT) so every action is still recorded under the badge that did it.
 // Replace this with individual email + password sign-ins before real use.
 //
 // Only a SHA-256 hash of the PIN is stored, in the locked table public.test_login
@@ -31,7 +31,6 @@ function reply(status: number, body: unknown) {
 }
 
 const BADGE = /^70\d{3}$/;
-const KEEP_ROLES = ['fto', 'supervisor', 'admin', 'director'];
 const PIN4 = /^\d{4}$/;
 const MAX_TRIES = 5;
 const LOCK_MINUTES = 15;
@@ -151,15 +150,11 @@ Deno.serve(async (req) => {
   if (!person) {
     const { data: added, error: addErr } = await admin
       .from('app_users')
-      .insert({ badge, display_name: `Badge ${badge}`, role: 'fto' })
+      .insert({ badge, display_name: `Badge ${badge}`, role: 'emt' })
       .select('id, role, active, auth_user_id')
       .single();
     if (addErr || !added) return reply(500, { error: 'Could not add this badge. Try again.' });
     person = added;
-  } else if (!KEEP_ROLES.includes(person.role)) {
-    // EMT rows get basic FTO access while testing (EMTs have no sign-in screens otherwise).
-    const { error: upErr } = await admin.from('app_users').update({ role: 'fto' }).eq('id', person.id);
-    if (upErr) return reply(500, { error: 'Could not update this badge. Try again.' });
   }
 
   // 2. Make sure the badge has its own sign-in account, with a fresh random password.

@@ -11,6 +11,7 @@ import {
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
+import { crewBadgeReady } from '../../lib/crewBadge.js';
 
 const DRAFT = 'restock.rig.draft';
 
@@ -151,6 +152,7 @@ export default function RigCheck() {
     setBusy(true); setError(null);
     try {
       const switchWhy = r === 'switch' ? (why === 'Other' ? 'Other: ' + other.trim() : why) : null;
+      await crewBadgeReady(effectiveBadge);
       const res = await rpc('submit_rig_check', {
         p_badge: effectiveBadge, p_vehicle_id: vehicle.id, p_unit: unit, p_answers: rigPayload(vehicle, a),
         p_reason: r, p_switch_reason: switchWhy, p_client_submission_id: subId, p_device_label: deviceLabel(),
@@ -180,6 +182,7 @@ export default function RigCheck() {
     setBusy(true); setError(null);
     let found;
     try {
+      await crewBadgeReady(effectiveBadge);
       found = await rpc('rig_check_conflicts', { p_badge: effectiveBadge, p_vehicle_id: vehicle.id, p_unit: unit });
     } catch (err) {
       setBusy(false);

@@ -12,6 +12,7 @@ import {
   expiryTone, parseMonthText, toMonthInput,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
+import { crewBadgeReady } from '../../lib/crewBadge.js';
 
 const PAIR_KEY = 'restock.eom.pair';
 const NONE = 'none';
@@ -411,6 +412,7 @@ export default function EomCheck() {
     const pieceDates = (pk) => datesPayload(pieceDefs(pk), dateValues);
     const nextIds = { ...ids };
     try {
+      await crewBadgeReady(effectiveBadge);
       let first = true;
       for (const pk of pieces) {
         if (sent[pk]) { first = false; continue; }

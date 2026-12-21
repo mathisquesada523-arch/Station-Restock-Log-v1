@@ -11,6 +11,7 @@ import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
+import { crewBadgeReady } from '../../lib/crewBadge.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -100,6 +101,7 @@ export default function UsageLog({ requireBadge = false }) {
     setBusy(true);
     setError(null);
     try {
+      await crewBadgeReady(badge);
       const r = await rpc('submit_usage', {
         p_badge: badge,
         p_location_id: station.id,
