@@ -45,5 +45,9 @@ describe('fleetTab', () => {
     expect(fleetTab({ info: { type: 'Specialty' } })).toBe('Other');
     expect(fleetTab({ info: { type: 'Ford Transit' } })).toBe('Other');
     expect(fleetTab({ info: {} })).toBe('Other');
+    expect(fleetTab({ label: 'SO-90', info: { type: 'Ford Transit' } })).toBe('Ambulances');
+    expect(fleetTab({ label: 'SO-91', info: { type: 'Ford Transit' } })).toBe('Ambulances');
+    expect(fleetTab({ label: 'TMU-1', info: { type: 'Specialty' } })).toBe('SUVs');
+    expect(fleetTab({ label: 'TMU-2', info: { type: 'Specialty' } })).toBe('Other');
   });
 });

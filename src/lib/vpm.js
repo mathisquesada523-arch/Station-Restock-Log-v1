@@ -37,9 +37,13 @@ export function lower(previous, data) {
   const below = key => data[key] !== '' && data[key] != null && previous[key] != null && Number(data[key]) < Number(previous[key]);
   return below('miles') || below('hours');
 }
-// Board tabs: Ambulance -> Ambulances, QRV/SUV -> SUVs, anything else (TMU, Gator, Transit, no type) -> Other.
+// Board tabs: Ambulance -> Ambulances, QRV/SUV -> SUVs, anything else (TMU-2, Gator, no type) -> Other.
+// Owner (Dec 21): SO-90/SO-91 (Ford Transits) sit with the ambulances, TMU-1 with the SUVs.
 export const FLEET_TABS = ['Ambulances', 'SUVs', 'Other'];
+const TAB_OF = { 'SO-90': 'Ambulances', 'SO-91': 'Ambulances', 'TMU-1': 'SUVs' };
 export function fleetTab(v) {
+  const own = TAB_OF[String(v.label || '').trim().toUpperCase()];
+  if (own) return own;
   const t = String(v.info?.type || '').trim().toUpperCase();
   if (t === 'AMBULANCE') return 'Ambulances';
   if (t === 'QRV' || t === 'SUV') return 'SUVs';
