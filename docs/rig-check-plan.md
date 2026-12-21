@@ -56,6 +56,10 @@ questions (now in unitized / lifting groups), airway, bleeding control, Narcan k
   supervisor reassigned / other); new vehicle + unit become current; old vehicle goes on the supervisor
   list ("crew moved off: reason"). Old vehicle status NOT changed automatically.
 
-## Still open
-- Unit already on another vehicle outside the window (MS311 on SO-60 from yesterday): assume the rig
-  check moves MS311 to SO-50 and clears it from SO-60, shown in VPM history (confirm with owner).
+- Unit already on another vehicle (MS311 on SO-60 from yesterday): owner YES, the rig check moves MS311 to
+  SO-50 and clears it from SO-60; shown in VPM history.
+- Supervisor review (owner): checking crews' rig checks is a supervisor duty. Supervisors get a Rig checks
+  list (per shift, in VPM) with Mark reviewed (who/when, like EOM), the "No" items and problems, and a
+  visible "Reassign unit / vehicle" button on each check to fix a wrong pick (writes VPM history).
+
+## Plan is complete; build only on owner yes, Docker 5175 first.

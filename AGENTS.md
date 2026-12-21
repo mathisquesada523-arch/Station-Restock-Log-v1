@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 21 (crew rig check, PLAN ONLY, owner: don't build yet).** Owner wants a crew rig check (badge, start of every shift) that feeds VPM readings, Friday checks, damage and a supervisor list. Read the ImageTrend Rig Check Form (read-only); owner's new shorter form and open questions in `docs/rig-check-plan.md`. Owner to delete two unsubmitted ImageTrend SO-74 drafts (77586, 77587) themself. **Next:** owner answers the open questions, then approve the build (Docker 5175 first).
+**Claude, Dec 21 (crew rig check, PLAN ONLY, owner: don't build yet).** Owner wants a crew rig check (badge, start of every shift) that feeds VPM readings, Friday checks, damage and a supervisor list. Read the ImageTrend Rig Check Form (read-only); owner's new shorter form and open questions in `docs/rig-check-plan.md`. Owner to delete two unsubmitted ImageTrend SO-74 drafts (77586, 77587) themself. Owner answered all questions (glucometer 87-109 / 215-269, PSI typed, 7-7 shift duplicate prompt, mid-shift switch, unit moves automatically, supervisor review + Reassign button). **Next:** owner says build -> build on Docker 5175 only.
 
 **Claude, Dec 21 (save):** nothing half-done. Live test site = `1e1ea05` (Bulk readings sheet by region, VPM opens on Ambulances); notes commits after it are local only. Test copy 5175 is clean (0 VPM events, profiles md5 as before). **Next:** owner sets stations, barcodes and readings on the ambulances (all "Needs setup"), then reviews more VPM pages.
 
