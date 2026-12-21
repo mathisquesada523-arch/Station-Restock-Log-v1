@@ -1,4 +1,149 @@
-# >>> CODEX: START HERE (Claude -> Codex handoff, Dec 20, 2026, owner "going to codex") <<<
+# >>> CODEX: START HERE (Claude -> Codex handoff, Dec 21, 2026, written early in case Claude's usage runs out) <<<
+
+The owner is still working with Claude for now. This section is written ahead of time so Codex can pick up with no gap if Claude's usage runs out. **When the owner says "back from claude" (or starts you on this), read this whole section first**, then `AGENTS.md` "Next step" (newest entries on top: every change in detail), then `docs/testcopy.md`. If AGENTS.md has newer Claude entries than this section, those win (Claude kept working after writing this).
+
+Your job: **a full system test, every role, every page, every feature, on the local TEST COPY (port 5175).** The owner signs in; you drive and check. Details in section 4.
+
+## 1. Where things stand (Dec 21, 2026)
+
+- Branch `rebuild-v2`. Live test site https://restock-v2.netlify.app/ = app code `cd235a5` (pushed at `fce0792`). Notes-only commits after `fce0792` are local (not pushed; fine).
+- Live DB `restock-v2` (Supabase id `jkyelquzbxkfhxqqwnpy`): every migration **through `20261221002100`** applied, plus Edge Function `pin-login` (new version: never changes a role, new badges become EMT).
+- Local test copy (Docker, port 5175) = same code and same migrations, and its data was reset from a fresh live snapshot today, so it matches live (77 batches, 1384 stock events max id 1572, 1119 PAR, 21 people, 175 items, 55 VPM events, 0 FTO reports / rig checks / EOM checks / bottle moves). Personal test PINs were cleared by the reset.
+- Checks at `cd235a5`: **367 tests pass** (`npm.cmd test`), lint clean, build OK.
+- Nothing is half-done. Working tree clean except the untracked `.claude/` folder (leave it).
+- `main` = legacy app (tag `legacy-v1`). Never touch it; a push to `main` deploys production.
+
+## 2. What Claude built since Codex last worked (Codex handed back at `874cfcb`/`7945f0f`, after the VPM + PAR-under-Supplies release `6da017b`)
+
+All of this is LIVE on the test site. Short list; AGENTS.md has the detail for each.
+
+**VPM (vehicles)**
+- VPM review fixes: search by SO number only ("SO-67" or "67" = SO-67; partial barcodes no longer match, a full barcode typed exactly still does); every region with a match opens while searching; shared barcode needs a tick "Shared barcode · yes, this is SO-67" before Save; clearer dialog titles ("Bulk readings", "Add vehicle", "SO-63 · Drop off at Fleet"); a lower reading makes the reason box required on screen; the red error clears when a field changes; new numbers saved as "SO-67".
+- Board tabs **Ambulances / SUVs / Other** (`fleetTab` in `src/lib/vpm.js`; SO-90/91 are Ambulances, TMU-1 is SUVs). VPM always opens on Ambulances. Search looks across all tabs.
+- **Bulk readings** is a sheet: every vehicle of a tab is a row (last miles/hours/date + Mileage and Engine hours boxes), grouped by region, one region open at a time, Enter moves down, blank rows skipped, "Only entered (N)", "Save N vehicles". Checks run on Save and jump to the problem row (even on another tab).
+- Live fleet set up (owner asked): ambulance types and LOF 450 h, 15 SUVs/specialty vehicles added from D4H, SO-81..87 retired. 48 active / 55 vehicles.
+
+**Oxygen**
+- Oxygen tab: 15 bottles per page, **Type** column (Steel / Aluminum / Not set, from D4H; migration 1400). Admins tap a bottle number to set its type (`set_bottle_type`, logged in config_changes; supervisors refused).
+
+**Rig check (new, crew, migration 1500 + 1900)**
+- Crew tab **Rig check** `/rig` (badge, start of every shift; `src/pages/rig/RigCheck.jsx`, logic `src/lib/rigcheck.js`). Pick vehicle, unit, then the form: Readings (miles, engine hours), Vehicle, Equipment, Oxygen PSI, Glucometer controls, Medications, concerns.
+- Ambulances get the full form. **SUVs/QRVs** (type QRV or SUV, plus TMU-1) get a short form (no radios, no DEF, equipment list `suv`, jump bag O2 PSI only) and their unit picker shows only **Supervisor units** (MS101..MS902) and **FTO units** (MS110, 210, 310, 410).
+- A check makes the unit current on that vehicle in VPM (and takes it off any other vehicle), sends miles/hours to VPM as a reading (counts as that vehicle's daily check), new damage becomes a VPM damage report, No answers and concerns go on the check's problem list.
+- Shift 7a-7p / 7p-7a. Same vehicle/unit/badge again in a shift asks Change / Switching (reason) / Came in early.
+- Glucometer control outside range (87-109 / 215-269) still saves and is flagged for supervisors.
+- **Lower or unusual reading** (lower than last, jump over 1000 mi / 100 h): shows "Check the gauges" + a tick "I checked, the numbers are right"; Save needs the tick; with the tick the reading IS sent to VPM with note "Crew checked and confirmed at rig check: ...". Changing a number clears the tick. Vehicle "Away for repairs" never sends.
+- Supervisors: VPM > **Rig checks** `/vpm/rig-checks` (shift picker, All answers, Mark reviewed, Reassign unit / vehicle). Admins: **Edit lists** (unitized, lifting, SUV equipment, Supervisor units, FTO units).
+
+**Counts only (big change to supervisor counting)**
+- A count always opens at the station's **live on-hand** (last count minus crew use plus restocks). Only changed items are saved; **Same** records a count of the same number. No need boxes, no "Fill needs from PAR", no Jot down needs, no temporary Needs switch, no Edit button. Needs/Restock = PAR minus on-hand. "Set aside extra" only shows when over PAR.
+- Restock: one row per item ("Needs 3 · 2 asked + 1 to reach PAR"), split back into request + PAR lines on save.
+- 7 old live open requests closed with reason "Replaced by on-hand counts" (owner yes).
+- Top bar: Rig check, Log supplies, EOM as matching outlined buttons on the left; FTO My station / Station report set apart; supervisor tabs Needs, Stations, Oxygen, VPM, Activity; admin People, Supplies set apart. Phone labels Rig / Log / EOM | Station / Report.
+
+**FTO Station report**
+- Opens at **live on-hand** for **any station** (migration 1600 `station_live_counts`), with a notice. Each count has a **✓ Same** pill (green when ticked; just a ✓ on a phone). Only changed or Same items are sent. Button "Submit (N items)", done message "Submitted · Thanks, your count for Station X is in." (note-only: "your note for X is in").
+- Lists items kept at the station, items with stock there, and items **below 0** there (migration 2100; box opens blank, 0 clears it).
+- Tanks: Full + Empty boxes.
+
+**EOM**
+- EOM board, check, print and roster list **only ambulances** (VPM type Ambulance, SO-90/91, or no VPM profile; migration 2000 `_eom_is_ambulance`). 33 vehicles live.
+- EOM kit picker suggests the unit the rig check put on that truck ("On this truck (rig check)"), else the device's last pairing.
+
+**Roles and badges (migration 1800 + new `pin-login`)**
+- Owner decision: roles are **EMT, FTO, supervisor, admin** (+ director). Anyone with a roster sign-in role (FTO and up) keeps it. Anyone else who signs in by badge is a plain **EMT** with EMT access only. Later each person gets a real login.
+- Crew screens (Log supplies, Rig check incl. "Already checked" lookup, EOM) call anon `crew_badge_ready` first: a badge 70001-70999 not on the roster is added as an EMT ("Badge 70123"); a roster badge is untouched; a turned-off badge is refused.
+- `pin-login` never changes a role and adds a new badge as EMT. A signed-in EMT lands on Log supplies and sees only Rig check / Log supplies / EOM; staff pages say "Not available for your role".
+
+**Fixes**
+- Activity "Delete for good" works on entries with oxygen bottle numbers (bottles go back where they were) or an EOM replacement (finding stays, loses the link) (migration 1700). Any other foreign-key error reads in plain words.
+- My station for staff shows only their home station.
+- Small polish: one × in search boxes, page width no longer jumps, rig check vehicles in number order, labelled note box, no fake "e.g. 123", 0 instead of blank boxes in FTO report and Oxygen By station, Supplies no-match text, People Actions menu closes after Save / Reset PIN.
+
+## 3. Rules (unchanged, owner's)
+
+- **Number tests only on the test copy (port 5175, orange TEST COPY banner). Never write test data on live** (https://restock-v2.netlify.app/ or the 5173/5174 dev server, which use the live DB).
+- Never change the owner's real numbers. On the test copy anything goes, because `testcopy:reset` restores it.
+- Ask the owner before any push, live DB write, migration, Edge Function deploy, or account/settings change. Batch pushes (push only when the owner says).
+- A fix asked on one page = the same fix everywhere it applies, at each role's level. Say which other places changed.
+- Fix nothing during the test unless the owner says so. **Write findings down** (numbered, in AGENTS.md Next step), then the owner picks what to fix.
+- Plain, short English for the owner. Commit messages start with `[Codex]`. Never write PINs, passwords or keys in Git, notes or output.
+
+## 4. THE TASK: full system test, all roles, on the test copy
+
+The owner wants **everything submitted at every level, then seen at every level, then acted on at every level**. Go role by role in this order. The owner signs in each account in the browser; you never type a PIN unless the owner tells you to (local test PINs are in `docs/testcopy.md`, test copy only).
+
+| Order | Badge | Role | First sign-in |
+|---|---|---|---|
+| 1 | **70018** | regular **EMT** | Not on the roster after the reset. Crew screens without sign-in add it as "Badge 70018" EMT. Signing in: shared test PIN, then the owner creates a personal PIN. Must land as "Badge 70018 · EMT". |
+| 2 | **70999** | Test FTO (home Station 31) | shared test PIN, then personal PIN |
+| 3 | **70998** | Test Supervisor | same |
+| 4 | **70019** | Admin (the owner) | same |
+
+### 4.0 Before starting
+
+1. Docker Desktop running. If the PC restarted: `npx.cmd supabase start -x imgproxy,logflare,vector,realtime,storage-api,mailpit,supavisor`, then `docker start supabase_edge_runtime_restock-app` (sign-in returns 503 without it), then `npm.cmd run dev:test` (http://127.0.0.1:5175). Full how-to: `docs/testcopy.md`.
+2. Check the copy matches section 1 (`docker exec -i supabase_db_restock-app psql -U postgres`). Take a **baseline** of counts: batches, stock_events (count + max id), needs, fto_reports, rig_checks, eom_checks, eom_findings, eom_dates, vpm_events, oxygen_bottle_moves, set_asides, feedback, app_users; plus md5 of oxygen_bottles (number, status, place, type) and vpm_profiles. Write it in AGENTS.md.
+3. Run `npm.cmd test` once (expect 367 pass) so you know the code is sound before clicking.
+4. If your browser cancels `confirm()`/`prompt()` (Claude's pane did), run `window.confirm=()=>true; window.prompt=(m,d)=>d||'Test entry'` on the page before testing buttons that ask.
+5. Check every page at desktop width **and 375px phone width** (no sideways scroll, bars fit).
+
+### 4.1 EMT 70018: submit everything a crew member can
+
+First **without signing in** (badge only), then **signed in** as 70018.
+- **Log supplies** `/log`: badge, Which station? (mains first, Home tag), search (one ×), categories open one at a time, pick items, quantity stepper (try 1.5: stays red, changes nothing), List (N), Submit. Log at two stations. Include an oxygen tank (D and M): bottle numbers asked (taken / empty left), try an unknown number. Note box. Check receipt wording and unit count.
+- **Rig check** `/rig`: an **ambulance** full form (e.g. SO-60 + an MS unit): a No answer (asks what is missing), new damage, a concern, glucometer out of range (saves with flag), a **lower mileage** (warning + "I checked" tick, Save blocked without the tick, changing the number clears the tick). Then an **SUV/QRV** (e.g. SO-20): short form, no DEF, unit picker only Supervisor/FTO units. Then a second check on the same vehicle/unit in the shift: Change / Switching (reason) / Came in early prompt. Save with blanks: jumps to the first missing answer.
+- **EOM** `/eom`: EMT sees only a simple start page (no board). Start a check: vehicle (ambulances only) > Unitized items (rig check unit suggested "On this truck (rig check)") > this month's pieces > Key dates (only if not on file this month; Missing button for registration/inspection; dates typed as 0627 / 627 / 06/27) > pieces: All good / Found something, Replaced from a station (logged as use), Not replaced, Needs a supervisor. Do Jump bag (med dates), Driver side interior (OB kit date), Unitized items (AED pads), an exterior piece.
+- **Feedback**: open and send one (test copy only).
+- Signed in as EMT: top bar shows only Rig check / Log supplies / EOM; type every staff URL from App.jsx (`/stock`, `/report`, `/needs`, `/stations`, `/stations/<id>`, `/oxygen`, `/vpm`, `/vpm/rig-checks`, `/review`, `/needs/fto-reports`, `/eom/roster`, `/eom/print`, `/admin/people`, `/admin/supplies`, `/admin/supplies/par`): each must say "Not available for your role" (or send to sign-in when signed out). Sign out, theme toggle.
+
+### 4.2 FTO 70999: see what the EMT sent, then submit everything an FTO can
+
+- Confirm the FTO cannot see EMT submissions in staff lists (no Activity, no Rig checks list) but **My station** reflects the EMT's crew use at Station 31.
+- **My station** `/stock`: home Station 31, "Your last count", categories, no Last counted / Last restocked.
+- **Station report** `/report`: home preselected; boxes open at live on-hand; change some, ✓ Same others, a below-zero item if any (blank, 0 clears), tanks Full + Empty, a note. Submit. Then: a **full count** of one station, a **partial** at another station (not home), a **note-only** report ("your note for X is in"). Switching station after typing asks and clears.
+- Crew screens as FTO: Log supplies (opens at home 31), Rig check (SUV with FTO unit MS310 etc.), EOM check (crew view only).
+- Staff URLs: all "Not available for your role".
+
+### 4.3 Supervisor 70998: see everything EMT + FTO sent, act on all of it, then submit supervisor work
+
+- **Needs** `/needs`: regions, Freehold load list, station drop-offs; numbers = PAR minus on-hand and reflect the EMT/FTO use. Oxygen "Empty tanks to pick up".
+- **FTO reports** (`/needs/fto-reports`): Waiting shows Sent / Now / PAR, "check" flags, Full vs partial. **Accept** one, **Dismiss** one, **Mark read** the note-only one. Accepted stock = what the FTO sent; Reviewed shows who/when.
+- **Activity** `/review`: every EMT and FTO line (crew logs with badge "Badge 70018", EOM replacements, FTO report counts). Open a grouped entry. **Reverse** one crew line, Undo a count.
+- **Rig checks** `/vpm/rig-checks`: both EMT checks and the FTO check, problems listed (glucometer flag, damage, "Crew checked and confirmed (sent to VPM)"), All answers only show what was asked (SUV form). Mark reviewed. Reassign unit / vehicle on one (unit and reading move, history line).
+- **VPM** `/vpm`: the rig-check readings arrived (daily check counted), damage report there, unit current on the right vehicle. Tabs, search "SO-67" / "67", Bulk readings (enter 2-3 rows incl. a lower one with reason), Reading, Availability, Drop off at Fleet, Transfer, Report damage, Details. Close an edited form: Keep editing / Discard.
+- **EOM** `/eom` full board: the EMT/FTO checks show, Expiring list, Supervisor items (mark the "Needs a supervisor" item Replaced), Mark reviewed, details. Roster `/eom/roster` opens.
+- **Stations** `/stations` and a station page: Count (opens at on-hand, change some, Same, Set aside extra over PAR), Restock (one row per item, save), Oxygen swap, Add (from Set aside / Freehold / Other), Storage spots, Receive delivery at Freehold (cases × boxes × each, invoice paste), Make main is admin only.
+- **Oxygen** `/oxygen`: bottles moved by the EMT log are On a truck / at the station; filters, Type column, history; Move bottles, Mark bottles at a station, Vendor swap at Station 32. Supervisor cannot change a bottle's Type.
+- Admin URLs (`/admin/...`, `/eom/print`): "Not available for your role".
+
+### 4.4 Admin 70019: see everything, act on everything, admin setup
+
+- Everything the supervisor saw, plus: **Activity "Delete for good"** on: a plain crew line, an entry with oxygen bottle numbers (bottles go back, message says how many), an EOM replacement, a grouped restock. Undo/Reverse then Delete.
+- **People**: find "Badge 70018" (EMT, added automatically), edit name/position/home station, Reset PIN (Actions menu closes after), turn a person off then check that badge is refused on the crew screens, turn back on. CSV import: just open, do not import unless the owner says.
+- **Supplies**: add an item, other names/codes, Freehold only, Counted in, move category, Edit order, deactivate, Remove for good; "show inactive" text. **PAR** (`/admin/supplies/par`): station table, Use template, a template edit (then put it back).
+- **Rig check Edit lists**: open all 5 lists; change one entry and put it back.
+- **Oxygen**: set a bottle Type and back to what it was.
+- **EOM**: Print (all, one vehicle), Delete check on a test check.
+- VPM Add vehicle ("so 99" saves as "SO-99"), edit LOF, then retire it.
+- Make main (a region's main station), then put it back.
+
+### 4.5 After each role and at the end
+
+- After each role, write in AGENTS.md: what passed, numbered findings (what, where, steps, expected vs got), and the counts vs baseline.
+- At the end, owner decides: keep the test rows for a look, or `npm.cmd run testcopy:reset` (wipes test rows). To reset from a **fresh** live copy first: `npm.cmd run testcopy:snapshot` fails because `supabase` is not on PATH; run the same command with `npx.cmd supabase db dump --linked --data-only --schema public --use-copy -x public.test_login -x public.badge_pins -x public.submission_guard -x public.config_changes -f supabase/testcopy/live-data.sql` (read-only on live), then `npm.cmd run testcopy:reset`.
+- Then "save": AGENTS.md Next step + Completed fixes, commit `[Codex]`, no push.
+
+## 5. Known open items (do not build without the owner's yes)
+
+- Before real use: delete `pin-login`, drop `test_login`, real email/badge logins with own passwords; import the real EMT roster.
+- VPM "away" places (shops, dealers, builders, take-home) next to stations: not decided.
+- Drop off at Fleet takes no time / readings (owner skipped).
+- Clearing VPM Fuel back to "Not set" does not remove it (vpm_save keeps old keys).
+
+---
+
+# (History) Claude -> Codex handoff, Dec 20, 2026, owner "going to codex"
 
 Claude's usage ran out (94%). The owner asked for a full handoff so Codex can carry on alone. Read this whole section, then `AGENTS.md` "Next step" (newest entries on top: those are the detailed record of every change), then `docs/testcopy.md`. Older sections below this one (Dec 14) are history only.
 
