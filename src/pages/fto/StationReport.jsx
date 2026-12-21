@@ -10,8 +10,9 @@ import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
-// come from PAR minus the count). It goes to the
-// supervisors' "FTO reports" list; stock changes only when a supervisor accepts it.
+// come from PAR minus the count). Every item opens at the station's live on-hand (last count,
+// minus crew use, plus restocks); only numbers changed, or confirmed with Same, are sent.
+// It goes to the supervisors' "FTO reports" list; stock changes only when a supervisor accepts it.
 export default function StationReport() {
   const { profile } = useAuth();
   const data = useAsync(() => Promise.all([rpc('public_locations'), rpc('public_items')]), 'fto-report');
@@ -29,6 +30,13 @@ export default function StationReport() {
       ? { set: new Set(r.map((x) => x.item_id)), tanks: new Set(r.filter((x) => x.tank).map((x) => x.item_id)) }
       : null), () => null)
     : null), `kept-${station}`);
+  // Live on-hand for this station (needs migration 1600; without it the boxes start blank).
+  const [round, setRound] = useState(0);
+  const live = useAsync(() => (station
+    ? rpc('station_live_counts', { p_location_id: station })
+      .then((r) => new Map((r || []).map((x) => [x.item_id, x.on_hand])), () => null)
+    : null), `live-${station}-${round}`);
+  const liveMap = live.data || null;
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -37,24 +45,30 @@ export default function StationReport() {
   const [locations, items] = data.data || [[], []];
   const byRegion = useMemo(() => groupBy(locations, (l) => l.region_name || 'Other'), [locations]);
   const tanks = kept.data?.tanks || new Set();
-  // A line has a count, and for a tank maybe an empty number (or only that).
-  const lines = Object.entries(entries)
-    .map(([item_id, e]) => ({ item_id, count: e?.count ?? null, empty: tanks.has(item_id) ? e?.empty ?? null : null }))
-    .filter((l) => l.count != null || l.empty != null)
-    .map(({ item_id, count, empty }) => ({ item_id, count, ...(empty != null ? { empty } : {}) }));
-  const entered = (e) => e?.count != null || e?.empty != null;
+  // What a box shows: what was typed, else the live on-hand (prev = the live number).
+  const valueOf = (id, typed = entries) => typed[id]
+    ?? (liveMap?.has(id) && liveMap.get(id) >= 0 ? { count: liveMap.get(id), prev: liveMap.get(id) } : {});
+  // A line has a count (changed from live, or confirmed with Same), and for a tank maybe an empty number.
+  const sent = {};
+  for (const [item_id, e] of Object.entries(entries)) {
+    const count = e?.count != null && (e.prev == null || e.count !== e.prev || e.confirm) ? e.count : null;
+    const empty = tanks.has(item_id) ? e?.empty ?? null : null;
+    if (count != null || empty != null) sent[item_id] = { count, empty };
+  }
+  const lines = Object.entries(sent).map(([item_id, { count, empty }]) => ({ item_id, count, ...(empty != null ? { empty } : {}) }));
+  const entered = (id) => Boolean(sent[id]);
   const stationName = locations.find((l) => l.id === station)?.name;
 
   const edit = (itemId, patch) => {
     setSubmissionId(null);
     setError(null);
-    setEntries((e) => ({ ...e, [itemId]: { ...e[itemId], ...patch } }));
+    setEntries((e) => ({ ...e, [itemId]: { ...valueOf(itemId, e), ...patch } }));
   };
 
   // Numbers belong to one station: switching starts a clean count (asks first if any were typed).
   const changeStation = (id) => {
     if (id === station) return;
-    const typed = Object.values(entries).some(entered);
+    const typed = lines.length > 0;
     if (typed && !window.confirm('Switch station? The numbers you typed will be cleared.')) return;
     setStationId(id);
     setEntries({});
@@ -77,6 +91,7 @@ export default function StationReport() {
       setEntries({});
       setNote('');
       setSubmissionId(null);
+      setRound((n) => n + 1);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -100,12 +115,12 @@ export default function StationReport() {
   }
 
   const keptSet = kept.data?.set;
-  const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entered(entries[r.id])) : items;
+  const base = keptSet && !showAll ? items.filter((r) => keptSet.has(r.id) || entered(r.id)) : items;
   const required = keptSet ? items.filter((r) => keptSet.has(r.id)) : items;
   const keptCount = required.length;
-  const covered = countCovered(required, tanks, entries);
+  const covered = countCovered(required, tanks, sent);
   const shown = base.filter((r) => matchesSearch({ name: r.name, category: r.category, pack_note: r.pack_note }, search)
-    && (!onlyEntered || entered(entries[r.id])));
+    && (!onlyEntered || entered(r.id)));
   const grouped = supplyGroups(shown);
   const listOpen = Boolean(search.trim()) || onlyEntered;
 
@@ -126,8 +141,13 @@ export default function StationReport() {
       </label>
 
       {station && <>
+        {liveMap && liveMap.size > 0 && (
+          <Notice kind="info" title="These are live counts">
+            Each box shows what should be on {stationName || 'this station'}'s shelf now (last count, minus crew use, plus restocks). As you count, change any number that is off. Counted the same number? Tap Same. Only changed or Same items are sent.
+          </Notice>
+        )}
         <p className={covered === keptCount ? 'small' : 'muted small'} aria-live="polite">
-          <strong>{covered} of {keptCount}</strong> items counted{covered === keptCount && keptCount > 0 ? ': full count' : ' · enter both tank counts, using 0 for none'}
+          <strong>{covered} of {keptCount}</strong> items checked{covered === keptCount && keptCount > 0 ? ': full count' : ' · enter both tank counts, using 0 for none'}
         </p>
         {keptSet && (
           <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> <span>Show all items ({items.length}), not only the {keptCount} kept or stocked here</span></label>
@@ -141,28 +161,39 @@ export default function StationReport() {
         <CategoryList open={listOpen}>
         {grouped.map(([cat, list]) => (
           <CategorySection key={cat} title={cat} group="report-category" open={listOpen} count={list.length}
-            done={list.filter((r) => entered(entries[r.id])).length}>
+            done={list.filter((r) => entered(r.id)).length}>
             <ul className="item-list">
               {list.map((r) => {
-                const e = entries[r.id] || {};
+                const e = valueOf(r.id);
+                const same = e.prev != null && e.count === e.prev;
                 return (
-                  <li key={r.id} className={`${entered(e) ? 'item-row on' : 'item-row'}${tanks.has(r.id) ? ' tank-row' : ''}`}>
+                  <li key={r.id} className={`${entered(r.id) ? 'item-row on' : 'item-row'}${tanks.has(r.id) ? ' tank-row' : ''}`}>
                     <div className="item-name static">
-                      <span>{r.name}</span>
+                      <span>{r.name}
+                        {e.prev != null && e.count != null && e.count !== e.prev && <span className="muted small"> · changed (was {e.prev})</span>}
+                        {same && e.confirm && <span className="muted small"> · counted, same</span>}
+                      </span>
                       {!tanks.has(r.id) && <UnitNote unit={r.unit} />}
+                      {same && !e.confirm && (
+                        <button type="button" className="link-btn small" onClick={() => edit(r.id, { confirm: true })}
+                          aria-label={`${r.name}: counted the same number`}>Same</button>
+                      )}
+                      {same && e.confirm && (
+                        <button type="button" className="link-btn small" onClick={() => edit(r.id, { confirm: undefined })}>Undo same</button>
+                      )}
                     </div>
                     {tanks.has(r.id) ? (
                       <div className="tank-steppers">
                         <div className="tank-box"><span>Full</span>
                           <Stepper allowBlank size="md" value={e.count ?? null} label={`full ${r.name} count`}
-                            onChange={(v) => edit(r.id, { count: v })} /></div>
+                            onChange={(v) => edit(r.id, { count: v, confirm: undefined })} /></div>
                         <div className="tank-box"><span>Empty</span>
                           <Stepper allowBlank size="md" value={e.empty ?? null} label={`empty ${r.name} count`}
                             onChange={(v) => edit(r.id, { empty: v })} /></div>
                       </div>
                     ) : (
                       <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
-                        onChange={(v) => edit(r.id, { count: v })} />
+                        onChange={(v) => edit(r.id, { count: v, confirm: undefined })} />
                     )}
                   </li>
                 );

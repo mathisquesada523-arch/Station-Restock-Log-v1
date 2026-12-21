@@ -102,3 +102,23 @@ describe('station_kept_items', () => {
     expect(await onHand(tank.empty_id)).toBe(1);
   });
 });
+
+// Owner, Dec 21, 2026: the Station report opens at live on-hand for any station.
+describe('station_live_counts', () => {
+  test('an FTO reads live on-hand at a station that is not home; EMTs and the hub are refused', async () => {
+    const st = L.station[31];
+    const item = L.items[3].id;
+    await db.query('insert into public.par_overrides (location_id, item_id, par) values ($1, $2, 6) on conflict (location_id, item_id) do update set par = 6', [st, item]);
+    const c = await call(db, sup, 'record_walkthrough', [st, JSON.stringify([{ item_id: item, count: 7, source: 'entered' }]), true, sid(), null]);
+    expect(c.ok, c.error).toBe(true);
+    const r = await as(db, fto, 'select item_id, on_hand from public.station_live_counts($1)', [st]);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.rows.find((x) => x.item_id === item)?.on_hand).toBe(7);
+    const kept = await as(db, fto, 'select item_id from public.station_kept_items($1)', [st]);
+    expect(r.rows).toHaveLength(kept.rows.length);
+    expect((await as(db, emt, 'select * from public.station_live_counts($1)', [st])).ok).toBe(false);
+    const hub = (await db.query(`select id from public.locations where type = 'hub'`)).rows[0].id;
+    expect((await as(db, fto, 'select * from public.station_live_counts($1)', [hub])).ok).toBe(false);
+    expect((await db.query(`select has_function_privilege('anon', 'public.station_live_counts(uuid)', 'execute') ok`)).rows[0].ok).toBe(false);
+  });
+});
