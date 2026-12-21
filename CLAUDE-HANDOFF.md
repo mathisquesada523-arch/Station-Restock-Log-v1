@@ -1,3 +1,5 @@
+[Codex] VPM dashboard simplified locally. Owner reviewing orange Docker /vpm. Four LOF/readiness cards, tap daily progress for unchecked, Filters for date, station, region and all statuses, one region open. No deployment. Scan review still pending.
+
 [Codex] VPM ready for Mathis to review at http://127.0.0.1:5175/vpm on orange Docker only. Codex remains editor until explicit switch. See docs/VPM-PLAN.md. Local PAR under Supplies retained. SQL 1300 applied manually to Docker only, no migration history entry. Do not reset or replay it. No push or hosted writes authorized. Live last verified 3804952 through 1200.
 
 [Codex] Built supervisor/admin VPM including dashboard, readings, LOF, Friday checks, movement, damage and private JPEG access. Docker 329 tests passed, lint/build clean. Chrome 375/1100 fixture sessions with local SQL and rolled-back saves for both roles. Existing 31 table fingerprints preserved excluding 13 intentional roster additions. 46 scan baselines, 7 unmatched existing vehicles, zero VPM events after QA. Review scan flags before operational use. No seed or photos in Git.

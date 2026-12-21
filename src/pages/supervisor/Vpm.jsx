@@ -1,3 +1,4 @@
+import { ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -45,7 +46,7 @@ function Board({admin}) {
   if (!data) return <p>{error || 'Loading fleet…'}</p>;
   const day = date || data.today;
   const all = data.vehicles || [];
-  const active = all.filter(v=>v.active);
+
   const base = all.filter(v=>matches(v,search) && (!area.region || current(v).region===area.region)
     && (!area.station || current(v).station===area.station));
   const cards = {
@@ -64,36 +65,50 @@ function Board({admin}) {
   };
   const subset = name=>base.filter(v=>(name==='Retired'?!v.active:v.active) && (!name || cards[name](v)));
   const list = subset(filter);
-  const groups = unique(list.map(v=>current(v).region || 'Unassigned'));
+  const present=unique(list.map(v=>current(v).region||'Unassigned'));
+  const groups=[...regions.filter(r=>present.includes(r)),...present.filter(r=>!regions.includes(r))];
+  const done=subset('Checked').length;
+  const remaining=subset('Unchecked').length;
+  const selected=[area.region,area.station && 'Station '+area.station,filter,date].filter(Boolean);
+  const quick=['LOF due','Due soon','Open LOF','OOS'];
+  const toggle=name=>setFilter(filter===name?'':name);
   const f = fields(area,setArea);
   function launch(kind,v){setNotice('');open({kind,v});}
   return <div className="vpm stack">
-    <PageHeader title="Vehicle Preventative Maintenance" eyebrow="VPM">
-      <button className="btn" onClick={reload}>{refreshing?'Updating…':'Refresh'}</button>
+    <PageHeader title="Vehicle maintenance">
+      <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
       <button className="btn btn-primary" disabled={!list.length||filter==='Retired'} onClick={()=>launch('Bulk',list)}>Bulk readings</button>
     </PageHeader>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="vp-toolbar">
-      <label className="field">Find vehicle<input type="search" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-      {f('region','Region',unique(active.map(v=>current(v).region)))}
-      {f('station','Station',unique(active.map(v=>current(v).station)))}
-      <button className="btn" onClick={()=>{setArea({});setSearch('');setFilter('');setDate('');}}>Clear</button>
+      <label className="field"><input type="search" aria-label="Find vehicle" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <button className="btn" aria-expanded={more} onClick={()=>setMore(!more)}><SlidersHorizontal size={16}/>Filters</button>
     </div>
-    <div className="vp-summary">{['LOF due','Due soon','Open LOF','OOS','Unchecked','Review','In service','Reserve','Check when back','Extinguisher','Checked','Retired'].map((name,index)=><button className={index>=6 && !more?'vp-extra':''} key={name} aria-pressed={filter===name}
-      onClick={()=>setFilter(filter===name?'':name)}><strong className={name==='LOF due'?'due':''}>{subset(name).length}</strong>{name}</button>)}</div>
-    <button className="link-btn vp-more" aria-expanded={more} onClick={()=>setMore(!more)}>{more?'Fewer filters':'More filters'}</button>
-    <div className="vp-progress">
-      <div><strong>{friday(day)?'Friday fleet check':'Daily checks'} · {subset('Checked').length} of {subset('Checked').length+subset('Unchecked').length}</strong>
-      <p className="muted small">Checks by Eastern date · Away vehicles excused</p></div>
-      <label className="field"><input type="date" aria-label="Checklist date" value={day} max={data.today} onChange={e=>setDate(e.target.value)}/></label>
-    </div>
-    <strong>{filter || 'Fleet'} · {list.length} vehicles {filter && <button className="link-btn" onClick={()=>setFilter('')}>Show all</button>}</strong>
+    {more && <div className="vp-filters">
+      {f('region','Region',unique(all.map(v=>current(v).region)))}
+      {f('station','Station',unique(all.map(v=>current(v).station)))}
+      <label className="field">Show<select value={filter} onChange={e=>setFilter(e.target.value)}>
+        <option value="">All vehicles</option>
+        {Object.keys(cards).map(name=><option key={name} value={name}>{name} ({subset(name).length})</option>)}
+      </select></label>
+      <label className="field">Checklist date<input type="date" value={day} max={data.today} onChange={e=>setDate(e.target.value===data.today?'':e.target.value)}/></label>
+    </div>}
+    {(selected.length>0 || search) && <div className="vp-line"><span>{selected.join(' · ')}</span>
+      <button className="link-btn" onClick={()=>{setArea({});setSearch('');setFilter('');setDate('');}}>Clear all</button></div>}
+    <div className="vp-summary">{quick.map(name=><button key={name} aria-pressed={filter===name}
+      onClick={()=>toggle(name)}><strong className={name==='LOF due' && subset(name).length?'due':''}>{subset(name).length}</strong>{name==='Open LOF'?'LOF tickets':name}</button>)}</div>
+    <button className="vp-progress" aria-pressed={filter==='Unchecked'} onClick={()=>toggle('Unchecked')}>
+      <span className="vp-line"><strong>{friday(day)?'Friday fleet check':'Daily checks'} · {done}/{done+remaining}</strong>
+      <span>{remaining} left <ChevronRight size={16}/></span></span>
+      <progress aria-label="Checks completed" value={done} max={done+remaining||1}/>
+    </button>
+    <strong>Fleet · {list.length} {list.length===1?'vehicle':'vehicles'}</strong>
     {!list.length && <p>No vehicles match.</p>}
     {groups.map(group=>{
       const rows=list.filter(v=>(current(v).region||'Unassigned')===group);
-      return <details className="vp-group" key={group+filter+search} open={Boolean(search||filter||area.region)}>
-        <summary>{group} · {rows.length}</summary>
+      return <details className="vp-group" name="vpm-region" key={[group,filter,search,area.region,area.station].join()} open={groups.length===1 || list.length<=8 && groups[0]===group}>
+        <summary><ChevronRight size={17}/>{group}<span>{rows.length}</span></summary>
         {rows.map(v=>{
           const [tone,text]=service(v);
           const r=reading(v);
@@ -130,13 +145,13 @@ function Details({v,admin,launch}) {
     <strong>{status(v)} · {place(current(v))}</strong>
     <p>Permanent · {place(i)}</p>
     <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
-    {i.scan && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
+    {i.scan && v.latest && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
     <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
     {i.review && <p className="soon">Review · {i.review}</p>}
     <div className="vp-grid">{actions.map(k=><button type="button" className="btn" key={k} onClick={()=>launch(k,v)}>
       {({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k}</button>)}</div>
     <details><summary>Vehicle profile</summary>
-      {['barcode','type','height','manufacturer','extinguisher','expires','basis','interval','warning'].map(key=><p key={key}>{key} · {i[key]||'—'}</p>)}
+      {['barcode','type','height','manufacturer','extinguisher','expires','basis','interval','warning'].map(key=><p key={key}>{key} · {i[key]??'—'}</p>)}
     </details>
     {error && <p role="alert">{error}</p>}
     <strong>Damage history</strong>
