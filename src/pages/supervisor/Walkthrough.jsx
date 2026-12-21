@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemUnits } from '../../lib/hooks.js';
@@ -8,24 +8,20 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { asideLines, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
+import { asideLines, asideQty, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
-// A station walkthrough: enter on-hand counts and/or what the station needs.
-// Counts SET stock (they never add). Needs don't change stock; they feed the Needs list.
+// A station count: every item opens at its live on-hand (last count, minus crew use, plus
+// restocks). Change only what you counted and Save: only changed (or confirmed) items are
+// recorded. Counts SET stock (they never add). Needs come from PAR minus on-hand only.
 export default function Walkthrough() {
   const { id } = useParams();
   const { session } = useAuth();
-  const [params] = useSearchParams();
-  const key = countDraftKey(session?.user?.id, id, params.get('mode') === 'need');
-  // ?continue=1 (station page > Edit > Yes), or an unfinished Edit kept on this device:
-  // every item opens filled with what should be there now, so only differences are typed.
-  const cont = params.get('continue') === '1' || Boolean(key && readLocal(key, null)?.edit);
+  const key = countDraftKey(session?.user?.id, id);
   const last = useAsync(async () => {
-    if (!cont) return null;
     const [events, rows] = await Promise.all([
       query((sb) => sb.from('stock_events')
         .select('item_id, quantity, recorded_at, expiry_date, is_void, event_type')
@@ -35,18 +31,15 @@ export default function Walkthrough() {
     ]);
     const lastCount = lastCountEntries(events);
     return { at: lastCount.at, entries: onHandEntries(rows, lastCount) };
-  }, `last-count-${id}-${cont}`);
-  if (cont && last.loading && !last.data) return <Loading />;
-  if (cont && last.error) return <Notice kind="error">{last.error}</Notice>;
-  return <CountWalkthrough key={`${key ?? id}-${cont}`} id={id} draftKey={key} prefill={last.data} />;
+  }, `last-count-${id}`);
+  if (last.loading && !last.data) return <Loading />;
+  if (last.error) return <Notice kind="error">{last.error}</Notice>;
+  return <CountWalkthrough key={key ?? id} id={id} draftKey={key} prefill={last.data} />;
 }
 
 function CountWalkthrough({ id, draftKey, prefill }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  // ?mode=need = "Jot down needs": a quick list of what the station needs, no counting.
-  const [params] = useSearchParams();
-  const jot = params.get('mode') === 'need';
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
   const units = useItemUnits(query);
   const rows = useMemo(() => naturalByGroup(stock.data || [], (r) => r.category, (r) => r.item_name), [stock.data]);
@@ -61,18 +54,13 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   const [groupMode, setGroupModeState] = useState(() => readLocal(groupKey, 'category'));
   const setGroupMode = (m) => { setGroupModeState(m); writeLocal(groupKey, m); };
 
-  const [mode, setMode] = useState(jot ? 'need' : 'count');
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
-  // Edit: every item starts at today's on-hand; a draft on this device wins for what it holds.
-  const continuing = Boolean(prefill);
-  const [entries, setEntries] = useState(() => (continuing
-    ? { ...prefill.entries, ...(savedDraft?.entries ?? {}) }
-    : savedDraft?.entries ?? {}));
+  // Every item starts at today's on-hand; a draft on this device wins for what it holds.
+  const [entries, setEntries] = useState(() => ({ ...prefill.entries, ...(savedDraft?.entries ?? {}) }));
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
   const [note, setNote] = useState(savedDraft?.note ?? '');
   const [submissionId, setSubmissionId] = useState(savedDraft?.submissionId ?? null);
-  const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
@@ -87,15 +75,15 @@ function CountWalkthrough({ id, draftKey, prefill }) {
     // Only typed (changed) numbers are kept; an Edit refills the rest from today's on-hand.
     const typed = changedEntries(entries);
     const keep = draftItemCount({ entries: typed }) > 0 || note.trim() !== '';
-    writeLocal(draftKey, keep ? { entries: typed, note, submissionId, edit: continuing, savedAt: new Date().toISOString() } : null);
-  }, [draftKey, entries, note, submissionId, continuing]);
+    writeLocal(draftKey, keep ? { entries: typed, note, submissionId, savedAt: new Date().toISOString() } : null);
+  }, [draftKey, entries, note, submissionId]);
 
   const lines = walkthroughLines(changedEntries(entries));
-  const asides = jot ? [] : asideLines(entries);
-  const tooMuchAside = jot ? [] : badAsides(entries);
-  const emptyFixes = jot ? [] : emptyTankChanges(entries, oxygen.data);
+  const asides = asideLines(entries);
+  const tooMuchAside = badAsides(entries);
+  const emptyFixes = emptyTankChanges(entries, oxygen.data);
   const total = lines.length + emptyFixes.filter((f) => !lines.some((l) => l.item_id === f.item_id)).length;
-  const changedCount = Object.keys(changedEntries(entries)).filter((k) => entries[k]?.count != null || entries[k]?.need != null).length;
+  const changedCount = Object.keys(changedEntries(entries)).filter((k) => entries[k]?.count != null).length;
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
 
   const edit = (itemId, patch) => {
@@ -104,24 +92,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
     setEntries((e) => ({ ...e, [itemId]: { ...e[itemId], ...patch } }));
   };
 
-  const fillFromPar = () => {
-    setSubmissionId(null);
-    setEntries((e) => {
-      const next = { ...e };
-      for (const r of rows) {
-        if (!r.par_set) continue;
-        const cur = next[r.item_id] || {};
-        if (cur.need !== undefined && cur.need !== null) continue;
-        const onHand = cur.count ?? r.on_hand;
-        const need = Math.max(r.par - onHand, 0);
-        if (need > 0) next[r.item_id] = { ...cur, need, source: 'computed_from_par' };
-      }
-      return next;
-    });
-    setMode('need');
-  };
-
-  const send = async (confirmRecount = false) => {
+  const send = async () => {
     const sid = submissionId || newSubmissionId();
     setSubmissionId(sid);
     setBusy(true);
@@ -130,32 +101,29 @@ function CountWalkthrough({ id, draftKey, prefill }) {
       const r = lines.length ? await rpc('record_walkthrough', {
         p_location_id: id,
         p_lines: lines,
-        p_confirm_recount: confirmRecount || continuing,
+        p_confirm_recount: true,
         p_client_submission_id: sid,
         p_note: note.trim() || null,
       }) : { status: 'ok', counts: 0, needs: 0 };
       // Empty tanks: saved only after the count went through (setting a number twice is harmless).
-      if (r.status !== 'confirm_needed') {
-        for (const f of emptyFixes) await rpc('set_empty_tanks', { p_location_id: id, p_full_item_id: f.item_id, p_qty: f.qty });
-        r.empties = emptyFixes.length;
-        if (emptyFixes.length) oxygen.reload();
-        // Extras taken out of the count wait on the Set aside list for an Add elsewhere.
-        if (asides.length) {
-          const a = await rpc('record_set_aside', { p_location_id: id, p_lines: asides, p_client_submission_id: `${sid}-aside` });
-          r.asides = asides.reduce((n, l) => n + l.qty, 0);
-          r.asideLines = a?.set_aside ?? asides.length;
-        }
+      for (const f of emptyFixes) await rpc('set_empty_tanks', { p_location_id: id, p_full_item_id: f.item_id, p_qty: f.qty });
+      r.empties = emptyFixes.length;
+      if (emptyFixes.length) oxygen.reload();
+      // Extras taken out of the count wait on the Set aside list for an Add elsewhere.
+      if (asides.length) {
+        const a = await rpc('record_set_aside', { p_location_id: id, p_lines: asides, p_client_submission_id: `${sid}-aside` });
+        r.asides = asides.reduce((n, l) => n + l.qty, 0);
+        r.asideLines = a?.set_aside ?? asides.length;
       }
-      if (r.status === 'confirm_needed') {
-        setConfirm(r);
-      } else {
-        setConfirm(null);
-        setDone(r);
-        setEntries({});
-        setNote('');
-        setSubmissionId(null);
-        stock.reload();
-      }
+      setDone(r);
+      setNote('');
+      setSubmissionId(null);
+      writeLocal(draftKey, null);
+      // Saved numbers are now the live on-hand: reopen the count from them.
+      setEntries(Object.fromEntries(Object.entries(entries).map(([k, e]) => [k, e?.count != null
+        ? { count: Math.max(e.count - asideQty(e), 0), prev: Math.max(e.count - asideQty(e), 0), ...(e.expiry ? { expiry: e.expiry } : {}) }
+        : {}])));
+      stock.reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -171,17 +139,15 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   if (done) {
     return (
       <div className="stack-lg narrow">
-        <Notice kind="ok" title={jot ? 'Needs saved' : 'Count or needs saved'}>
-          {done.duplicate ? 'This entry was already saved.' : jot ? `${done.needs} need${done.needs === 1 ? '' : 's'} written down for ${name}. They show on Needs (Temporarily: Inventory Needs).` : `${done.counts} count${done.counts === 1 ? '' : 's'} and ${done.needs} need${done.needs === 1 ? '' : 's'} recorded for ${name}.`}
+        <Notice kind="ok" title="Count saved">
+          {done.duplicate ? 'This count was already saved.' : `${done.counts} item${done.counts === 1 ? '' : 's'} updated at ${name}.`}
           {done.empties > 0 && ` Empty tanks updated for ${done.empties} tank size${done.empties === 1 ? '' : 's'}.`}
           {done.asides > 0 && ` ${done.asides} extra${done.asides === 1 ? '' : 's'} set aside: add them at another station with Add (they wait on the Set aside list).`}
-          {done.replaced > 0 && ` ${done.replaced} older need${done.replaced === 1 ? ' was' : 's were'} replaced.`}
-        </Notice>
-        {!isHub && !jot && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
-        {jot && <Link to="/needs" className="btn btn-primary btn-xl">Open Needs</Link>}
+          </Notice>
+        {!isHub && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
         {state?.needsSearch && <Link to={{ pathname: '/needs', search: state.needsSearch }} className="btn btn-xl">Back to regional needs</Link>}
         <Link to={`/stations/${id}`} className="btn btn-xl">Back to {name}</Link>
-        <button type="button" className="btn" onClick={() => setDone(null)}>Enter more</button>
+        <button type="button" className="btn" onClick={() => setDone(null)}>Update more items</button>
       </div>
     );
   }
@@ -195,18 +161,12 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   return (
     <div className="stack walkthrough">
       <p><Link to={`/stations/${id}`} className="back-link">← {name}</Link></p>
-      <PageHeader eyebrow={jot ? 'Jot down needs' : isHub ? 'Hub count' : 'Station count'} title={name} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
+      <PageHeader eyebrow={isHub ? 'Hub count' : 'Station count'} title={name} sub={<LastCounted at={lastCount?.last_count_at} by={lastCount?.last_count_by_name} />} />
 
-      {!isHub && !jot && <div className="segmented" role="radiogroup" aria-label="What are you entering?">
-        <button type="button" role="radio" aria-checked={mode === 'count'} className={mode === 'count' ? 'seg on' : 'seg'} onClick={() => setMode('count')}>On-hand counts</button>
-        <button type="button" role="radio" aria-checked={mode === 'need'} className={mode === 'need' ? 'seg on' : 'seg'} onClick={() => setMode('need')}>Needs</button>
-      </div>}
       <p className="muted small">
-        {jot ? 'Type how many of each item the station needs. No counting needed. 0 clears an open need. Leave the rest blank.' : mode === 'count'
-          ? 'Type what is on the shelf now. A count replaces the old number. Leave an item blank to skip it.'
-          : 'Type how many the station needs. 0 clears an open need. Leave blank to skip.'}
+        Every item shows what should be on the shelf now{prefill.at ? <> (last count {formatDateTime(prefill.at)}, minus crew use, plus restocks)</> : ' (minus crew use, plus restocks)'}. Change only the items you counted, then press Save. Only those are saved{changedCount ? ` (${changedCount} so far)` : ''}. Counted the same number? Tap Same to record it.
       </p>
-      {!jot && (spots.length > 0 || isHub || mode === 'count') && (
+      {(spots.length > 0 || isHub) && (
         <div className="row-wrap">
           {spots.length > 0 && <div className="segmented" role="radiogroup" aria-label="List items">
             <button type="button" role="radio" aria-checked={groupMode !== 'spot'} className={groupMode !== 'spot' ? 'seg on' : 'seg'} onClick={() => setGroupMode('category')}>By category</button>
@@ -215,15 +175,11 @@ function CountWalkthrough({ id, draftKey, prefill }) {
           <Link to={`/stations/${id}/spots`} className="link-btn small">{spots.length ? 'Edit storage spots' : 'Set up storage spots (count by where things sit)'}</Link>
         </div>
       )}
-      {!jot && spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
+      {spots.length > 0 && <p className="muted small">Switching views keeps every number you typed. Each item is counted once, wherever it is listed.</p>}
       <div className="row-wrap">
-        {!isHub && !jot && <button type="button" className="btn" onClick={fillFromPar}>Fill needs from PAR</button>}
-        <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>{continuing ? 'Only items I changed' : 'Only items I entered'}</span></label>
+        <label className="check"><input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> <span>Only items I changed</span></label>
       </div>
-      {continuing && (
-        <Notice kind="ok">Every item is filled in with what should be there now{prefill.at ? <> (last count {formatDateTime(prefill.at)}, minus crew use, plus restocks)</> : null}. Fix only the numbers that are different, then press Save. Only changed numbers are saved{changedCount ? ` (${changedCount} so far)` : ''}.</Notice>
-      )}
-      {!continuing && savedDraft && draftItemCount(savedDraft) > 0 && (
+      {savedDraft && draftItemCount(savedDraft) > 0 && (
         <Notice kind="ok">Picked up where you left off: {draftItemCount(savedDraft)} item{draftItemCount(savedDraft) === 1 ? '' : 's'} already entered{savedDraft.savedAt ? ` (${formatDateTime(savedDraft.savedAt)})` : ''}. Keep going, then press Save.</Notice>
       )}
       {draftKey && total > 0 && (
@@ -234,7 +190,6 @@ function CountWalkthrough({ id, draftKey, prefill }) {
             setEntries({});
             setNote('');
             setSubmissionId(null);
-            setConfirm(null);
             setError(null);
           }}>Discard draft</button>
         </details>
@@ -251,21 +206,28 @@ function CountWalkthrough({ id, draftKey, prefill }) {
           <ul className="item-list">
             {list.map((r) => {
               const e = entries[r.item_id] || {};
-              const val = mode === 'count' ? e.count ?? null : e.need ?? null;
+              const val = e.count ?? null;
               const tank = tanks.get(r.item_id);
-              const tankCount = tank && mode === 'count' && !jot;
+              const tankCount = Boolean(tank);
+              const same = e.prev != null && e.count === e.prev;
               return (
-                <li key={r.item_id} className={`${e.count != null || e.need != null || e.empty != null ? 'item-row on' : 'item-row'}${tankCount ? ' tank-row' : ''}`}>
+                <li key={r.item_id} className={`${isTyped(e) ? 'item-row on' : 'item-row'}${tankCount ? ' tank-row' : ''}`}>
                   <div className="item-name static">
                     <span>{r.item_name}</span>
                     {!tank && <UnitNote unit={units[r.item_id]} />}
-                    {!jot && <span className="muted small">
+                    <span className="muted small">
                       {tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${r.on_hand}`}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
-                      {mode === 'count' && e.prev != null && e.count !== e.prev && ' · changed'}
-                      {mode === 'count' && e.need != null && ` · need ${e.need}`}
-                      {mode === 'need' && e.count != null && ` · counted ${e.count}`}
-                    </span>}
-                    {mode === 'count' && !jot && !isHub && !tank && e.count > 0 && (e.aside == null ? (
+                      {e.prev != null && e.count !== e.prev && ' · changed'}
+                      {same && e.confirm && ' · counted, same'}
+                    </span>
+                    {same && !e.confirm && !asideQty(e) && (
+                      <button type="button" className="link-btn small" disabled={busy} onClick={() => edit(r.item_id, { confirm: true })}
+                        aria-label={`${r.item_name}: counted the same number`}>Same</button>
+                    )}
+                    {same && e.confirm && (
+                      <button type="button" className="link-btn small" disabled={busy} onClick={() => edit(r.item_id, { confirm: undefined })}>Undo same</button>
+                    )}
+                    {!isHub && !tank && e.count > 0 && (e.aside != null || (r.par_set && e.count > r.par)) && (e.aside == null ? (
                       <button type="button" className="link-btn small" disabled={busy}
                         onClick={() => edit(r.item_id, { aside: r.par_set && e.count > r.par ? e.count - r.par : 1 })}
                         aria-label={`Set aside extra ${r.item_name}`}>
@@ -282,12 +244,12 @@ function CountWalkthrough({ id, draftKey, prefill }) {
                         <button type="button" className="link-btn small" disabled={busy} onClick={() => edit(r.item_id, { aside: undefined })}>Undo</button>
                       </div>
                     ))}
-                    {mode === 'count' && r.tracks_expiry && e.count != null && (
+                    {r.tracks_expiry && e.count != null && (
                       <label className="inline-field small">
                         Earliest expiry <input type="date" value={e.expiry || ''} onChange={(ev) => edit(r.item_id, { expiry: ev.target.value })} />
                       </label>
                     )}
-                    {isHub && mode === 'count' && (
+                    {isHub && (
                       <div className="row-wrap">
                         <button type="button" className="link-btn small" disabled={busy} onClick={() => setBoxItem(r)}
                           aria-label={`Count ${r.item_name} by box`}>Use boxes</button>
@@ -304,14 +266,14 @@ function CountWalkthrough({ id, draftKey, prefill }) {
                     <div className="tank-steppers">
                       <div className="tank-box"><span>Full</span>
                         <Stepper allowBlank size="md" value={val} label={`full ${r.item_name} count`}
-                          onChange={(v) => edit(r.item_id, { count: v })} /></div>
+                          onChange={(v) => edit(r.item_id, { count: v, confirm: undefined })} /></div>
                       <div className="tank-box"><span>Empty</span>
                         <Stepper allowBlank size="md" value={e.empty ?? null} label={`empty ${r.item_name} count`}
                           onChange={(v) => edit(r.item_id, { empty: v })} /></div>
                     </div>
                   ) : (
-                    <Stepper allowBlank value={val} label={`${mode} for ${r.item_name}`}
-                      onChange={(v) => edit(r.item_id, mode === 'count' ? { count: v, boxed: undefined, loose: undefined } : { need: v, source: 'entered' })} />
+                    <Stepper allowBlank value={val} label={`count for ${r.item_name}`}
+                      onChange={(v) => edit(r.item_id, { count: v, confirm: undefined, boxed: undefined, loose: undefined })} />
                   )}
                 </li>
               );
@@ -326,8 +288,8 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         {error && <Notice kind="error">{error}</Notice>}
         {tooMuchAside.length > 0 && <Notice kind="error">More is set aside than was counted for {tooMuchAside.length} item{tooMuchAside.length === 1 ? '' : 's'}. Fix it to save.</Notice>}
         <NoteToggle value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
-          <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send(false)}>
-            {busy ? 'Saving…' : total === 0 ? (jot ? 'Enter a need' : isHub ? 'Enter a count' : 'Enter a count or need') : `Save ${total} item${total === 1 ? '' : 's'}`}
+          <button type="button" className="btn btn-primary btn-xl" disabled={busy || total === 0 || tooMuchAside.length > 0} onClick={() => send()}>
+            {busy ? 'Saving…' : total === 0 ? 'Change a number to save' : `Save ${total} item${total === 1 ? '' : 's'}`}
           </button>
         </NoteToggle>
         {draftKey && total > 0 && (
@@ -367,25 +329,14 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         </Modal>;
       })()}
 
-      <Modal open={Boolean(confirm)} onClose={() => setConfirm(null)} title="Count again?"
-        actions={<>
-          <button type="button" className="btn" onClick={() => setConfirm(null)}>Cancel</button>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => send(true)}>Yes, count again</button>
-        </>}>
-        {confirm && (
-          <p>
-            {confirm.location_name} was counted <strong>{formatDateTime(confirm.last_count_at)}</strong>
-            {confirm.last_count_by ? <> by <strong>{confirm.last_count_by}</strong></> : null}. Your new counts will replace those numbers.
-          </p>
-        )}
-      </Modal>
     </div>
   );
 }
 
-// Typed in this count: a number with nothing to compare (new), or one changed from today's on-hand.
+// Typed in this count: a number with nothing to compare (new), one changed from today's
+// on-hand, or the same number confirmed with Same.
 function isTyped(e) {
   if (!e) return false;
-  if (e.need != null || e.empty != null) return true;
+  if (e.empty != null || e.confirm || asideQty(e)) return true;
   return e.count != null && (e.prev == null || e.count !== e.prev);
 }

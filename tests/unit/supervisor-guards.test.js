@@ -22,16 +22,16 @@ test('extras and half-filled tanks cannot stand in for required items', () => {
   expect(coverage({ lines: [{ count: 1 }] })).toBeNull();
 });
 
-test('Needs refreshes oxygen in either mode and does not treat failures as zero', async () => {
+test('Needs refreshes oxygen and does not treat failures as zero', async () => {
   let empties = 3;
   const rpc = async name => name === 'oxygen_status' ? [{ empties }] : [];
-  expect((await loadNeeds(rpc, false)).oxygen[0].empties).toBe(3);
+  expect((await loadNeeds(rpc)).oxygen[0].empties).toBe(3);
   empties = 0;
-  expect((await loadNeeds(rpc, true)).oxygen[0].empties).toBe(0);
+  expect((await loadNeeds(rpc)).oxygen[0].empties).toBe(0);
   await expect(loadNeeds(async name => {
     if (name === 'oxygen_status') throw Error('offline');
     return [];
-  }, false)).rejects.toThrow('offline');
+  })).rejects.toThrow('offline');
 });
 
 test('Activity completes a batch split at 500, including multiple pages, without duplicates', async () => {

@@ -174,11 +174,11 @@ export function onHandEntries(rows, last) {
   return entries;
 }
 
-// Only numbers that are new or changed: an item still at the number it was counted at
-// earlier is not saved again (unless some of it is being set aside).
+// Only numbers that are new or changed: an item still at its live number is not saved again,
+// unless it was confirmed with Same (counted, same number) or some of it is set aside.
 export function changedEntries(entries) {
   return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
-    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null && !asideQty(e))));
+    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null && !e.confirm && !asideQty(e))));
 }
 
 // Set aside (count only to PAR): how many of an item are taken out of this count.

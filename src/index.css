@@ -963,3 +963,4 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .bottle-table .sort-btn svg { flex-shrink: 0; }
   .bottle-table td { padding-inline: 4px; overflow-wrap: anywhere; }
 }
+.item-name.static > .link-btn { align-self: flex-start; }

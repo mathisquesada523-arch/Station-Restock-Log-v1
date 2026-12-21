@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardList, Cylinder, MapPin, NotebookPen, PackagePlus, Plus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ClipboardList, Cylinder, MapPin, PackagePlus, Plus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
 import { useAsync, useSupply } from '../../lib/hooks.js';
@@ -17,8 +17,6 @@ export default function StationDetail() {
   const { id } = useParams();
   const { can, profile, session } = useAuth();
   const { state: navState } = useLocation();
-  const navigate = useNavigate();
-  const [askContinue, setAskContinue] = useState(false);
   // An unfinished count on this device (see Walkthrough): offer Continue count / Start over.
   const draftKey = countDraftKey(session?.user?.id, id);
   const [draftItems, setDraftItems] = useState(() => draftItemCount(draftKey ? readLocal(draftKey, null) : null));
@@ -143,16 +141,13 @@ export default function StationDetail() {
         <div className="stats">
           <Stat label="Below PAR" value={short.length} hint={`${unitsShort.toLocaleString()} units to reach PAR`} />
           <Stat label="Check count" value={checks} hint="balance below zero" tone={checks ? 'danger' : 'ok'} />
-          <Stat label="Open needs" value={loc?.open_needs ?? 0} hint="from counts" tone="primary" />
           <Stat label="No PAR set" value={noPar} hint={noPar ? `${rows.length - noPar} of ${rows.length} items have a PAR · filter "No PAR" below` : `all ${rows.length} items have a PAR`} />
         </div>
       )}
 
       {loc && (
         <InfoList>
-          <InfoRow label="Last counted"
-            action={can('walkthrough.write') && loc.last_count_at
-              ? <button type="button" className="btn btn-sm" onClick={() => setAskContinue(true)}>Edit</button> : null}>
+          <InfoRow label="Last counted">
             <WhenBy at={loc.last_count_at} by={loc.last_count_by_name} />
           </InfoRow>
           <InfoRow label="Last restocked">
@@ -243,9 +238,6 @@ export default function StationDetail() {
                 }}><RotateCcw size={15} aria-hidden /> Start a new count instead</button>
               )}
               {loc.type !== 'hub' && (
-                <Link to={`/stations/${id}/count?mode=need`} className="btn btn-sm btn-ghost"><NotebookPen size={15} aria-hidden /> Jot down needs</Link>
-              )}
-              {loc.type !== 'hub' && (
                 <button type="button" className="btn btn-sm btn-ghost" disabled={busy || stock.loading || back.lines.length === 0}
                   title={back.lines.length === 0 && !stock.loading ? 'No PAR set here yet' : 'Crews forgot to log and you topped the station up to PAR'}
                   onClick={openBack}><Undo2 size={15} aria-hidden /> Back up to PAR</button>
@@ -301,13 +293,6 @@ export default function StationDetail() {
 
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
       {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
-      <Modal open={askContinue} onClose={() => setAskContinue(false)} title="Edit count?"
-        actions={<>
-          <button type="button" className="btn" onClick={() => setAskContinue(false)}>No</button>
-          <button type="button" className="btn btn-primary" onClick={() => navigate(`/stations/${id}/count?continue=1`)}>Yes, edit</button>
-        </>}>
-        <p>Open a count with <strong>every item filled in</strong> with what should be there now (the last count{loc?.last_count_at ? <>, <strong>{formatDateTime(loc.last_count_at)}</strong>{loc?.last_count_by_name ? <> by <strong>{loc.last_count_by_name}</strong></> : null}</> : null}, minus crew use, plus restocks). Fix only the numbers that are different, then press Save. Only changed numbers are saved.</p>
-      </Modal>
     </div>
   );
 }
