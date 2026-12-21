@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 21 (handoff written early, owner asked):** owner keeps working with Claude for now; in case Claude's usage runs out, **Codex: read the top section of `CODEX-HANDOFF.md`** (everything built since Codex last worked + the full system test plan). Task: full test on the TEST COPY 5175, every role and page, submit everything at each level and see/act on it at every level; owner signs in 70018 (EMT), then 70999 (FTO), 70998 (Supervisor), 70019 (Admin). Findings only, no fixes unless the owner says.
+**Claude, Dec 21 (handoff written early, owner asked):** owner keeps working with Claude for now; in case Claude's usage runs out, **Codex: read the top section of `CODEX-HANDOFF.md`** (everything built since Codex last worked + the full system test plan). Task: full test on the TEST COPY 5175, every role and page, submit everything at each level and see/act on it at every level; same test as Claude's Dec 21 role-by-role run; 70018 = basic crew entry, badge only, no sign-in or PIN (EMT), then the owner signs in 70999 (FTO), 70998 (Supervisor), 70019 (Admin). Findings only, no fixes unless the owner says.
 
 **Claude, Dec 21 (save):** nothing half-done. Live test site = `fce0792` + migrations through 2100 + `pin-login`. Notes commits after `fce0792` are local only (notes only). Test copy 5175 matches live (vpm_profiles md5 `4648a7bc...` unchanged after the EOM check). All role-by-role findings (1-17) are done and live. **Next:** owner tries the polish fixes on the live test site, or picks new work.
 

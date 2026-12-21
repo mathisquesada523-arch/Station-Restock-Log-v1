@@ -2,7 +2,7 @@
 
 The owner is still working with Claude for now. This section is written ahead of time so Codex can pick up with no gap if Claude's usage runs out. **When the owner says "back from claude" (or starts you on this), read this whole section first**, then `AGENTS.md` "Next step" (newest entries on top: every change in detail), then `docs/testcopy.md`. If AGENTS.md has newer Claude entries than this section, those win (Claude kept working after writing this).
 
-Your job: **a full system test, every role, every page, every feature, on the local TEST COPY (port 5175).** The owner signs in; you drive and check. Details in section 4.
+Your job: **a full system test, every role, every page, every feature, on the local TEST COPY (port 5175).** It is the same role-by-role test Claude ran on Dec 21 (see the AGENTS.md entries "role-by-role test" for EMT, FTO, Supervisor and Admin: what was submitted and the findings, all now fixed), run again on the current code. The owner does it with you later. The owner signs in; you drive and check. Details in section 4.
 
 ## 1. Where things stand (Dec 21, 2026)
 
@@ -71,11 +71,11 @@ All of this is LIVE on the test site. Short list; AGENTS.md has the detail for e
 
 ## 4. THE TASK: full system test, all roles, on the test copy
 
-The owner wants **everything submitted at every level, then seen at every level, then acted on at every level**. Go role by role in this order. The owner signs in each account in the browser; you never type a PIN unless the owner tells you to (local test PINs are in `docs/testcopy.md`, test copy only).
+The owner wants **everything submitted at every level, then seen at every level, then acted on at every level**. Go role by role in this order. 70018 is the basic crew entry (badge only, no sign-in). For 70999, 70998 and 70019 the owner signs in in the browser; you never type a PIN unless the owner tells you to (local test PINs are in `docs/testcopy.md`, test copy only).
 
 | Order | Badge | Role | First sign-in |
 |---|---|---|---|
-| 1 | **70018** | regular **EMT** | Not on the roster after the reset. Crew screens without sign-in add it as "Badge 70018" EMT. Signing in: shared test PIN, then the owner creates a personal PIN. Must land as "Badge 70018 · EMT". |
+| 1 | **70018** | regular **EMT / crew** | **No sign-in, no PIN.** The basic crew entry: type the badge number on the start screen and go. Not on the roster after the reset, so the first crew submit adds it as "Badge 70018" EMT. |
 | 2 | **70999** | Test FTO (home Station 31) | shared test PIN, then personal PIN |
 | 3 | **70998** | Test Supervisor | same |
 | 4 | **70019** | Admin (the owner) | same |
@@ -90,12 +90,12 @@ The owner wants **everything submitted at every level, then seen at every level,
 
 ### 4.1 EMT 70018: submit everything a crew member can
 
-First **without signing in** (badge only), then **signed in** as 70018.
+Badge only (no sign-in): type 70018 on the start screen.
 - **Log supplies** `/log`: badge, Which station? (mains first, Home tag), search (one ×), categories open one at a time, pick items, quantity stepper (try 1.5: stays red, changes nothing), List (N), Submit. Log at two stations. Include an oxygen tank (D and M): bottle numbers asked (taken / empty left), try an unknown number. Note box. Check receipt wording and unit count.
 - **Rig check** `/rig`: an **ambulance** full form (e.g. SO-60 + an MS unit): a No answer (asks what is missing), new damage, a concern, glucometer out of range (saves with flag), a **lower mileage** (warning + "I checked" tick, Save blocked without the tick, changing the number clears the tick). Then an **SUV/QRV** (e.g. SO-20): short form, no DEF, unit picker only Supervisor/FTO units. Then a second check on the same vehicle/unit in the shift: Change / Switching (reason) / Came in early prompt. Save with blanks: jumps to the first missing answer.
 - **EOM** `/eom`: EMT sees only a simple start page (no board). Start a check: vehicle (ambulances only) > Unitized items (rig check unit suggested "On this truck (rig check)") > this month's pieces > Key dates (only if not on file this month; Missing button for registration/inspection; dates typed as 0627 / 627 / 06/27) > pieces: All good / Found something, Replaced from a station (logged as use), Not replaced, Needs a supervisor. Do Jump bag (med dates), Driver side interior (OB kit date), Unitized items (AED pads), an exterior piece.
 - **Feedback**: open and send one (test copy only).
-- Signed in as EMT: top bar shows only Rig check / Log supplies / EOM; type every staff URL from App.jsx (`/stock`, `/report`, `/needs`, `/stations`, `/stations/<id>`, `/oxygen`, `/vpm`, `/vpm/rig-checks`, `/review`, `/needs/fto-reports`, `/eom/roster`, `/eom/print`, `/admin/people`, `/admin/supplies`, `/admin/supplies/par`): each must say "Not available for your role" (or send to sign-in when signed out). Sign out, theme toggle.
+- Signed out (badge only), the top bar shows only Rig check / Log supplies / EOM; type every staff URL from App.jsx (`/stock`, `/report`, `/needs`, `/stations`, `/stations/<id>`, `/oxygen`, `/vpm`, `/vpm/rig-checks`, `/review`, `/needs/fto-reports`, `/eom/roster`, `/eom/print`, `/admin/people`, `/admin/supplies`, `/admin/supplies/par`): each must send to sign-in. "Not you?" clears the badge. Theme toggle.
 
 ### 4.2 FTO 70999: see what the EMT sent, then submit everything an FTO can
 
