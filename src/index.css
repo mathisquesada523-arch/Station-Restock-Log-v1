@@ -815,6 +815,10 @@ details.card[open] > summary { margin-bottom: 10px; }
   .tab-crew { padding: 0 10px; }
   .tabs-crew.many .tab-full { display: none; }
   .tabs-crew.many .tab-short { display: inline; }
+  .tabs-fto .tab-full { display: none; }
+  .tabs-fto .tab-short { display: inline; }
+  .tabs-inner:has(.tabs-fto) .tab > svg { display: none; }
+  .tabs-inner:has(.tabs-fto) .tab { padding: 0 9px; }
   .tab.on::after { left: 9px; right: 9px; }
   .station-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
   .station-btn { min-height: 84px; font-size: 1.5rem; }
