@@ -4,12 +4,12 @@ import { ChevronDown, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import { BOTTLE_STATUS, bottleSummary, filterBottles, bottleWhere } from '../../lib/bottles.js';
+import { BOTTLE_STATUS, BOTTLE_TYPE, bottleSummary, bottleType, filterBottles, bottleWhere } from '../../lib/bottles.js';
 import { formatDateTime } from '../../lib/time.js';
 import { Modal, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
 const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
-const titles = { number: 'Bottle', status: 'Status', where: 'Where', changed: 'Last changed' };
+const titles = { number: 'Bottle', type: 'Type', status: 'Status', where: 'Where', changed: 'Last changed' };
 
 // Every oxygen bottle by number: where it is, full or empty, and its history.
 export default function OxygenBottles() {
@@ -25,6 +25,7 @@ export default function OxygenBottles() {
   const summary = useMemo(() => bottleSummary(all), [all]);
   const options = {
     number: [['D', 'D (portable)'], ['M', 'M (main)']],
+    type: Object.entries(BOTTLE_TYPE),
     status: Object.entries(BOTTLE_STATUS),
     where: [
       ...summary.rows.map(r => [r.location_id, r.name]),
@@ -187,7 +188,7 @@ function BottleList({ shown, active, sort, onFilter }) {
             })}
           </tr></thead>
           <tbody>
-            {!shown.length && <tr><td colSpan={4}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
+            {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
               <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history} />
             ))}
@@ -203,13 +204,14 @@ function BottleRow({ b, open, onToggle, history }) {
     <>
       <tr>
         <td><button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button></td>
+        <td className={b.material ? undefined : 'muted'}>{bottleType(b)}</td>
         <td>{BOTTLE_STATUS[b.status]}</td>
         <td>{bottleWhere(b)}</td>
         <td className="muted small">{b.updated_at ? <>{KIND[b.last_kind] || ''} · {formatDateTime(b.updated_at)}{b.updated_by_name ? ` · ${b.updated_by_name}` : ''}</> : '—'}</td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={4}>
+          <td colSpan={5}>
             {history.loading && !history.data ? <Loading /> : history.error ? <Notice kind="error">{history.error}</Notice>
               : (history.data || []).length === 0 ? <p className="muted small">No history yet.</p> : (
                 <ul className="plain-list small">

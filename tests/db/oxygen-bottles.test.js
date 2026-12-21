@@ -28,6 +28,17 @@ describe('oxygen bottles', () => {
     expect(sizes.every((r) => r.tank_size === r.name.slice(1, 2))).toBe(true);
   });
 
+  test('bottle type from D4H: M all steel, 30 D steel, 5 D not set, the rest aluminum', async () => {
+    const all = (await as(db, sup, 'select number, size, material from public.oxygen_bottles()')).rows;
+    const count = (size, material) => all.filter((b) => b.size === size && b.material === material).length;
+    expect(count('M', 'steel')).toBe(53);
+    expect(count('D', 'steel')).toBe(30);
+    expect(all.filter((b) => !b.material).map((b) => b.number)).toEqual(['D0009', 'D0036', 'D0182', 'D0183', 'D0185']);
+    expect(count('D', 'aluminum')).toBe(291);
+    expect(all.find((b) => b.number === 'D0010').material).toBe('steel');
+    expect(all.find((b) => b.number === 'D0011').material).toBe('aluminum');
+  });
+
   test('typed numbers: digits only get the size and leading zeros', async () => {
     const n = async (raw, size) => (await db.query('select public._bottle_number($1, $2) as v', [raw, size])).rows[0].v;
     expect(await n('12', 'D')).toBe('D0012');

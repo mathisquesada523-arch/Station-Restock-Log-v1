@@ -65,14 +65,18 @@ export function bottleSummary(bottles) {
   return { rows, other };
 }
 
+// Bottle type from D4H's manufacturer: steel or aluminum; null = not set.
+export const BOTTLE_TYPE = { steel: 'Steel', aluminum: 'Aluminum', none: 'Not set' };
+export const bottleType = b => BOTTLE_TYPE[b.material || 'none'];
+
 export const bottleWhere = b => b.status === 'full' || b.status === 'empty' ? b.location_name : BOTTLE_STATUS[b.status];
 
 export function filterBottles(all, filters, search, sort, now = Date.now()) {
-  const { number, status, where, changed } = filters;
+  const { number, type, status, where, changed } = filters;
   const wanted = ['D', 'M'].map(size => bottleNumber(search, size)).filter(Boolean);
   if (!wanted.length) wanted.push(search.trim().toUpperCase());
   const rows = all.filter(b => {
-    if (number && b.size !== number || status && b.status !== status || !wanted.some(token => b.number.includes(token))) return false;
+    if (number && b.size !== number || type && (b.material || 'none') !== type || status && b.status !== status || !wanted.some(token => b.number.includes(token))) return false;
     if (where && where !== (b.status === 'full' || b.status === 'empty' ? b.location_id : b.status)) return false;
     if (!changed) return true;
     if (changed === 'never') return !b.updated_at;
@@ -80,7 +84,7 @@ export function filterBottles(all, filters, search, sort, now = Date.now()) {
   });
   if (!sort) return rows;
   const { column, direction } = sort;
-  const label = b => column === 'where' ? bottleWhere(b) : column === 'status' ? BOTTLE_STATUS[b.status] : b.number;
+  const label = b => column === 'where' ? bottleWhere(b) : column === 'type' ? bottleType(b) : column === 'status' ? BOTTLE_STATUS[b.status] : b.number;
   return rows.sort((a, b) => {
     if (column === 'changed' && !!a.updated_at !== !!b.updated_at) return a.updated_at ? -1 : 1;
     const diff = column === 'changed' ? Date.parse(a.updated_at) - Date.parse(b.updated_at)
