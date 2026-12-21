@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
-import { Activity, Boxes, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
+import { Activity, Ambulance, Boxes, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
@@ -17,7 +17,7 @@ const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'A
 const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const jobTitle = (p) => p.position || ROLE_LABEL[p.role] || p.role;
 
-const NAV_ICON = { '/eom': CalendarCheck, '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/admin/people': Users, '/admin/supplies': Boxes };
+const NAV_ICON = { '/rig': Ambulance, '/log': ClipboardList, '/eom': CalendarCheck, '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/oxygen': Gauge, '/vpm': Truck, '/admin/people': Users, '/admin/supplies': Boxes };
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 const THEME_LABEL = { system: 'Theme: device', light: 'Theme: light', dark: 'Theme: dark' };
@@ -33,7 +33,7 @@ export default function AppShell() {
   const [hideEomTab, setHideEomTab] = useState(false);
   const onCover = badgeScreen && !signedIn;
   const onSignIn = Boolean(useMatch('/signin'));
-  const { crew, staff } = navGroups(can, signedIn, profile?.role);
+  const { crew, staff, admin } = navGroups(can, signedIn, profile?.role);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
   const { pathname } = useLocation();
   const tabsRef = useRef(null);
@@ -97,17 +97,22 @@ export default function AppShell() {
           <div className="tabs-inner" ref={tabsRef}>
             <div className={crew.length > 3 ? 'tabs-crew many' : 'tabs-crew'}>
               {crew.filter((n) => !(hideEomTab && n.to === '/eom')).map((n) => (
-                <NavLink key={n.to} to={n.to} className={tabClass(n.to === '/log' ? 'tab tab-log' : n.to === '/eom' ? 'tab tab-eom' : 'tab')}>
-                  {n.to === '/log' ? <ClipboardList size={18} aria-hidden /> : NAV_ICON[n.to] && <NavIcon to={n.to} />}
+                <NavLink key={n.to} to={n.to} className={tabClass('tab tab-crew')}>
+                  <NavIcon to={n.to} />
                   {n.short
-                    ? <><span className={n.to === '/log' ? 'tab-full tab-log-label' : 'tab-full'}>{n.label}</span><span className="tab-short">{n.short}</span></>
-                    : <span className={n.to === '/log' ? 'tab-log-label' : undefined}>{n.label}</span>}
+                    ? <><span className="tab-full">{n.label}</span><span className="tab-short">{n.short}</span></>
+                    : <span>{n.label}</span>}
                 </NavLink>
               ))}
             </div>
-            {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Staff navigation">
+            {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Supervisor navigation">
               {staff.map((n) => (
                 <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}><NavIcon to={n.to} />{n.label}{n.to === '/vpm' && <FridayCount />}</NavLink>
+              ))}
+            </div>}
+            {signedIn && admin.length > 0 && <div className="tabs-staff tabs-admin" role="group" aria-label="Admin navigation">
+              {admin.map((n) => (
+                <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}><NavIcon to={n.to} />{n.label}</NavLink>
               ))}
             </div>}
           </div>
