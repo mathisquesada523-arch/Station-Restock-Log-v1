@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 21 (owner: VPM always opens on Ambulances), LOCAL, NOT pushed, front end only.** The board no longer remembers the last tab (`vpm-tab` in localStorage dropped); every visit to VPM starts on Ambulances. Checked on 5175: reload and SUVs > Oxygen > VPM both open Ambulances. 342 tests, lint, build OK. **Next:** owner says push.
+**Claude, Dec 21 (owner: VPM always opens on Ambulances), LIVE (owner "Push"): `rebuild-v2` pushed at `1e1ea05`, test site serves it, `main` 200; front end only.** The board no longer remembers the last tab (`vpm-tab` in localStorage dropped); every visit to VPM starts on Ambulances. Checked on 5175: reload and SUVs > Oxygen > VPM both open Ambulances. 342 tests, lint, build OK. **Next:** owner sets stations/barcodes/readings for the fleet.
 
 **Claude, Dec 21 (owner: "fix the bulk readings, it's not optimal"), LIVE (owner "push"): `rebuild-v2` pushed at `af20eac`, test site serves the new Vpm chunk, `main` 200; front end only, no migration.** Bulk readings is now a sheet: every vehicle of the tab (opens on the board's tab; Ambulances / SUVs / Other inside the dialog; no search box, owner: not needed; rows grouped by region, one region open at a time with an "N entered" count, owner: too much scrolling) is one row with its last miles / hours / date and Mileage + Engine hours boxes; type straight down (Enter moves to the next box); blank rows are skipped; "Only entered (N)"; Save says "Save N vehicles". A row only asks for more when needed: reason box when lower, tick for unusual/backdated, shared-barcode tick; Add note / Clear under a typed row. Checks run in code on Save (`readingIssue`, `entered`, `unusual` in `src/lib/vpm.js`), so a row on another tab is still caught: it switches tab and focuses the box ("SO-21: enter the engine hours."). Notice after save: "Saved · Bulk readings". 342 tests, lint, build OK. Checked on 5175 as 70019 (desktop + 375px): 2 readings saved (SO-20, SO-21 lower with reason), stored right, then deleted and revs put back (vpm_profiles md5 same as before, 0 VPM events). **Next:** owner uses Bulk readings on the live test site.
 
@@ -260,6 +260,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 21, 2026 (live, pushed `1e1ea05`): VPM always opens on Ambulances.
 - Dec 21, 2026 (live, pushed `af20eac`): Bulk readings as a sheet, grouped by region, no search box: all vehicles of a tab with Mileage/Hours boxes, blank rows skipped, checks jump to the problem row.
 - Dec 21, 2026 (live data, owner asked): VPM fleet set up live: ambulance types, 15 SUV/specialty vehicles added from D4H, SO-81..87 retired.
 - Dec 21, 2026 (live, pushed `e824a49`, migration 1400 applied): VPM tabs, search by SO number, Bulk list in number order, Oxygen bottle Type.
