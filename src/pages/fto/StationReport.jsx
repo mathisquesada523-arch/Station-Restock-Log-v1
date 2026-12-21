@@ -59,6 +59,20 @@ export default function StationReport() {
   const entered = (id) => Boolean(sent[id]);
   const stationName = locations.find((l) => l.id === station)?.name;
 
+  // Same for this category: every item still at its live number is marked counted, same.
+  const sameAll = (ids) => {
+    setSubmissionId(null);
+    setError(null);
+    setEntries((cur) => {
+      const next = { ...cur };
+      for (const id of ids) {
+        const e = valueOf(id, cur);
+        if (e.prev != null && e.count === e.prev && !e.confirm) next[id] = { ...e, confirm: true };
+      }
+      return next;
+    });
+  };
+
   const edit = (itemId, patch) => {
     setSubmissionId(null);
     setError(null);
@@ -105,10 +119,10 @@ export default function StationReport() {
   if (done) {
     return (
       <div className="stack-lg narrow">
-        <Notice kind="ok" title="Sent to the supervisors">
-          {done.duplicate ? 'This report was already sent.' : `Your report for ${done.name} is waiting for a supervisor. Stock numbers change only when a supervisor accepts it.`}
+        <Notice kind="ok" title="Submitted">
+          {done.duplicate ? 'This report was already submitted.' : `Thanks, your count for ${done.name} is in.`}
         </Notice>
-        <button type="button" className="btn btn-primary btn-xl" onClick={() => setDone(null)}>Send another report</button>
+        <button type="button" className="btn btn-primary btn-xl" onClick={() => setDone(null)}>Count another station</button>
         {profile?.home_location_id && <Link to="/stock" className="btn btn-xl">My station</Link>}
       </div>
     );
@@ -126,7 +140,7 @@ export default function StationReport() {
 
   return (
     <div className="stack walkthrough">
-      <PageHeader title="Station report" sub="Count a station's shelves for the supervisors." />
+      <PageHeader title="Station report" sub="Count a station's shelves." />
 
       <label className="field">
         <span>Station</span>
@@ -143,7 +157,7 @@ export default function StationReport() {
       {station && <>
         {liveMap && liveMap.size > 0 && (
           <Notice kind="info" title="These are live counts">
-            Each box shows what should be on {stationName || 'this station'}'s shelf now (last count, minus crew use, plus restocks). As you count, change any number that is off. Counted the same number? Tap Same. Only changed or Same items are sent.
+            Each box shows what should be on {stationName || 'this station'}'s shelf now (last count, minus crew use, plus restocks). As you count, change any number that is off. Counted the same number? Tap Same. Only changed or Same items are submitted.
           </Notice>
         )}
         <p className={covered === keptCount ? 'small' : 'muted small'} aria-live="polite">
@@ -162,6 +176,15 @@ export default function StationReport() {
         {grouped.map(([cat, list]) => (
           <CategorySection key={cat} title={cat} group="report-category" open={listOpen} count={list.length}
             done={list.filter((r) => entered(r.id)).length}>
+            {(() => {
+              const left = list.filter((r) => { const e = valueOf(r.id); return e.prev != null && e.count === e.prev && !e.confirm; });
+              return left.length > 1 && (
+                <button type="button" className="link-btn small" onClick={() => sameAll(left.map((r) => r.id))}
+                  aria-label={`${cat}: mark the ${left.length} unchanged items as counted, same`}>
+                  Same for the rest of {cat} ({left.length})
+                </button>
+              );
+            })()}
             <ul className="item-list">
               {list.map((r) => {
                 const e = valueOf(r.id);
@@ -207,10 +230,10 @@ export default function StationReport() {
 
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
-        <NoteToggle label="Note for the supervisors" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
+        <NoteToggle label="Note" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
           <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
-            {busy ? 'Sending…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
-              : `Send to supervisors${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
+            {busy ? 'Submitting…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
+              : `Submit${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
           </button>
         </NoteToggle>
       </div>
