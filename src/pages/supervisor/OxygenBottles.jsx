@@ -123,7 +123,8 @@ export default function OxygenBottles() {
             })}
           </div>
         )}
-        <BottleList key={JSON.stringify([active, search, sort])} shown={shown} active={active} sort={sort} onFilter={setColumn} />
+        <BottleList key={JSON.stringify([active, search, sort])} shown={shown} active={active} sort={sort} onFilter={setColumn}
+          admin={can('admin.manage')} onSaved={bottles.reload} />
         <Modal open={!!column} title={titles[column]} onClose={() => setColumn(null)}
           actions={<button type="button" className="btn" onClick={() => setColumn(null)}>Close</button>}>
           {column && <div className="stack">
@@ -151,7 +152,7 @@ export default function OxygenBottles() {
 
 const PAGE_SIZE = 15;
 
-function BottleList({ shown, active, sort, onFilter }) {
+function BottleList({ shown, active, sort, onFilter, admin, onSaved }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
 
@@ -190,7 +191,8 @@ function BottleList({ shown, active, sort, onFilter }) {
           <tbody>
             {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
-              <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history} />
+              <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
+                admin={admin} onSaved={onSaved} />
             ))}
           </tbody>
         </table>
@@ -199,7 +201,22 @@ function BottleList({ shown, active, sort, onFilter }) {
   );
 }
 
-function BottleRow({ b, open, onToggle, history }) {
+function BottleRow({ b, open, onToggle, history, admin, onSaved }) {
+  const [type, setType] = useState(b.material || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await rpc('set_bottle_type', { p_number: b.number, p_material: type || null });
+      onSaved();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <>
       <tr>
@@ -212,6 +229,19 @@ function BottleRow({ b, open, onToggle, history }) {
       {open && (
         <tr>
           <td colSpan={5}>
+            {admin && (
+              <div className="row-wrap bottle-type-edit">
+                <label className="field">Type of {b.number}
+                  <select value={type} onChange={e => { setType(e.target.value); setError(null); }} disabled={saving}>
+                    <option value="">Not set</option>
+                    {['steel', 'aluminum'].map(key => <option key={key} value={key}>{BOTTLE_TYPE[key]}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="btn btn-sm btn-primary" onClick={save}
+                  disabled={saving || type === (b.material || '')}>{saving ? 'Saving…' : 'Save type'}</button>
+                {error && <Notice kind="error">{error}</Notice>}
+              </div>
+            )}
             {history.loading && !history.data ? <Loading /> : history.error ? <Notice kind="error">{history.error}</Notice>
               : (history.data || []).length === 0 ? <p className="muted small">No history yet.</p> : (
                 <ul className="plain-list small">

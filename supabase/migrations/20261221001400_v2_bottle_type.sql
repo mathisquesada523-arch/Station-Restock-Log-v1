@@ -40,3 +40,31 @@ begin
 end $$;
 revoke all on function public.oxygen_bottles(uuid) from public, anon, authenticated;
 grant execute on function public.oxygen_bottles(uuid) to authenticated;
+
+-- Admins set or fix a bottle's type (owner, Dec 21). Recorded in config_changes with who and when.
+create or replace function public.set_bottle_type(p_number text, p_material text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_actor uuid := public._require_permission('admin.manage');
+  v_b public.oxygen_bottles%rowtype;
+  v_material text := nullif(lower(trim(coalesce(p_material, ''))), '');
+begin
+  if v_material is not null and v_material not in ('steel', 'aluminum') then
+    raise exception 'Type must be steel, aluminum or not set.' using errcode = '22023';
+  end if;
+  select * into v_b from public.oxygen_bottles
+    where organization_id = public.current_org() and number = upper(trim(p_number)) for update;
+  if not found then
+    raise exception 'No bottle %.', p_number using errcode = 'P0002';
+  end if;
+  if v_b.material is not distinct from v_material then
+    return v_material;
+  end if;
+  update public.oxygen_bottles set material = v_material where id = v_b.id;
+  insert into public.config_changes (organization_id, changed_by, table_name, row_id, action, before, after)
+  values (v_b.organization_id, v_actor, 'oxygen_bottles', v_b.number, 'set_type',
+    jsonb_build_object('material', v_b.material), jsonb_build_object('material', v_material));
+  return v_material;
+end $$;
+revoke all on function public.set_bottle_type(text, text) from public, anon, authenticated;
+grant execute on function public.set_bottle_type(text, text) to authenticated;

@@ -537,6 +537,7 @@ details.card[open] > summary { margin-bottom: 10px; }
   max-height: 30dvh; overflow-y: auto;
 }
 .submit-bar .bottle-fields .row-wrap { align-items: flex-end; }
+.bottle-type-edit { align-items: flex-end; margin-bottom: 12px; }
 .submit-bar .bottle-fields .field { flex: 1; min-width: 0; }
 .submit-bar .bottle-fields input { width: 100%; min-width: 0; }
 

@@ -39,6 +39,21 @@ describe('oxygen bottles', () => {
     expect(all.find((b) => b.number === 'D0011').material).toBe('aluminum');
   });
 
+  test('only admins set a bottle type; each change is recorded', async () => {
+    const admin = await makeUser(db, { badge: '70303', role: 'admin' });
+    expect((await call(db, sup, 'set_bottle_type', ['D0009', 'steel'])).ok).toBe(false);
+    expect((await call(db, ANON, 'set_bottle_type', ['D0009', 'steel'])).ok).toBe(false);
+    expect((await call(db, admin, 'set_bottle_type', ['D0009', 'brass'])).ok).toBe(false);
+    expect((await call(db, admin, 'set_bottle_type', ['D9999', 'steel'])).ok).toBe(false);
+    const r = await call(db, admin, 'set_bottle_type', ['d0009', 'Steel']);
+    expect(r.ok, r.error).toBe(true);
+    expect((await bottle('D0009')).material).toBe('steel');
+    expect((await call(db, admin, 'set_bottle_type', ['D0009', null])).ok).toBe(true);
+    expect((await bottle('D0009')).material).toBe(null);
+    const log = (await db.query(`select before, after from public.config_changes where table_name = 'oxygen_bottles' and row_id = 'D0009' order by id`)).rows;
+    expect(log).toEqual([{ before: { material: null }, after: { material: 'steel' } }, { before: { material: 'steel' }, after: { material: null } }]);
+  });
+
   test('typed numbers: digits only get the size and leading zeros', async () => {
     const n = async (raw, size) => (await db.query('select public._bottle_number($1, $2) as v', [raw, size])).rows[0].v;
     expect(await n('12', 'D')).toBe('D0012');
