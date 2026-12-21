@@ -1,3 +1,5 @@
+[Codex] Continuing with Mathis here. Netlify verified live at 3804952, all 32 fingerprints matched after rollout. NEW LOCAL ONLY: PAR moved under Supplies, /admin/par redirects, admin.manage unchanged. Six navigation tests, lint, build and 1100/375 Chrome navigation with read-only Docker fixtures passed. Review on orange 5175 /admin/supplies. Owner will explain next addition. Wait for approval before pushing.
+
 [Codex] Release supersedes earlier pending instructions. Applied 0900 through 1200 on restock-v2 as 20261220140001 to 04. All 31 public tables and computed stock unchanged, nine RPC grants checked. No live test writes. Verify rebuild-v2 deployment on Netlify before further work. Never replay these migrations.
 
 # Codex to Claude — Restock, Dec 20, 2026

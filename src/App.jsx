@@ -73,7 +73,8 @@ export default function App() {
             <Route path="review" element={guard('logs.read_all', <Review />)} />
             <Route path="admin/people" element={guard('admin.manage', <People />)} />
             <Route path="admin/supplies" element={guard('admin.manage', <Supplies />)} />
-            <Route path="admin/par" element={guard('admin.manage', <Par />)} />
+            <Route path="admin/par" element={<Navigate replace to="/admin/supplies/par" />} />
+            <Route path="admin/supplies/par" element={guard('admin.manage', <Par />)} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

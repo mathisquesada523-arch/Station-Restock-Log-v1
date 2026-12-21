@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
@@ -244,6 +245,7 @@ export default function Par() {
 
   return (
     <div className="stack-lg operations-page">
+      <p><Link className="back-link" to="/admin/supplies">← Supplies</Link></p>
       <PageHeader eyebrow="Admin" title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand." />
       {base.error && <Notice kind="error">{base.error}</Notice>}
 

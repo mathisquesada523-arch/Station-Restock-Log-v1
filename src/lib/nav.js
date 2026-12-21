@@ -13,7 +13,6 @@ export const NAV = [
   { to: '/review', label: 'Activity', group: 'staff', show: (can) => can('logs.read_all') },
   { to: '/admin/people', label: 'People', group: 'staff', show: (can) => can('admin.manage') },
   { to: '/admin/supplies', label: 'Supplies', group: 'staff', show: (can) => can('admin.manage') },
-  { to: '/admin/par', label: 'PAR', group: 'staff', show: (can) => can('admin.manage') },
 ];
 
 // Splits NAV into the two sides of the bar for a signed-in (or signed-out) user.

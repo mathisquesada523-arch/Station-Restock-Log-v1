@@ -26,7 +26,7 @@ test('supervisor: staff side behind the lock', () => {
   const g = navGroups(perms('stock.read_home', 'stock.read_all', 'logs.read_all', 'walkthrough.write'), true);
   expect(labels(g)).toEqual({ crew: ['Log supplies', 'EOM'], staff: ['Stations', 'Needs', 'Oxygen', 'Activity'] });
 });
-test('admin: supplies and PAR too', () => {
+test('admin: PAR lives inside Supplies without a separate tab', () => {
   const g = navGroups(perms('stock.read_home', 'stock.read_all', 'logs.read_all', 'walkthrough.write', 'admin.manage'), true);
-  expect(g.staff.map((n) => n.label)).toEqual(['Stations', 'Needs', 'Oxygen', 'Activity', 'People', 'Supplies', 'PAR']);
+  expect(g.staff.map((n) => n.label)).toEqual(['Stations', 'Needs', 'Oxygen', 'Activity', 'People', 'Supplies']);
 });

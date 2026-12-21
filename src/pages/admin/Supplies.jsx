@@ -1,6 +1,7 @@
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, FolderInput, ListOrdered, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowDown, ArrowRight, ArrowUp, FolderInput, Gauge, ListOrdered, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
@@ -173,6 +174,9 @@ export default function Supplies() {
   return (
     <div className="stack-lg">
       <PageHeader eyebrow="Admin" title="Supplies" sub="Items and categories, used on every screen.">
+        <Link className="btn" to="/admin/supplies/par">
+          <Gauge size={18} aria-hidden /> PAR <ArrowRight size={16} aria-hidden />
+        </Link>
         <button type="button" className="btn" onClick={() => { setError(null); setCatEdit({ id: null, name: '' }); }}><Plus size={18} aria-hidden /> Category</button>
         <button type="button" className="btn btn-primary" onClick={() => openItem(null)}><Plus size={18} aria-hidden /> Item</button>
       </PageHeader>

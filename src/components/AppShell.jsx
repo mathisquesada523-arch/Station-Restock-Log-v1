@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
-import { Activity, Boxes, Building2, ClipboardList, Gauge, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
+import { Activity, Boxes, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
@@ -16,7 +16,7 @@ const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'A
 const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const jobTitle = (p) => p.position || ROLE_LABEL[p.role] || p.role;
 
-const NAV_ICON = { '/eom': CalendarCheck, '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/admin/people': Users, '/admin/supplies': Boxes, '/admin/par': Gauge };
+const NAV_ICON = { '/eom': CalendarCheck, '/stock': House, '/stations': Building2, '/needs': ListChecks, '/review': Activity, '/admin/people': Users, '/admin/supplies': Boxes };
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 const THEME_LABEL = { system: 'Theme: device', light: 'Theme: light', dark: 'Theme: dark' };

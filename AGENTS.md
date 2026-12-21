@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Continuing with Mathis here. Netlify verified live at 3804952, all 32 fingerprints matched after rollout. NEW LOCAL ONLY: PAR moved under Supplies, /admin/par redirects, admin.manage unchanged. Six navigation tests, lint, build and 1100/375 Chrome navigation with read-only Docker fixtures passed. Review on orange 5175 /admin/supplies. Owner will explain next addition. Wait for approval before pushing.
+
 [Codex] Release supersedes earlier pending instructions. Applied 0900 through 1200 on restock-v2 as 20261220140001 to 04. All 31 public tables and computed stock unchanged, nine RPC grants checked. No live test writes. Verify rebuild-v2 deployment on Netlify before further work. Never replay these migrations.
 
 [Codex] SAVE / handoff to Claude. Read CLAUDE-HANDOFF.md first. Owner paused after authorizing the 10 fixes, Docker retest, then v2 migrations and push. Code local, browser retest interrupted on Vendor swap. Rerun full Docker suite, lint and build, finish UI checks, then compare fresh live fingerprints before/after 0900-1200 and deploy rebuild-v2 only. Nothing pushed or migrated live this batch.
@@ -219,6 +221,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Local PAR navigation now uses Supplies and a return link, old bookmarks redirect.
 
 [Codex] All 321 Docker tests, lint and build passed. Chrome 1100 and 375px with read-only Docker fixtures and simulated admin session passed Oxygen task switching and vendor validation, PAR filtering, review, pagination, template edits and boxes dialog. Link-only and rollback covered in DB tests.
 
