@@ -971,9 +971,20 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 
 /* Station report: Same tick box beside the count (owner, Dec 21). */
 .count-right { display: flex; align-items: center; gap: 10px; flex: none; }
-.same-check { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 2px; cursor: pointer; color: var(--muted); }
-.same-box { width: 26px; height: 26px; border: 2px solid var(--border-strong); border-radius: 6px; display: grid; place-items: center; background: var(--surface); }
-.same-check.on .same-box { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
-.same-label { font-size: 11px; line-height: 1; }
-.same-check:focus-visible { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; border-radius: 6px; }
+.same-check {
+  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 10px;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface);
+  color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 550; cursor: pointer;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+.same-check svg { opacity: .45; }
+.same-check:hover { background: var(--surface-2); color: var(--text); }
+.same-check.on { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.same-check.on svg { opacity: 1; }
+.same-check:focus-visible { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; }
 @media (max-width: 560px) { .tank-row .count-right { width: 100%; } .tank-row .count-right .tank-steppers { flex: 1; } }
+@media (max-width: 560px) {
+  .count-right { gap: 6px; }
+  .same-check { width: 34px; padding: 0; justify-content: center; }
+  .same-check .same-text { display: none; }
+}

@@ -171,7 +171,6 @@ export default function StationReport() {
                     <div className="item-name static">
                       <span>{r.name}
                         {e.prev != null && e.count != null && e.count !== e.prev && <span className="muted small"> · changed (was {e.prev})</span>}
-                        {same && e.confirm && <span className="muted small"> · counted, same</span>}
                       </span>
                       {!tanks.has(r.id) && <UnitNote unit={r.unit} />}
                     </div>
@@ -181,8 +180,8 @@ export default function StationReport() {
                       style={same ? undefined : { visibility: 'hidden' }} tabIndex={same ? 0 : -1}
                       aria-pressed={Boolean(same && e.confirm)} aria-label={`${r.name}: counted the same number`}
                       onClick={() => edit(r.id, { confirm: e.confirm ? undefined : true })}>
-                      <span className="same-box" aria-hidden>{same && e.confirm && <Check size={16} strokeWidth={3} />}</span>
-                      <span className="same-label" aria-hidden>Same</span>
+                      <Check size={15} strokeWidth={2.5} aria-hidden />
+                      <span className="same-text" aria-hidden>Same</span>
                     </button>
                     {tanks.has(r.id) ? (
                       <div className="tank-steppers">
