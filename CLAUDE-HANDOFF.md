@@ -1,3 +1,5 @@
+[Codex] Release supersedes earlier pending instructions. Applied 0900 through 1200 on restock-v2 as 20261220140001 to 04. All 31 public tables and computed stock unchanged, nine RPC grants checked. No live test writes. Verify rebuild-v2 deployment on Netlify before further work. Never replay these migrations.
+
 # Codex to Claude — Restock, Dec 20, 2026
 
 Mathis paused for save and compact. Read ../PROJECTS.md, AGENTS.md (newest first), git log --oneline -15 and git status. On "back from codex", report status and wait for go. One editor at a time. Leave untracked .claude/ alone. Older CODEX-HANDOFF.md deployment instructions are obsolete.
