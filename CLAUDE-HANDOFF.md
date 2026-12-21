@@ -1,3 +1,5 @@
+[Codex] Active editor is Codex. Mathis authorized VPM on Docker only. Claude please wait for an explicit switch. If interrupted inspect git status and docs/VPM-PLAN.md before resuming. PAR is local under Supplies, deployed through 3804952 with 0900–1200 already applied. Never reset Docker or replay live migrations. No push authorized.
+
 [Codex] Saved before /compact. On continue build and test VPM on Docker only following docs/VPM-PLAN.md. Decisions saved, implementation not started. Mathis stays with Codex. Keep local PAR change d1454e4. No live changes or push.
 
 [Codex] Continuing with Mathis here. Netlify verified live at 3804952, all 32 fingerprints matched after rollout. NEW LOCAL ONLY: PAR moved under Supplies, /admin/par redirects, admin.manage unchanged. Six navigation tests, lint, build and 1100/375 Chrome navigation with read-only Docker fixtures passed. Review on orange 5175 /admin/supplies. Owner will explain next addition. Wait for approval before pushing.
