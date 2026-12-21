@@ -1,5 +1,5 @@
 import { ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
@@ -45,7 +45,11 @@ function Board({admin}) {
   },[date,data?.today,reload]);
   if (!data) return <p>{error || 'Loading fleet…'}</p>;
   const day = date || data.today;
-  const all = data.vehicles || [];
+  const fleet = data.vehicles || [];
+  const code=v=>String(v.info.barcode||'').trim().toUpperCase();
+  const all=fleet.map(v=>({...v,duplicate:code(v) && fleet.some(o=>o.id!==v.id && code(o)===code(v))}));
+  const conflict=all.filter(v=>v.duplicate && code(v)===search.trim().toUpperCase());
+  const historical=day!==data.today;
 
   const base = all.filter(v=>matches(v,search) && (!area.region || current(v).region===area.region)
     && (!area.station || current(v).station===area.station));
@@ -56,15 +60,16 @@ function Board({admin}) {
     'In service': v=>status(v)==='In service',
     'Reserve': v=>status(v)==='Reserve',
     'OOS': v=>statuses.slice(1,3).includes(status(v)) || status(v)==='OOS • verify location',
-    'Check when back': v=>status(v)==='Away for repairs',
+    'Check when back': v=>v.away,
     'Extinguisher': v=>extinguisherDue(v,data.today),
-    'Review': v=>v.info.review || !v.info.status || service(v)[0]==='unknown',
+    ...(admin?{'Review': v=>v.duplicate || v.info.review || !v.info.status || service(v)[0]==='unknown'}:{}),
     'Unchecked': pending,
-    'Checked': v=>v.daily,
+    'Checked': v=>v.daily && !v.away,
     'Retired': v=>!v.active,
   };
-  const subset = name=>base.filter(v=>(name==='Retired'?!v.active:v.active) && (!name || cards[name](v)));
+  const subset = name=>base.filter(v=>(name==='Retired'?!v.active:historical?v.onRoster:v.active) && (!name || cards[name](v)));
   const list = subset(filter);
+  const eligible=list.filter(v=>v.active && !v.away && status(v)!=='Away for repairs');
   const present=unique(list.map(v=>current(v).region||'Unassigned'));
   const groups=[...regions.filter(r=>present.includes(r)),...present.filter(r=>!regions.includes(r))];
   const done=subset('Checked').length;
@@ -78,13 +83,15 @@ function Board({admin}) {
     <PageHeader title="Vehicle maintenance">
       <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
-      <button className="btn btn-primary" disabled={!list.length||filter==='Retired'} onClick={()=>launch('Bulk',list)}>Bulk readings</button>
+      <button className="btn btn-primary" disabled={!eligible.length||filter==='Retired'} onClick={()=>launch('Bulk',eligible)}>Bulk readings</button>
     </PageHeader>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="vp-toolbar">
       <label className="field"><input type="search" aria-label="Find vehicle" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <button className="btn" aria-expanded={more} onClick={()=>setMore(!more)}><SlidersHorizontal size={16}/>Filters</button>
     </div>
+    {historical && <small>Checks reflect the selected day. Vehicle details and assignments show current information.</small>}
+    {conflict.length>1 && <p className="soon" role="alert">Shared barcode · {conflict.map(v=>v.label).join(', ')}. Verify the vehicle number before entering readings.</p>}
     {more && <div className="vp-filters">
       {f('region','Region',unique(all.map(v=>current(v).region)))}
       {f('station','Station',unique(all.map(v=>current(v).station)))}
@@ -115,19 +122,20 @@ function Board({admin}) {
           return <div key={v.id} className="vp-row">
             <button onClick={()=>launch('Details',v)}>
               <span><strong>{v.label}</strong> · {status(v)}<small>{place(current(v))}</small>
+                {v.duplicate && <small className="soon">Shared barcode · verify number</small>}
                 {v.info.transfer && <small>Home · {place(v.info)}</small>}</span>
               <span><b className={tone}>{tone==='due'?'LOF due · ':tone==='soon'?'Due soon · ':tone==='ok'?'Not due · ':''}{text}</b><small>{r.miles ?? '—'} mi · {r.hours ?? '—'} h</small>
                 <small>{ticketOpen(v)?v.info.ticket:''} {extinguisherDue(v,data.today)?'Check extinguisher':''}</small></span>
-              <span>{v.daily?'✓ Checked':v.away?'Check when back':'Unchecked'}
+              <span>{v.away?'Check when back':v.daily?'✓ Checked':'Unchecked'}
                 {date && v.daily && <small>{v.daily.miles} mi · {v.daily.hours??'—'} h · {v.daily.author}</small>}
                 <small>{r.checked?when(r.checked).slice(5,10).split('-').reverse().join('/')+' '+r.author.split(/\s+/).map(s=>s[0]).join(''):r.date?'Scan '+r.date:'No check yet'}</small></span>
             </button>
-            {v.active && <button className="btn" onClick={()=>launch('Reading',v)}>Update</button>}
+            {v.active && !v.away && status(v)!=='Away for repairs' && <button className="btn" onClick={()=>launch('Reading',v)}>Update</button>}
           </div>;
         })}
       </details>;
     })}
-    {dialog && <Editor {...dialog} key={dialog.kind} admin={admin} day={day} launch={launch} close={()=>open(null)}
+    {dialog && <Editor {...dialog} stations={data.stations||{}} key={dialog.kind} admin={admin} day={day} launch={launch} close={()=>open(null)}
       saved={()=>{open(null);setNotice('Saved · '+dialog.kind);reload();window.dispatchEvent(new Event('vpm-saved'));}}/>}
   </div>;
 }
@@ -137,7 +145,13 @@ function Details({v,admin,launch}) {
   const events=data?.history||[];
   const i=v.info;
   const r=reading(v);
-  const actions=v.active?['Reading','Transfer','Availability','Damage',i.ticket==='In Progress'?'Pickup':'Ticket']:[];
+  const pickup=i.ticket==='In Progress';
+  const actions=v.active?['Transfer','Damage']:[];
+  if(v.active){
+    if(!v.away && status(v)!=='Away for repairs') actions.unshift('Reading');
+    actions.push(pickup?'Pickup':'Availability');
+    if(!pickup && ['hours','miles'].includes(i.basis)) actions.push('Ticket');
+  }
   if(admin) actions.push('Profile');
   const [photo,setPhoto]=useState('');
   const seen=new Set();
@@ -146,8 +160,9 @@ function Details({v,admin,launch}) {
     {i.transfer && <p>Permanent · {place(i)}</p>}
     <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
     {i.scan && v.latest && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
+    {v.duplicate && <p className="soon">Shared barcode · confirm {v.label} before recording readings.</p>}
     <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
-    {i.review && <p className="soon">Review · {i.review}</p>}
+    {admin && i.review && <p className="soon">Review · {i.review}</p>}
     <div className="vp-grid">{actions.map(k=><button type="button" className="btn" key={k} onClick={()=>launch(k,v)}>
       {({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k}</button>)}</div>
     <details name="vp-history"><summary>Vehicle profile</summary>
@@ -183,7 +198,7 @@ function Readings({v,data,update}) {
   const f=fields(data,update);
   const r=reading(v);
   return <>
-    <p>{v.label} · Previous {r.miles??'—'} mi · {r.hours??'—'} h</p>
+    <p>{v.label}{v.duplicate?' · Shared barcode':''} · Previous {r.miles??'—'} mi · {r.hours??'—'} h</p>
     <div className="vp-grid">{f('miles','Mileage','number',true)}
       {v.info.meter!==false && f('hours','Engine hours','number',true)}</div>
     {f('note',data.source==='Fleet'?'Work done':'Note or reason for lower reading','text',data.source==='Fleet')}
@@ -203,7 +218,7 @@ async function jpeg(file) {
   return canvas.toDataURL('image/jpeg',0.7);
 }
 
-function Editor({kind,v,day,admin,launch,close,saved}) {
+function Editor({kind,v,day,admin,launch,close,saved,stations}) {
   const i=v.info||{};
   const bulk=kind==='Bulk';
   const pickup=kind==='Pickup';
@@ -222,6 +237,18 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
       time:(pickup||availability?fleetTime().slice(0,10):day)+fleetTime().slice(10)};
     return {};
   });
+  const dirty=useRef(false);
+  const [discard,askDiscard]=useState(false);
+  const dismiss=()=>{
+    if(busy) return;
+    if(dirty.current) askDiscard(true);
+    else close();
+  };
+  useEffect(()=>{
+    const warn=e=>{if(dirty.current){e.preventDefault();e.returnValue=true;}};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[]);
   const [lookup,find] = useState('');
   const [expanded,expand] = useState(null);
   const [rows,change]=useState({});
@@ -232,11 +259,28 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
   const f=fields(data,set);
   const returning=availability && i.status==='Away for repairs' && data.status && data.status!==i.status;
   const checking=bulk||kind==='Reading'||pickup||returning;
-  const assignment=<>{f('region','Region',regions)}{f('station','Station')}{f('unit','MedStar unit')}</>;
+  const assignment=<>
+    <label className="field">Region<select value={data.region||''} onChange={e=>set({...data,region:e.target.value,station:''})}>
+      <option value="">Unassigned</option>{regions.map(r=><option key={r}>{r}</option>)}
+    </select></label>
+    <label className="field">Station<select value={data.station||''} onChange={e=>set({...data,station:e.target.value,region:stations[e.target.value]||data.region})}>
+      <option value="">Unassigned</option>{Object.entries(stations).map(([n,r])=><option key={n} value={n}>{n} · {r}</option>)}
+    </select></label>
+    {f('unit','MedStar unit')}</>;
   const toggle=(k,label)=><label className="check"><input type="checkbox" checked={data[k]} onChange={e=>set({...data,[k]:e.target.checked})}/>{label}</label>;
   async function submit(e){
     e.preventDefault();
-    if(busy)return;
+    if(busy||discard)return;
+    if(bulk){
+      const invalid=e.currentTarget.querySelector('input:invalid,select:invalid');
+      if(invalid){
+        const id=invalid.closest('details')?.dataset.vehicle;
+        if(id) expand(id);
+        fail('Complete the highlighted field before saving.');
+        requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity();});
+        return;
+      }
+    }
     lock(true);fail('');
     try{
       let payload={...data};
@@ -259,10 +303,10 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
     }catch(err){fail(err.message||'Could not save. Check your entries.');}
     finally{lock(false);}
   }
-  return <Modal open onClose={busy?undefined:close} title={(v.label?v.label+' · ':'')+kind}>
-    <form className="vpm vp-editor stack" onSubmit={submit} onInvalid={e=>{
+  return <Modal open onClose={dismiss} title={(v.label?v.label+' · ':'')+kind}>
+    <form className="vpm vp-editor stack" noValidate={bulk} onChange={e=>{if(e.target.type!=='search')dirty.current=true;}} onSubmit={submit} onInvalid={e=>{
       const section=e.target.closest('details');
-      if(section) section.open=true;
+      if(section && !bulk) section.open=true;
     }}>
       {kind==='Details' && <Details {...{v,admin,launch}}/>}
       {kind==='Profile' && <>
@@ -311,11 +355,11 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
               find('');
             }}>
               <option value="">{available.length?'Choose a vehicle':'No other matches'}</option>
-              {available.map(row=><option key={row.id} value={row.id}>{row.label} · {place(current(row))}</option>)}
+              {available.map(row=><option key={row.id} value={row.id}>{row.label} · {place(current(row))}{row.duplicate?' · Shared barcode':''}</option>)}
             </select>
           </label>
         </>}
-        {bulk?selected.map(row=><details key={row.id} open={expanded===row.id}>
+        {bulk?selected.map(row=><details key={row.id} data-vehicle={row.id} open={expanded===row.id}>
           <summary onClick={e=>{e.preventDefault();expand(expanded===row.id?null:row.id);}}>
             {row.label} · {rows[row.id].miles || '—'} mi · {rows[row.id].hours || '—'} h
           </summary>
@@ -335,10 +379,13 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
       </>}
       {kind==='Damage update' && <>{f('stage','Status',['Acknowledged','Scheduled for repair','Repaired'],true)}{f('note','Note')}</>}
       {error && <p role="alert" className="due">{error}</p>}
-      <div className="vp-footer">
-        <button type="button" className="btn" disabled={busy} onClick={close}>Close</button>
+      {discard?<div className="vp-footer" role="alert">
+        <button type="button" className="btn" onClick={()=>askDiscard(false)}>Keep editing</button>
+        <button type="button" className="btn btn-danger" onClick={close}>Discard changes</button>
+      </div>:<div className="vp-footer">
+        <button type="button" className="btn" disabled={busy} onClick={dismiss}>Close</button>
         {kind!=='Details' && <button className="btn btn-primary" disabled={busy||bulk&&!Object.values(rows).some(Boolean)}>{busy?'Saving…':'Save'}</button>}
-      </div>
+      </div>}
     </form>
   </Modal>;
 }

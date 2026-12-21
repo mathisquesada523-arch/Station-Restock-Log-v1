@@ -20,6 +20,25 @@ alter table public.vpm_profiles enable row level security;
 alter table public.vpm_events enable row level security;
 revoke all on public.vpm_profiles,public.vpm_events from public,anon,authenticated;
 
+-- Capture changes from both EOM and VPM without rewriting existing roster rows.
+create table public.vpm_roster_changes (
+ vehicle uuid references public.eom_vehicles(id) on delete cascade,
+ changed timestamptz not null default clock_timestamp(),
+ was_active boolean not null
+);
+create index vpm_roster_dates on public.vpm_roster_changes(vehicle,changed);
+alter table public.vpm_roster_changes enable row level security;
+revoke all on public.vpm_roster_changes from public,anon,authenticated;
+create function public.vpm_track_active() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ insert into public.vpm_roster_changes(vehicle,was_active) values(old.id,old.active);
+ return new;
+end $$;
+revoke all on function public.vpm_track_active() from public,anon,authenticated;
+create trigger vpm_active after update of active on public.eom_vehicles
+ for each row when(old.active is distinct from new.active) execute function public.vpm_track_active();
+
 create function public.vpm_board(day_of date default null, focus uuid default null)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare
@@ -28,8 +47,14 @@ declare
 begin
  select * into u from app_users where id=current_app_user_id();
  if u.role is null or u.role::text not in ('admin','supervisor') then raise exception 'Staff access required'; end if;
- return jsonb_build_object('today',today,'vehicles',(
+ return jsonb_build_object('today',today,'stations',(
+ select jsonb_object_agg(coalesce(l.station_number::text,'11'),r.name)
+ from locations l join regions r on r.id=l.region_id where l.organization_id=u.organization_id
+ and (l.station_number is not null or l.name like 'Station 11%')),'vehicles',(
  select jsonb_agg(jsonb_build_object('id',v.id,'label',v.label,'active',v.active,
+ 'onRoster',v.created_at < ((d+1)::timestamp at time zone 'America/New_York') and
+ coalesce((select was_active from vpm_roster_changes where vehicle=v.id
+ and changed>=((d+1)::timestamp at time zone 'America/New_York') order by changed limit 1),v.active),
  'rev',coalesce(p.rev,0),'info',coalesce(p.info,'{}'),
  'latest',lastcheck.entry,'daily',daily.entry,
  'away',case when d>=today then p.info->>'status'='Away for repairs'
@@ -58,7 +83,7 @@ create function public.vpm_save(entries jsonb) returns void
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare
  u app_users; v eom_vehicles; p vpm_profiles; x jsonb; k text; a jsonb; old jsonb;
- stamp timestamptz; prev vpm_events; m numeric; h numeric; pic text; base text; st text;
+ stamp timestamptz; prev vpm_events; following jsonb; area text; code text; m numeric; h numeric; pic text; base text; st text;
 begin
  select * into u from app_users where id=current_app_user_id();
  if u.role is null or u.role::text not in ('admin','supervisor') then raise exception 'Staff access required'; end if;
@@ -78,7 +103,24 @@ begin
   if p.rev is distinct from (x->>'rev')::integer then raise exception '% changed. Refresh and try again.',v.label; end if;
   old:=p.info;
   if not v.active and k<>'Profile' then raise exception 'Vehicle retired'; end if;
+  if k in ('Profile','Transfer') and nullif(trim(a->>'station'),'') is not null then
+   select r.name into area from locations l join regions r on r.id=l.region_id
+    where l.organization_id=u.organization_id and (l.station_number is not null or l.name like 'Station 11%')
+    and coalesce(l.station_number::text,'11')=trim(a->>'station');
+   if area is null then raise exception 'Choose a listed station'; end if;
+   a:=a || jsonb_build_object('region',area,'station',trim(a->>'station'));
+  end if;
   if k='Profile' and u.role::text='admin' then
+   code:=upper(trim(a->>'barcode'));
+   if nullif(code,'') is not null and code is distinct from upper(trim(old->>'barcode')) then
+    perform pg_advisory_xact_lock(hashtext(u.organization_id::text),hashtext(code));
+    if exists(select from vpm_profiles other join eom_vehicles ev on ev.id=other.vehicle
+      where ev.organization_id=u.organization_id and ev.id<>v.id and upper(trim(other.info->>'barcode'))=code)
+      then raise exception 'Fleet barcode already assigned. Check the vehicle number.'; end if;
+    a:=a || jsonb_build_object('barcode',code);
+   end if;
+   if a->>'basis'='off' and old->>'ticket' in ('Not Started','In Progress') then
+    raise exception 'Finish the open LOF ticket before disabling tracking'; end if;
    if exists(select from eom_vehicles where organization_id=u.organization_id and id<>v.id and
      regexp_replace(upper(label),'^SO[- ]?','')=regexp_replace(upper(trim(a->>'label')),'^SO[- ]?',''))
      then raise exception 'Vehicle number already exists'; end if;
@@ -103,6 +145,7 @@ begin
     then raise exception 'Invalid damage update'; end if;
   elsif k in ('Ticket','Availability','Reading','Pickup') then
    if k='Ticket' then
+    if coalesce(old->>'basis','off')='off' then raise exception 'Set up LOF tracking first'; end if;
     if coalesce(a->>'ticket','')<>(case when old->>'ticket'='Not Started' then 'In Progress' else 'Not Started' end)
      or old->>'ticket'='In Progress' then raise exception 'Check ticket stage'; end if;
     p.info:=old || jsonb_build_object('ticket',a->>'ticket');
@@ -116,6 +159,13 @@ begin
      or (h is null and coalesce(old->>'meter','true')<>'false')
      or coalesce(a->>'source','') not in ('ImageTrend','Physical','Fleet')
      then raise exception '% needs a valid check time and readings',v.label; end if;
+    if k='Reading' and old->>'status'='Away for repairs' and
+       stamp>=coalesce((old->>'awaySince')::timestamptz,'-infinity'::timestamptz)
+       then raise exception 'Vehicle is away. Record its return first.'; end if;
+    select details into following from vpm_events where vehicle=v.id and checked>stamp
+     order by checked,entered desc limit 1;
+    if m>(following->>'miles')::numeric or h>(following->>'hours')::numeric
+     then raise exception '% exceeds the next recorded reading. Check the date and values.',v.label; end if;
     select * into prev from vpm_events where vehicle=v.id and checked<=stamp order by checked desc,entered desc limit 1;
     if prev.id is null then prev.details:=old->'scan'; end if;
     if (m<(prev.details->>'miles')::numeric or h<(prev.details->>'hours')::numeric)

@@ -79,6 +79,32 @@ test('mileage overrides, no hour meter and return checks',async()=>{
   expect((await save(sup,{id:v.id,rev:away.rev,kind:'Availability',data:{status:'In service'}})).ok).toBe(false);
   expect((await apply('Availability',{status:'OOS at station',source:'Physical',miles:23110,time})).info.status).toBe('OOS at station');
 });
+test('late entries cannot exceed the next check and away readings are blocked',async()=>{
+  const v=await row();
+  const late=await save(sup,{id:v.id,rev:v.rev,kind:'Reading',data:{...check,time:'2025-01-03T13:00',hours:999,confirm:true}});
+  expect(late.error).toMatch(/next recorded/);
+  const away=await apply('Availability',{status:'Away for repairs'});
+  const time=(await db.query("select to_char(now() at time zone 'America/New_York','YYYY-MM-DD HH24:MI') t")).rows[0].t;
+  expect((await save(sup,{id:v.id,rev:away.rev,kind:'Reading',data:{...check,time}})).error).toMatch(/away/);
+  await apply('Availability',{status:'Reserve',source:'Physical',time,miles:23115});
+});
+test('station mapping, barcode collision and disabled tracking',async()=>{
+  expect((await apply('Transfer',{station:'42',region:'West'})).info.transfer.region).toBe('Bayshore');
+  await apply('Transfer',{});
+  const v=await apply('Profile',{...profile,basis:'off',barcode:'qa123'},admin);
+  expect((await save(admin,{kind:'Profile',rev:0,data:{...profile,label:'QA OTHER',barcode:' QA123 '}})).error).toMatch(/barcode/);
+  expect((await save(sup,{kind:'Ticket',id:v.id,rev:v.rev,data:{ticket:'Not Started'}})).error).toMatch(/tracking/);
+});
+test('roster coverage respects creation, retirement and reactivation',async()=>{
+  const v=await row();
+  expect(v.onRoster).toBe(false);
+  await db.query("update eom_vehicles set created_at='2024-01-01' where id=$1",[v.id]);
+  await apply('Profile',{...profile,active:false},admin);
+  expect((await row()).onRoster).toBe(true);
+  await db.query("update vpm_roster_changes set changed='2025-01-02' where vehicle=$1",[v.id]);
+  await apply('Profile',{...profile,active:true},admin);
+  expect((await row()).onRoster).toBe(false);
+});
 test('damage stays with retired roster entry and photo is private',async()=>{
   const photo='data:image/jpeg;base64,/9j/AA==';
   const v=await apply('Damage',{description:'Dent',location:'Front',photo});
