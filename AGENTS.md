@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Shortened VPM profile, history, details and bulk popups with collapsible sections and searchable bulk picker. Chrome 375/1100 local fixtures verified retained entries and rolled-back saves, lint and build passed. Review on 5175 only. No push.
+
 [Codex] VPM dashboard simplified locally. Owner reviewing orange Docker /vpm. Four LOF/readiness cards, tap daily progress for unchecked, Filters for date, station, region and all statuses, one region open. No deployment. Scan review still pending.
 
 [Codex] VPM ready for Mathis to review at http://127.0.0.1:5175/vpm on orange Docker only. Codex remains editor until explicit switch. See docs/VPM-PLAN.md. Local PAR under Supplies retained. SQL 1300 applied manually to Docker only, no migration history entry. Do not reset or replay it. No push or hosted writes authorized. Live last verified 3804952 through 1200.
@@ -227,6 +229,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Shortened VPM profile, history, details and bulk popups with collapsible sections and searchable bulk picker. Chrome 375/1100 local fixtures verified retained entries and rolled-back saves, lint and build passed. Review on 5175 only. No push.
 
 [Codex] VPM dashboard simplified locally. Owner reviewing orange Docker /vpm. Four LOF/readiness cards, tap daily progress for unchecked, Filters for date, station, region and all statuses, one region open. No deployment. Scan review still pending. 329 tests, lint and build passed. Admin and supervisor Chrome fixtures at 375 and 1100 exercised dashboard filters and rolled-back Docker entries. No QA events remain.
 

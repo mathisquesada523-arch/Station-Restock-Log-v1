@@ -38,3 +38,18 @@
  .vp-row small {display:inline;margin-left:4px}
  .vp-grid {grid-template-columns:1fr}
 }
+
+.modal-body:has(.vp-editor) {padding:16px;gap:10px}
+.vp-editor.stack {gap:9px}
+.vp-editor .vp-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vp-editor .btn {padding:6px 8px;font-size:.88rem;white-space:normal;line-height:1.2}
+.vp-editor .field {min-width:0;gap:4px;font-size:.88rem}
+.vp-editor .field :is(input,select) {min-height:44px;padding:7px 9px;font-size:1rem}
+.vp-editor details {border-top:1px solid var(--border)}
+.vp-editor summary {padding:11px 2px;font-size:.92rem}
+.vp-editor details[open] > :not(summary) {margin-bottom:8px}
+.vp-editor p {font-size:.9rem}
+.vp-footer {display:flex;gap:8px;position:sticky;bottom:-1px;background:var(--surface);padding:8px 0;z-index:1}
+.vp-footer button {flex:1}
+.vp-editor input,.vp-editor select {scroll-margin-bottom:80px}
+@media(max-width:360px){.vp-editor .vp-grid:has(.field) {grid-template-columns:1fr}}

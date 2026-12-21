@@ -143,18 +143,18 @@ function Details({v,admin,launch}) {
   const seen=new Set();
   return <>
     <strong>{status(v)} · {place(current(v))}</strong>
-    <p>Permanent · {place(i)}</p>
+    {i.transfer && <p>Permanent · {place(i)}</p>}
     <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
     {i.scan && v.latest && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
     <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
     {i.review && <p className="soon">Review · {i.review}</p>}
     <div className="vp-grid">{actions.map(k=><button type="button" className="btn" key={k} onClick={()=>launch(k,v)}>
       {({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k}</button>)}</div>
-    <details><summary>Vehicle profile</summary>
+    <details name="vp-history"><summary>Vehicle profile</summary>
       {['barcode','type','height','manufacturer','extinguisher','expires','basis','interval','warning'].map(key=><p key={key}>{key} · {i[key]??'—'}</p>)}
     </details>
     {error && <p role="alert">{error}</p>}
-    <strong>Damage history</strong>
+    <details name="vp-history"><summary>Damage history · {events.filter(e=>e.kind==='Damage').length}</summary>
     {data && !events.some(e=>e.kind==='Damage') && <p>No damage reported.</p>}
     {events.filter(e=>e.kind==='Damage').map(e=><div key={e.id}>
       <b>{e.details.location} · {events.find(a=>a.details.damage===e.id && a.kind==='Damage update')?.details.stage||'New'}</b>
@@ -163,7 +163,8 @@ function Details({v,admin,launch}) {
       {v.active && <button type="button" className="btn" onClick={()=>launch('Damage update',{...v,damage:e.id})}>Update damage</button>}
     </div>)}
     {photo && (photo==='error'?<p>Photo unavailable</p>:<img alt="Vehicle damage" src={photo} style={{maxWidth:'100%'}}/>)}
-    <details><summary>Daily readings</summary>
+    </details>
+    <details name="vp-history"><summary>Daily readings</summary>
       {events.filter(e=>e.checked).sort((a,b)=>b.checked.localeCompare(a.checked)).map(e=>{
         const date=when(e.checked).slice(0,10);
         if(seen.has(date)) return null;
@@ -171,7 +172,7 @@ function Details({v,admin,launch}) {
         return <p key={date}>{date} · {e.details.miles} mi · {e.details.hours??'—'} h · {e.author}</p>;
       })}
     </details>
-    <details><summary>All changes · {events.length}</summary>
+    <details name="vp-history"><summary>All changes · {events.length}</summary>
       {events.map(e=><details key={e.id}><summary>{e.kind} · {when(e.entered)} · {e.author}</summary>
         {Object.entries(e.details).map(([k,val])=><p key={k}>{k} · {String(val)}</p>)}</details>)}
     </details>
@@ -222,7 +223,10 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
     return {};
   });
   const [lookup,find] = useState('');
+  const [expanded,expand] = useState(null);
   const [rows,change]=useState({});
+  const selected=bulk?v.filter(row=>rows[row.id]):[];
+  const available=bulk?v.filter(row=>!rows[row.id] && matches(row,lookup)):[];
   const [busy,lock]=useState(false);
   const [error,fail]=useState('');
   const f=fields(data,set);
@@ -256,24 +260,32 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
     finally{lock(false);}
   }
   return <Modal open onClose={busy?undefined:close} title={(v.label?v.label+' · ':'')+kind}>
-    <form className="vpm stack" onSubmit={submit}>
+    <form className="vpm vp-editor stack" onSubmit={submit} onInvalid={e=>{
+      const section=e.target.closest('details');
+      if(section) section.open=true;
+    }}>
       {kind==='Details' && <Details {...{v,admin,launch}}/>}
       {kind==='Profile' && <>
+        <details name="vp-profile" open><summary>Vehicle</summary>
         <div className="vp-grid">{f('label','Vehicle number','text',true)}{f('barcode','Fleet barcode')}
           <label className="field">Type or specialty<input list="vp-types" value={data.type||''} onChange={e=>{
             const type=e.target.value;
             const qrv=type.toUpperCase()==='QRV';
             set({...data,type,...(!v.id && (qrv||type==='Ambulance')?{basis:qrv?'miles':'hours',interval:qrv?4500:450,warning:qrv?500:50,target:''}:{})});
           }}/><datalist id="vp-types"><option>Ambulance</option><option>QRV</option><option>Specialty</option></datalist></label>{f('manufacturer','Manufacturer')}{f('height','Height')}
-          {f('custom','Custom availability')}{f('extinguisher','Extinguisher brand')}{f('expires','Extinguisher expiry','date')}</div>
-        <strong>Permanent assignment</strong><div className="vp-grid">{assignment}</div>
-        <strong>LOF settings</strong>
+          {f('custom','Custom availability')}</div>
+          {toggle('active','Active in VPM and EOM')}</details>
+        <details name="vp-profile"><summary>Equipment and notes</summary>
+        <div className="vp-grid">{f('extinguisher','Extinguisher brand')}{f('expires','Extinguisher expiry','date')}</div>
+        {f('review','Review note')}</details>
+        <details name="vp-profile"><summary>Permanent assignment</summary><div className="vp-grid">{assignment}</div></details>
+        <details name="vp-profile"><summary>LOF settings · {data.basis}</summary>
         <label className="field">Service basis<select value={data.basis} onChange={e=>{
           const basis=e.target.value;
           set({...data,basis,interval:basis==='miles'?4500:450,warning:basis==='miles'?500:50,target:''});
         }}><option value="hours">Engine hours</option><option value="miles">Mileage (QRV)</option><option value="off">Off</option></select></label>
         {data.basis!=='off' && <div className="vp-grid">{f('interval','Interval','number',true)}{f('warning','Warn within','number',true)}{f('target','Next due','number')}</div>}
-        {toggle('meter','Has hour meter')}{toggle('active','Active in VPM and EOM')}{f('review','Review note')}
+        {toggle('meter','Has hour meter')}</details>
       </>}
       {kind==='Transfer' && <><p>Home · {place(i)}. Leave region blank to return home.</p>{assignment}</>}
       {kind==='Ticket' && <><strong>{data.ticket}</strong>
@@ -286,14 +298,33 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
         {f('time','Checked at · Eastern','datetime-local',true)}
         {data.time< fleetTime().slice(0,10) && <small>Late entry · confirm the actual check time.</small>}
         {!pickup && f('source','Source',['ImageTrend','Physical'],true)}
-        {bulk && <label className="field">Find vehicle · {Object.values(rows).filter(Boolean).length} selected<input type="search" value={lookup} onChange={e=>find(e.target.value)}/></label>}
-        {bulk?v.map(row=><div key={row.id} hidden={!rows[row.id]&&!matches(row,lookup)}>
-          <label className="check"><input type="checkbox" checked={!!rows[row.id]} onChange={e=>change({...rows,[row.id]:e.target.checked?{}:null})}/>{row.label} · {place(current(row))}</label>
-          {rows[row.id] && <Readings v={row} data={{...data,...rows[row.id]}} update={values=>{
+        {bulk && <>
+          <label className="field">Find vehicle · {selected.length} selected
+            <input type="search" placeholder="SO number or Fleet barcode" value={lookup} onChange={e=>find(e.target.value)}/>
+          </label>
+          <label className="field">Add vehicle
+            <select value="" disabled={!available.length} onChange={e=>{
+              const id=e.target.value;
+              if(!id) return;
+              change({...rows,[id]:{}});
+              expand(id);
+              find('');
+            }}>
+              <option value="">{available.length?'Choose a vehicle':'No other matches'}</option>
+              {available.map(row=><option key={row.id} value={row.id}>{row.label} · {place(current(row))}</option>)}
+            </select>
+          </label>
+        </>}
+        {bulk?selected.map(row=><details key={row.id} open={expanded===row.id}>
+          <summary onClick={e=>{e.preventDefault();expand(expanded===row.id?null:row.id);}}>
+            {row.label} · {rows[row.id].miles || '—'} mi · {rows[row.id].hours || '—'} h
+          </summary>
+          <Readings v={row} data={{...data,...rows[row.id]}} update={values=>{
             const {miles,hours,note,confirm}=values;
             change({...rows,[row.id]:{miles,hours,note,confirm}});
-          }}/>}
-        </div>):<Readings v={v} data={data} update={set}/>}
+          }}/>
+          <button type="button" className="link-btn" onClick={()=>change({...rows,[row.id]:null})}>Remove {row.label}</button>
+        </details>):<Readings v={v} data={data} update={set}/>}
       </>}
       {pickup && data.lof==='Yes' && ['hours','miles'].includes(i.basis) && data[i.basis] &&
         <strong>Next LOF · {Number(data[i.basis])+Number(i.interval)} {i.basis}</strong>}
@@ -304,7 +335,7 @@ function Editor({kind,v,day,admin,launch,close,saved}) {
       </>}
       {kind==='Damage update' && <>{f('stage','Status',['Acknowledged','Scheduled for repair','Repaired'],true)}{f('note','Note')}</>}
       {error && <p role="alert" className="due">{error}</p>}
-      <div className="vp-grid">
+      <div className="vp-footer">
         <button type="button" className="btn" disabled={busy} onClick={close}>Close</button>
         {kind!=='Details' && <button className="btn btn-primary" disabled={busy||bulk&&!Object.values(rows).some(Boolean)}>{busy?'Saving…':'Save'}</button>}
       </div>
