@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Saved after VPM release. No outstanding code or deployment. Resume owner review on orange Docker 5175 at /vpm. Suggested first step is Admin, Filters, Review to check the shared SO-67/SO-73 barcode. Leave unverified scans on Docker. Claude handoff current.
+
 [Codex] Deployment verified. origin/rebuild-v2 6da017b, Netlify served the new VPM and Supplies/PAR assets, 32/32 fingerprints identical after deployment. Live 40 active EOM vehicles, zero VPM profiles/events. No signed-in live tests. Do not repeat deployment. Next owner review and vehicle setup. This local handoff follows the deployed release.
 
 [Codex] Release handoff supersedes all older holds for this batch. Mathis approved VPM storage and publication with PAR under Supplies. Applied 20261221001300_v2_vpm to restock-v2, all 32 existing fingerprints matched and all three new tables empty. Never replay. Release code 640b652. Check origin/rebuild-v2 and Netlify before any further deployment. Next owner reviews /vpm and configures live vehicles. Live uses existing EOM roster only. No scan, QA or demo imports. Docker 5175 retains scan baselines for review. Claude remains backup until explicit switch.
@@ -233,6 +235,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Save checkpoint. All ten VPM findings addressed. 332 tests passed, both roles tested on Docker. Release 6da017b includes PAR under Supplies. Live data comparison complete.
 
 [Codex] Verified deployment 6da017b and final data comparison.
 
