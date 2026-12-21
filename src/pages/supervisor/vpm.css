@@ -1,0 +1,39 @@
+.vp-toolbar,.vp-progress,.vp-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vp-toolbar {align-items:end}
+.vp-toolbar label {flex:1;min-width:100px}
+.vp-toolbar label:first-child {flex:3;min-width:205px}
+.vp-progress {justify-content:space-between}
+.vp-grid,.vp-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vp-summary {grid-template-columns:repeat(6,minmax(0,1fr))}
+.vpm .field :is(select,input) {min-width:0;width:100%}
+.vp-summary button,.vp-group {background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.vp-summary button {padding:12px;text-align:left;font-size:.85rem;cursor:pointer}
+.vp-summary strong {font-size:1.35rem;display:block}
+.vp-summary button[aria-pressed=true],.vp-summary button:hover {border-color:var(--accent);background:var(--surface-3)}
+.vpm summary {padding:14px;cursor:pointer;font-weight:600}
+.vp-row {padding:10px 14px;border-top:1px solid var(--border)}
+.vp-row button:first-child {background:transparent;border:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1.35fr 1fr 1fr;flex:1;gap:8px;overflow-wrap:anywhere}
+.vp-row:hover {background:var(--surface-2)}
+.vp-row small {display:block;color:var(--muted);margin-top:4px}
+.vpm .due {color:var(--danger)}
+.vpm .soon {color:light-dark(#945500,#ffd38c)}
+.vpm .ok {color:light-dark(#087450,#68d8a2)}
+.vpm {overflow-wrap:anywhere}
+.vp-more {display:none}
+@media(max-width:680px){
+ .vp-more {display:block;align-self:start}
+ .vp-summary button.vp-extra {display:none}
+ .vp-summary button {display:flex;align-items:center;gap:5px;line-height:1.1;min-height:48px}
+ .vp-summary strong {font-size:1.05rem}
+ .vp-summary button {overflow-wrap:anywhere}
+ .vp-progress .small {display:none}
+ .vp-progress .field {max-width:150px}
+ .vp-progress strong {font-size:.88rem}
+ .vpm.stack {gap:10px}
+ .vp-summary {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .vp-summary button {padding:5px;font-size:.77rem}
+ .vp-toolbar label:first-child {min-width:100%}
+ .vp-row button:first-child {grid-template-columns:1fr;min-width:150px}
+ .vp-row small {display:inline;margin-left:4px}
+ .vp-grid {grid-template-columns:1fr}
+}

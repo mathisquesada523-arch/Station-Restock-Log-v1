@@ -1,6 +1,6 @@
 # Vehicle Preventative Maintenance (VPM) — agreed scope
 
-Mathis wants implementation after save and /compact. No code, schema or import yet. Continue in Codex. Claude is backup. One editor. Ask one short question at a time only if needed.
+First implementation and scan baseline are now on Docker only. Review SO-74 dual region, SO-67 temporary location and shared barcode with SO-73, SO-56 contradictory target, SO-57 special note, SO-90/91 service basis and other Review rows. Scan dates have no year and never count toward check completion. Non-red rows provisionally in service. Verify LOF ticket stages and OOS locations. Historical dates use the current roster with recorded away events. Initial large jump alerts are over 1,000 miles or 100 hours. One optional compressed photo per damage report. No automatic rig checks or D4H integration. Continue in Codex. Claude is backup. One editor. Ask one short question at a time only if needed.
 
 ## Local only
 - Keep local PAR move d1454e4. Live v2 verified at 3804952. No push, live migrations or live writes authorized for VPM.

@@ -20,6 +20,7 @@ const Needs = lazy(() => import('./pages/supervisor/Needs.jsx'));
 const Restock = lazy(() => import('./pages/supervisor/Restock.jsx'));
 const Review = lazy(() => import('./pages/supervisor/Review.jsx'));
 const Receive = lazy(() => import('./pages/supervisor/Receive.jsx'));
+const Vpm = lazy(() => import('./pages/supervisor/Vpm.jsx'));
 const OxygenSwap = lazy(() => import('./pages/supervisor/OxygenSwap.jsx'));
 const OxygenBottles = lazy(() => import('./pages/supervisor/OxygenBottles.jsx'));
 const BottleMove = lazy(() => import('./pages/supervisor/BottleMove.jsx'));
@@ -64,6 +65,7 @@ export default function App() {
             <Route path="stations/:id/receive" element={guard('walkthrough.write', <Receive />)} />
             <Route path="stations/:id/add" element={guard('walkthrough.write', <AddItems />)} />
             <Route path="stations/:id/oxygen" element={guard('walkthrough.write', <OxygenSwap />)} />
+            <Route path="vpm" element={guard('walkthrough.write', <Vpm />)} />
             <Route path="oxygen" element={guard('stock.read_all', <OxygenBottles />)} />
             <Route path="oxygen/move" element={guard('walkthrough.write', <BottleMove />)} />
             <Route path="needs" element={guard(['walkthrough.write', 'logs.read_all'], <Needs />)} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Activity, Boxes, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
+import FridayCount from './FridayCount.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
@@ -32,7 +33,7 @@ export default function AppShell() {
   const [hideEomTab, setHideEomTab] = useState(false);
   const onCover = badgeScreen && !signedIn;
   const onSignIn = Boolean(useMatch('/signin'));
-  const { crew, staff } = navGroups(can, signedIn);
+  const { crew, staff } = navGroups(can, signedIn, profile?.role);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
   const { pathname } = useLocation();
   const tabsRef = useRef(null);
@@ -106,7 +107,7 @@ export default function AppShell() {
             </div>
             {signedIn && staff.length > 0 && <div className="tabs-staff" role="group" aria-label="Staff navigation">
               {staff.map((n) => (
-                <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}><NavIcon to={n.to} />{n.label}</NavLink>
+                <NavLink key={n.to} to={n.to} className={tabClass('tab tab-staff')}><NavIcon to={n.to} />{n.label}{n.to === '/vpm' && <FridayCount />}</NavLink>
               ))}
             </div>}
           </div>

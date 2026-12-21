@@ -1,0 +1,298 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../auth/context.js';
+import { useAsync } from '../../lib/hooks.js';
+import { rpc } from '../../lib/supabase.js';
+import { Modal, PageHeader } from '../../components/ui.jsx';
+import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue } from '../../lib/vpm.js';
+import './vpm.css';
+
+const regions = ['West','South','Central','Bayshore'];
+const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
+const unique = values => [...new Set(values.filter(Boolean))].sort();
+const place = i => [i.region,i.station && 'Station '+i.station,i.unit].filter(Boolean).join(' · ') || 'Unassigned';
+const when = t => fleetTime(new Date(t)).replace('T',' ');
+const entry = (v,kind,data) => ({id:v.id,rev:v.rev,kind,data});
+const ticketOpen = v => ['Not Started','In Progress'].includes(v.info.ticket);
+const fields = (data,update) => (key,label,type='text',required=false) => {
+  const props = {value:data[key] ?? '',required,onChange:e=>update({...data,[key]:e.target.value})};
+  return <label className="field" key={key}>{label}
+    {Array.isArray(type) ? <select {...props}><option value="">Choose…</option>{type.map(t=><option key={t}>{t}</option>)}</select>
+      : <input {...props} type={type} min={type==='number'?0:undefined} step={type==='number'?'any':undefined}/>}
+  </label>;
+};
+
+export default function Vpm() {
+  const {profile} = useAuth();
+  if (!['admin','supervisor'].includes(profile?.role)) return <p>Not available for your role.</p>;
+  return <Board admin={profile.role==='admin'}/>;
+}
+
+function Board({admin}) {
+  const [date,setDate] = useState('');
+  const [more,setMore] = useState(false);
+  const [filter,setFilter] = useState('');
+  const [search,setSearch] = useState('');
+  const [area,setArea] = useState({});
+  const [dialog,open] = useState(null);
+  const [notice,setNotice] = useState('');
+  const {data,error,reload,refreshing} = useAsync(()=>rpc('vpm_board',{day_of:date||null}),date);
+  useEffect(()=>{
+    const timer=setInterval(()=>{
+      if(!date && data?.today && data.today!==fleetTime().slice(0,10)) reload();
+    },30000);
+    return ()=>clearInterval(timer);
+  },[date,data?.today,reload]);
+  if (!data) return <p>{error || 'Loading fleet…'}</p>;
+  const day = date || data.today;
+  const all = data.vehicles || [];
+  const active = all.filter(v=>v.active);
+  const base = all.filter(v=>matches(v,search) && (!area.region || current(v).region===area.region)
+    && (!area.station || current(v).station===area.station));
+  const cards = {
+    'LOF due': v=>service(v)[0]==='due',
+    'Due soon': v=>service(v)[0]==='soon',
+    'Open LOF': ticketOpen,
+    'In service': v=>status(v)==='In service',
+    'Reserve': v=>status(v)==='Reserve',
+    'OOS': v=>statuses.slice(1,3).includes(status(v)) || status(v)==='OOS • verify location',
+    'Check when back': v=>status(v)==='Away for repairs',
+    'Extinguisher': v=>extinguisherDue(v,data.today),
+    'Review': v=>v.info.review || !v.info.status || service(v)[0]==='unknown',
+    'Unchecked': pending,
+    'Checked': v=>v.daily,
+    'Retired': v=>!v.active,
+  };
+  const subset = name=>base.filter(v=>(name==='Retired'?!v.active:v.active) && (!name || cards[name](v)));
+  const list = subset(filter);
+  const groups = unique(list.map(v=>current(v).region || 'Unassigned'));
+  const f = fields(area,setArea);
+  function launch(kind,v){setNotice('');open({kind,v});}
+  return <div className="vpm stack">
+    <PageHeader title="Vehicle Preventative Maintenance" eyebrow="VPM">
+      <button className="btn" onClick={reload}>{refreshing?'Updating…':'Refresh'}</button>
+      {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
+      <button className="btn btn-primary" disabled={!list.length||filter==='Retired'} onClick={()=>launch('Bulk',list)}>Bulk readings</button>
+    </PageHeader>
+    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    <div className="vp-toolbar">
+      <label className="field">Find vehicle<input type="search" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      {f('region','Region',unique(active.map(v=>current(v).region)))}
+      {f('station','Station',unique(active.map(v=>current(v).station)))}
+      <button className="btn" onClick={()=>{setArea({});setSearch('');setFilter('');setDate('');}}>Clear</button>
+    </div>
+    <div className="vp-summary">{['LOF due','Due soon','Open LOF','OOS','Unchecked','Review','In service','Reserve','Check when back','Extinguisher','Checked','Retired'].map((name,index)=><button className={index>=6 && !more?'vp-extra':''} key={name} aria-pressed={filter===name}
+      onClick={()=>setFilter(filter===name?'':name)}><strong className={name==='LOF due'?'due':''}>{subset(name).length}</strong>{name}</button>)}</div>
+    <button className="link-btn vp-more" aria-expanded={more} onClick={()=>setMore(!more)}>{more?'Fewer filters':'More filters'}</button>
+    <div className="vp-progress">
+      <div><strong>{friday(day)?'Friday fleet check':'Daily checks'} · {subset('Checked').length} of {subset('Checked').length+subset('Unchecked').length}</strong>
+      <p className="muted small">Checks by Eastern date · Away vehicles excused</p></div>
+      <label className="field"><input type="date" aria-label="Checklist date" value={day} max={data.today} onChange={e=>setDate(e.target.value)}/></label>
+    </div>
+    <strong>{filter || 'Fleet'} · {list.length} vehicles {filter && <button className="link-btn" onClick={()=>setFilter('')}>Show all</button>}</strong>
+    {!list.length && <p>No vehicles match.</p>}
+    {groups.map(group=>{
+      const rows=list.filter(v=>(current(v).region||'Unassigned')===group);
+      return <details className="vp-group" key={group+filter+search} open={Boolean(search||filter||area.region)}>
+        <summary>{group} · {rows.length}</summary>
+        {rows.map(v=>{
+          const [tone,text]=service(v);
+          const r=reading(v);
+          return <div key={v.id} className="vp-row">
+            <button onClick={()=>launch('Details',v)}>
+              <span><strong>{v.label}</strong> · {status(v)}<small>{place(current(v))}</small>
+                {v.info.transfer && <small>Home · {place(v.info)}</small>}</span>
+              <span><b className={tone}>{tone==='due'?'LOF due · ':tone==='soon'?'Due soon · ':tone==='ok'?'Not due · ':''}{text}</b><small>{r.miles ?? '—'} mi · {r.hours ?? '—'} h</small>
+                <small>{ticketOpen(v)?v.info.ticket:''} {extinguisherDue(v,data.today)?'Check extinguisher':''}</small></span>
+              <span>{v.daily?'✓ Checked':v.away?'Check when back':'Unchecked'}
+                {date && v.daily && <small>{v.daily.miles} mi · {v.daily.hours??'—'} h · {v.daily.author}</small>}
+                <small>{r.checked?when(r.checked).slice(5,10).split('-').reverse().join('/')+' '+r.author.split(/\s+/).map(s=>s[0]).join(''):r.date?'Scan '+r.date:'No check yet'}</small></span>
+            </button>
+            {v.active && <button className="btn" onClick={()=>launch('Reading',v)}>Update</button>}
+          </div>;
+        })}
+      </details>;
+    })}
+    {dialog && <Editor {...dialog} key={dialog.kind} admin={admin} day={day} launch={launch} close={()=>open(null)}
+      saved={()=>{open(null);setNotice('Saved · '+dialog.kind);reload();window.dispatchEvent(new Event('vpm-saved'));}}/>}
+  </div>;
+}
+
+function Details({v,admin,launch}) {
+  const {data,error}=useAsync(()=>rpc('vpm_board',{focus:v.id}),v.id);
+  const events=data?.history||[];
+  const i=v.info;
+  const r=reading(v);
+  const actions=v.active?['Reading','Transfer','Availability','Damage',i.ticket==='In Progress'?'Pickup':'Ticket']:[];
+  if(admin) actions.push('Profile');
+  const [photo,setPhoto]=useState('');
+  const seen=new Set();
+  return <>
+    <strong>{status(v)} · {place(current(v))}</strong>
+    <p>Permanent · {place(i)}</p>
+    <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
+    {i.scan && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
+    <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
+    {i.review && <p className="soon">Review · {i.review}</p>}
+    <div className="vp-grid">{actions.map(k=><button type="button" className="btn" key={k} onClick={()=>launch(k,v)}>
+      {({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k}</button>)}</div>
+    <details><summary>Vehicle profile</summary>
+      {['barcode','type','height','manufacturer','extinguisher','expires','basis','interval','warning'].map(key=><p key={key}>{key} · {i[key]||'—'}</p>)}
+    </details>
+    {error && <p role="alert">{error}</p>}
+    <strong>Damage history</strong>
+    {data && !events.some(e=>e.kind==='Damage') && <p>No damage reported.</p>}
+    {events.filter(e=>e.kind==='Damage').map(e=><div key={e.id}>
+      <b>{e.details.location} · {events.find(a=>a.details.damage===e.id && a.kind==='Damage update')?.details.stage||'New'}</b>
+      <p>{e.details.description} · {e.author} · {when(e.entered)}</p>
+      {e.photo && <button type="button" className="btn" onClick={()=>rpc('vpm_photo',{event_id:e.id}).then(setPhoto).catch(()=>setPhoto('error'))}>View photo</button>}
+      {v.active && <button type="button" className="btn" onClick={()=>launch('Damage update',{...v,damage:e.id})}>Update damage</button>}
+    </div>)}
+    {photo && (photo==='error'?<p>Photo unavailable</p>:<img alt="Vehicle damage" src={photo} style={{maxWidth:'100%'}}/>)}
+    <details><summary>Daily readings</summary>
+      {events.filter(e=>e.checked).sort((a,b)=>b.checked.localeCompare(a.checked)).map(e=>{
+        const date=when(e.checked).slice(0,10);
+        if(seen.has(date)) return null;
+        seen.add(date);
+        return <p key={date}>{date} · {e.details.miles} mi · {e.details.hours??'—'} h · {e.author}</p>;
+      })}
+    </details>
+    <details><summary>All changes · {events.length}</summary>
+      {events.map(e=><details key={e.id}><summary>{e.kind} · {when(e.entered)} · {e.author}</summary>
+        {Object.entries(e.details).map(([k,val])=><p key={k}>{k} · {String(val)}</p>)}</details>)}
+    </details>
+  </>;
+}
+
+function Readings({v,data,update}) {
+  const f=fields(data,update);
+  const r=reading(v);
+  return <>
+    <p>{v.label} · Previous {r.miles??'—'} mi · {r.hours??'—'} h</p>
+    <div className="vp-grid">{f('miles','Mileage','number',true)}
+      {v.info.meter!==false && f('hours','Engine hours','number',true)}</div>
+    {f('note',data.source==='Fleet'?'Work done':'Note or reason for lower reading','text',data.source==='Fleet')}
+    {(Number(data.miles)>Number(r.miles)+1000 || Number(data.hours)>Number(r.hours)+100 || data.time<(r.checked?when(r.checked).replace(' ','T'):fleetTime().slice(0,10))) &&
+      <label className="check"><input type="checkbox" required checked={!!data.confirm} onChange={e=>update({...data,confirm:e.target.checked})}/>Confirm unusual or backdated readings</label>}
+  </>;
+}
+
+async function jpeg(file) {
+  const image=await createImageBitmap(file);
+  const canvas=document.createElement('canvas');
+  const scale=Math.min(1,1100/Math.max(image.width,image.height));
+  canvas.width=image.width*scale;
+  canvas.height=image.height*scale;
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  image.close();
+  return canvas.toDataURL('image/jpeg',0.7);
+}
+
+function Editor({kind,v,day,admin,launch,close,saved}) {
+  const i=v.info||{};
+  const bulk=kind==='Bulk';
+  const pickup=kind==='Pickup';
+  const availability=kind==='Availability';
+  const [data,set]=useState(()=>{
+    if(kind==='Profile') {
+      const {type,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis,interval,warning,meter,target,review,custom}=i;
+      return {label:v.label,type,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis:basis||'hours',
+        interval:interval??450,warning:warning??50,meter:meter!==false,target,review,custom,active:v.active};
+    }
+    if(kind==='Transfer') return {region:'',...i.transfer};
+    if(kind==='Ticket') return {ticket:i.ticket==='Not Started'?'In Progress':'Not Started'};
+    if(kind==='Damage update') return {damage:v.damage};
+    if(bulk||kind==='Reading'||pickup||availability) return {
+      source:pickup?'Fleet':availability?'Physical':'ImageTrend',
+      time:(pickup||availability?fleetTime().slice(0,10):day)+fleetTime().slice(10)};
+    return {};
+  });
+  const [lookup,find] = useState('');
+  const [rows,change]=useState({});
+  const [busy,lock]=useState(false);
+  const [error,fail]=useState('');
+  const f=fields(data,set);
+  const returning=availability && i.status==='Away for repairs' && data.status && data.status!==i.status;
+  const checking=bulk||kind==='Reading'||pickup||returning;
+  const assignment=<>{f('region','Region',regions)}{f('station','Station')}{f('unit','MedStar unit')}</>;
+  const toggle=(k,label)=><label className="check"><input type="checkbox" checked={data[k]} onChange={e=>set({...data,[k]:e.target.checked})}/>{label}</label>;
+  async function submit(e){
+    e.preventDefault();
+    if(busy)return;
+    lock(true);fail('');
+    try{
+      let payload={...data};
+      if(kind==='Profile'){
+        if(data.meter===false && data.basis==='hours') throw new Error('Choose mileage or turn tracking off for a vehicle without an hour meter.');
+        if(data.target==='' || data.target==null) delete payload.target;
+        if(v.active && !data.active && !window.confirm('Retire this vehicle from VPM and EOM? History will remain.')) return;
+      }
+      if(kind==='Transfer' && !data.region) {
+        if (!i.transfer) throw new Error('Choose a temporary region.');
+        payload={};
+      }
+      if(kind==='Damage'){
+        const file=e.currentTarget.elements.picture.files[0];
+        if(file) payload.photo=await jpeg(file);
+      }
+      const entries=bulk?v.filter(row=>rows[row.id]).map(row=>entry(row,'Reading',{...data,...rows[row.id]})):[entry(v,kind,payload)];
+      await rpc('vpm_save',{entries});
+      saved();
+    }catch(err){fail(err.message||'Could not save. Check your entries.');}
+    finally{lock(false);}
+  }
+  return <Modal open onClose={busy?undefined:close} title={(v.label?v.label+' · ':'')+kind}>
+    <form className="vpm stack" onSubmit={submit}>
+      {kind==='Details' && <Details {...{v,admin,launch}}/>}
+      {kind==='Profile' && <>
+        <div className="vp-grid">{f('label','Vehicle number','text',true)}{f('barcode','Fleet barcode')}
+          <label className="field">Type or specialty<input list="vp-types" value={data.type||''} onChange={e=>{
+            const type=e.target.value;
+            const qrv=type.toUpperCase()==='QRV';
+            set({...data,type,...(!v.id && (qrv||type==='Ambulance')?{basis:qrv?'miles':'hours',interval:qrv?4500:450,warning:qrv?500:50,target:''}:{})});
+          }}/><datalist id="vp-types"><option>Ambulance</option><option>QRV</option><option>Specialty</option></datalist></label>{f('manufacturer','Manufacturer')}{f('height','Height')}
+          {f('custom','Custom availability')}{f('extinguisher','Extinguisher brand')}{f('expires','Extinguisher expiry','date')}</div>
+        <strong>Permanent assignment</strong><div className="vp-grid">{assignment}</div>
+        <strong>LOF settings</strong>
+        <label className="field">Service basis<select value={data.basis} onChange={e=>{
+          const basis=e.target.value;
+          set({...data,basis,interval:basis==='miles'?4500:450,warning:basis==='miles'?500:50,target:''});
+        }}><option value="hours">Engine hours</option><option value="miles">Mileage (QRV)</option><option value="off">Off</option></select></label>
+        {data.basis!=='off' && <div className="vp-grid">{f('interval','Interval','number',true)}{f('warning','Warn within','number',true)}{f('target','Next due','number')}</div>}
+        {toggle('meter','Has hour meter')}{toggle('active','Active in VPM and EOM')}{f('review','Review note')}
+      </>}
+      {kind==='Transfer' && <><p>Home · {place(i)}. Leave region blank to return home.</p>{assignment}</>}
+      {kind==='Ticket' && <><strong>{data.ticket}</strong>
+        <p>{data.ticket==='Not Started'?'Confirm you submitted the LOF ticket in D4H. Vehicle still in possession.':'Confirm Fleet drop-off. Vehicle will be marked away for repairs.'}</p>{f('note','Note')}</>}
+      {(pickup||availability) && f('status','Readiness',unique([...statuses,i.custom]).filter(s=>!pickup||s!=='Away for repairs'),true)}
+      {pickup && f('lof','LOF performed?',['Yes','No'],true)}
+      {pickup && data.lof==='Yes' && (!i.basis || i.basis==='off') && <p className="soon">Tracking is off. No new target will be set.</p>}
+      {availability && !returning && f('note','Note')}
+      {checking && <>
+        {f('time','Checked at · Eastern','datetime-local',true)}
+        {data.time< fleetTime().slice(0,10) && <small>Late entry · confirm the actual check time.</small>}
+        {!pickup && f('source','Source',['ImageTrend','Physical'],true)}
+        {bulk && <label className="field">Find vehicle · {Object.values(rows).filter(Boolean).length} selected<input type="search" value={lookup} onChange={e=>find(e.target.value)}/></label>}
+        {bulk?v.map(row=><div key={row.id} hidden={!rows[row.id]&&!matches(row,lookup)}>
+          <label className="check"><input type="checkbox" checked={!!rows[row.id]} onChange={e=>change({...rows,[row.id]:e.target.checked?{}:null})}/>{row.label} · {place(current(row))}</label>
+          {rows[row.id] && <Readings v={row} data={{...data,...rows[row.id]}} update={values=>{
+            const {miles,hours,note,confirm}=values;
+            change({...rows,[row.id]:{miles,hours,note,confirm}});
+          }}/>}
+        </div>):<Readings v={v} data={data} update={set}/>}
+      </>}
+      {pickup && data.lof==='Yes' && ['hours','miles'].includes(i.basis) && data[i.basis] &&
+        <strong>Next LOF · {Number(data[i.basis])+Number(i.interval)} {i.basis}</strong>}
+      {kind==='Damage' && <>
+        {f('location','Location',['Front','Rear','Driver side','Passenger side','Roof','Cab','Patient compartment','Other'],true)}
+        {f('description','Description','text',true)}
+        <label className="field">Optional photo<input type="file" name="picture" accept="image/*"/></label>
+      </>}
+      {kind==='Damage update' && <>{f('stage','Status',['Acknowledged','Scheduled for repair','Repaired'],true)}{f('note','Note')}</>}
+      {error && <p role="alert" className="due">{error}</p>}
+      <div className="vp-grid">
+        <button type="button" className="btn" disabled={busy} onClick={close}>Close</button>
+        {kind!=='Details' && <button className="btn btn-primary" disabled={busy||bulk&&!Object.values(rows).some(Boolean)}>{busy?'Saving…':'Save'}</button>}
+      </div>
+    </form>
+  </Modal>;
+}

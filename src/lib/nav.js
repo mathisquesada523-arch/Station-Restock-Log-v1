@@ -16,8 +16,11 @@ export const NAV = [
 ];
 
 // Splits NAV into the two sides of the bar for a signed-in (or signed-out) user.
-export function navGroups(can, signedIn) {
+export function navGroups(can, signedIn, role) {
   const allowed = NAV.filter((n) => n.public || (signedIn && n.show(can)));
+  if (signedIn && ['supervisor', 'admin'].includes(role)) {
+    allowed.splice(allowed.findIndex(n => n.to === '/oxygen') + 1, 0, { to: '/vpm', label: 'VPM', group: 'staff' });
+  }
   return {
     crew: allowed.filter((n) => n.group === 'crew'),
     staff: allowed.filter((n) => n.group === 'staff'),
