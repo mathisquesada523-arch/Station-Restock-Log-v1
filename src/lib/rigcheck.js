@@ -37,6 +37,15 @@ export const FORMS = {
 };
 export const rigForm = (v) => (fleetTab(v || {}) === 'SUVs' ? 'suv' : 'ambulance');
 
+// Units offered for a vehicle: ambulances the MS kits, SUVs / QRVs the supervisor and FTO units (rig check lists).
+export function unitGroups(vehicle, units, lists = {}) {
+  if (rigForm(vehicle) !== 'suv') return [{ label: null, list: units }];
+  return [{ label: 'Supervisor units', list: lists.sup_units || [] }, { label: 'FTO units', list: lists.fto_units || [] }]
+    .filter((g) => g.list.length);
+}
+export const unitAllowed = (vehicle, unit, units, lists) =>
+  !!unit && unitGroups(vehicle, units, lists).some((g) => g.list.includes(unit));
+
 export const SWITCH_REASONS = ['Broke down', 'Supervisor reassigned', 'Other'];
 
 export const hasMeter = (v) => v?.info?.meter !== false;

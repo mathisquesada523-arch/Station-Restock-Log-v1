@@ -29,7 +29,7 @@ create index rig_checks_shift on public.rig_checks (organization_id, shift_start
 -- Lists shown on the check, editable by admins any time.
 create table public.rig_lists (
   organization_id uuid not null default public.default_org() references public.organizations (id),
-  list text not null check (list in ('unitized', 'lifting', 'suv')),
+  list text not null check (list in ('unitized', 'lifting', 'suv', 'sup_units', 'fto_units')),
   items jsonb not null,
   primary key (organization_id, list)
 );
@@ -40,7 +40,10 @@ revoke all on public.rig_checks, public.rig_lists from public, anon, authenticat
 insert into public.rig_lists (organization_id, list, items) values
   (public.default_org(), 'unitized', '["AED","Getac with charger","Portable Suction with charger","BCON Bag","Pry Bar, or Axe and Halligan","Laminated unitized item sheet","Jump bag","Oxygen bag","Turnout Coats x2","Helmets x2","Extrication Goggles x2","Extrication Gloves x2 pair"]'),
   (public.default_org(), 'lifting', '["Stair chair","Reeves","Backboard","Scoop stretcher","Immobilization and splinting devices","Stretcher"]'),
-  (public.default_org(), 'suv', '["AED","Getac with charger","Portable suction","BCON Bag","CCP Bag","Pry bar, or Axe and Halligan","Jump bag / Oxygen bag","Vests and Helmets"]')
+  (public.default_org(), 'suv', '["AED","Getac with charger","Portable suction","BCON Bag","CCP Bag","Pry bar, or Axe and Halligan","Jump bag / Oxygen bag","Vests and Helmets"]'),
+  -- SUV / QRV units (rig check only, not EOM).
+  (public.default_org(), 'sup_units', '["MS101","MS102","MS201","MS202","MS301","MS302","MS401","MS402","MS901","MS902"]'),
+  (public.default_org(), 'fto_units', '["MS110","MS210","MS310","MS410"]')
 on conflict do nothing;
 
 -- SUVs and QRVs get the shorter form. Same rule as fleetTab in src/lib/vpm.js (TMU-1 counts as an SUV, SO-90/91 as ambulances).
@@ -49,6 +52,19 @@ language sql immutable set search_path = '' as $$
   select upper(btrim(coalesce(p_label, ''))) = 'TMU-1'
     or (upper(btrim(coalesce(p_label, ''))) not in ('SO-90', 'SO-91')
       and upper(btrim(coalesce(p_info ->> 'type', ''))) in ('QRV', 'SUV'))
+$$;
+
+-- A unit as listed: ambulances use the EOM units (MS kits), SUVs / QRVs the supervisor and FTO units.
+-- p_suv null = either list (supervisor reassign).
+create function public._rig_unit_label(p_org uuid, p_unit text, p_suv boolean) returns text
+language sql stable security definer set search_path = '' as $$
+  select u.x from (
+    select k.label x, false suv from public.eom_kits k where k.organization_id = p_org and k.active
+    union all
+    select t.x, true from public.rig_lists l cross join jsonb_array_elements_text(l.items) t(x)
+      where l.organization_id = p_org and l.list in ('sup_units', 'fto_units')) u
+  where upper(u.x) = upper(btrim(coalesce(p_unit, ''))) and (p_suv is null or u.suv = p_suv)
+  limit 1
 $$;
 
 -- Shift windows 7am-7pm and 7pm-7am, fleet local time. Returns the start of the shift holding p.
@@ -207,7 +223,10 @@ begin
   if not found then raise exception 'Badge % is not on the active roster. Check the number or ask a supervisor.', v_badge; end if;
   select * into v_vehicle from public.eom_vehicles where id = p_vehicle_id and organization_id = v_org and active;
   if not found then raise exception 'That vehicle is not on the list. Reload and try again.'; end if;
-  select label into v_unit from public.eom_kits where organization_id = v_org and active and upper(label) = upper(btrim(coalesce(p_unit, '')));
+  select info into v_info from public.vpm_profiles where vehicle = p_vehicle_id;
+  v_info := coalesce(v_info, '{}'::jsonb);
+  v_suv := public._rig_suv(v_vehicle.label, v_info);
+  v_unit := public._rig_unit_label(v_org, p_unit, v_suv);
   if v_unit is null then raise exception 'Pick your unit number from the list.'; end if;
   if jsonb_typeof(a) <> 'object' then raise exception 'Answer every question.'; end if;
 
@@ -226,11 +245,8 @@ begin
     p_reason := null; v_switch := null;
   end if;
 
-  select info into v_info from public.vpm_profiles where vehicle = p_vehicle_id;
-  v_info := coalesce(v_info, '{}'::jsonb);
   v_meter := coalesce(v_info ->> 'meter', 'true') <> 'false';
   v_diesel := coalesce(v_info ->> 'fuel', 'Diesel') <> 'Gas';
-  v_suv := public._rig_suv(v_vehicle.label, v_info);
   v_out := jsonb_build_object('form', case when v_suv then 'suv' else 'ambulance' end);
 
   -- Readings.
@@ -355,8 +371,10 @@ begin
         order by v.sort_order, v.label)
       from public.eom_vehicles v left join public.vpm_profiles p on p.vehicle = v.id
       where v.organization_id = u.organization_id and v.active), '[]'::jsonb),
-    'units', coalesce((select jsonb_agg(k.label order by k.label) from public.eom_kits k
-      where k.organization_id = u.organization_id and k.active), '[]'::jsonb),
+    'units', coalesce((select jsonb_agg(x order by x) from (select k.label x from public.eom_kits k
+        where k.organization_id = u.organization_id and k.active
+      union select t.x from public.rig_lists l cross join jsonb_array_elements_text(l.items) t(x)
+        where l.organization_id = u.organization_id and l.list in ('sup_units', 'fto_units')) w), '[]'::jsonb),
     'lists', coalesce((select jsonb_object_agg(list, items) from public.rig_lists where organization_id = u.organization_id), '{}'::jsonb));
 end $$;
 
@@ -390,7 +408,7 @@ begin
   if not exists (select 1 from public.eom_vehicles where id = p_vehicle_id and organization_id = u.organization_id and active) then
     raise exception 'Pick a vehicle from the list.';
   end if;
-  select label into v_unit from public.eom_kits where organization_id = u.organization_id and active and upper(label) = upper(btrim(coalesce(p_unit, '')));
+  v_unit := public._rig_unit_label(u.organization_id, p_unit, null);
   if v_unit is null then raise exception 'Pick a unit from the list.'; end if;
   if c.vehicle_id = p_vehicle_id and c.unit = v_unit then raise exception 'Nothing changed.'; end if;
   select label into v_old from public.eom_vehicles where id = c.vehicle_id;
@@ -423,9 +441,9 @@ declare
 begin
   select * into u from public.app_users where id = public.current_app_user_id();
   if u.role is null or u.role::text <> 'admin' then raise exception 'Admin access required'; end if;
-  if p_list not in ('unitized', 'lifting', 'suv') then raise exception 'Unknown list'; end if;
+  if p_list not in ('unitized', 'lifting', 'suv', 'sup_units', 'fto_units') then raise exception 'Unknown list'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'List needed'; end if;
-  select jsonb_agg(btrim(x #>> '{}')) into v_items from jsonb_array_elements(p_items) x where btrim(coalesce(x #>> '{}', '')) <> '';
+  select jsonb_agg(case when p_list like '%units' then upper(btrim(x #>> '{}')) else btrim(x #>> '{}') end) into v_items from jsonb_array_elements(p_items) x where btrim(coalesce(x #>> '{}', '')) <> '';
   if v_items is null or jsonb_array_length(v_items) > 40
       or exists (select 1 from jsonb_array_elements_text(v_items) t where char_length(t) > 80) then
     raise exception 'Enter 1 to 40 items, each up to 80 characters.';
@@ -434,7 +452,7 @@ begin
     on conflict (organization_id, list) do update set items = excluded.items;
 end $$;
 
-revoke all on function public._rig_shift(timestamptz), public._rig_unit_of(jsonb), public._rig_suv(text, jsonb),
+revoke all on function public._rig_shift(timestamptz), public._rig_unit_of(jsonb), public._rig_suv(text, jsonb), public._rig_unit_label(uuid, text, boolean),
   public._rig_set_unit(uuid, uuid, text, uuid, text, text), public._rig_reading(uuid, uuid, jsonb, uuid, text),
   public.rig_check_form(), public.rig_check_conflicts(text, uuid, text),
   public.submit_rig_check(text, uuid, text, jsonb, text, text, text, text),

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { outOfRange, rigForm, rigIssue, rigPayload, vehicleGroups } from '../../src/lib/rigcheck.js';
+import { outOfRange, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups } from '../../src/lib/rigcheck.js';
 
 const v = { id: 'a', label: 'SO-50', info: { type: 'Ambulance' } };
 const gas = { id: 'b', label: 'SO-80', info: { type: 'Ambulance', fuel: 'Gas', meter: false } };
@@ -61,4 +61,13 @@ test('SUVs and QRVs get the short form', () => {
 
 test('vehicles group like the VPM tabs', () => {
   expect(vehicleGroups([qrv, v]).map((g) => g.tab)).toEqual(['Ambulances', 'SUVs']);
+});
+
+test('SUVs pick supervisor or FTO units; ambulances the MS kits', () => {
+  const lists = { sup_units: ['MS101'], fto_units: ['MS110'] };
+  expect(unitGroups(qrv, ['MS311'], lists).map((g) => g.label)).toEqual(['Supervisor units', 'FTO units']);
+  expect(unitAllowed(qrv, 'MS110', ['MS311'], lists)).toBe(true);
+  expect(unitAllowed(qrv, 'MS311', ['MS311'], lists)).toBe(false);
+  expect(unitAllowed(v, 'MS101', ['MS311'], lists)).toBe(false);
+  expect(unitAllowed(v, 'MS311', ['MS311'], lists)).toBe(true);
 });

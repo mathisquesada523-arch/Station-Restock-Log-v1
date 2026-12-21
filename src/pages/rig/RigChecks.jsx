@@ -66,13 +66,14 @@ function Reassign({ check, vehicles, units, close, saved }) {
 }
 
 function Lists({ lists, close, saved }) {
-  const [text, setText] = useState({ unitized: (lists.unitized || []).join('\n'), lifting: (lists.lifting || []).join('\n'), suv: (lists.suv || []).join('\n') });
+  const [text, setText] = useState({ unitized: (lists.unitized || []).join('\n'), lifting: (lists.lifting || []).join('\n'), suv: (lists.suv || []).join('\n'),
+    sup_units: (lists.sup_units || []).join('\n'), fto_units: (lists.fto_units || []).join('\n') });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   async function save() {
     setBusy(true); setError(null);
     try {
-      for (const list of ['unitized', 'lifting', 'suv']) {
+      for (const list of ['unitized', 'lifting', 'suv', 'sup_units', 'fto_units']) {
         const items = text[list].split('\n').map((x) => x.trim()).filter(Boolean);
         if (items.join('\n') !== (lists[list] || []).join('\n')) await rpc('rig_set_list', { p_list: list, p_items: items });
       }
@@ -90,6 +91,12 @@ function Lists({ lists, close, saved }) {
         <textarea rows={6} value={text.lifting} onChange={(e) => setText({ ...text, lifting: e.target.value })} /></label>
       <label className="field"><span>SUV / QRV equipment</span>
         <textarea rows={6} value={text.suv} onChange={(e) => setText({ ...text, suv: e.target.value })} /></label>
+      <div className="rig-pair">
+        <label className="field"><span>Supervisor units (SUVs)</span>
+          <textarea rows={6} value={text.sup_units} onChange={(e) => setText({ ...text, sup_units: e.target.value })} /></label>
+        <label className="field"><span>FTO units (SUVs)</span>
+          <textarea rows={6} value={text.fto_units} onChange={(e) => setText({ ...text, fto_units: e.target.value })} /></label>
+      </div>
       {error && <Notice kind="error">{error}</Notice>}
     </Modal>
   );

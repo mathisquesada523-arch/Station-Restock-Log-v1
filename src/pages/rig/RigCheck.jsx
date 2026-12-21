@@ -7,7 +7,7 @@ import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
-  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, rigForm, rigIssue, rigPayload, vehicleGroups,
+  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
@@ -117,6 +117,8 @@ export default function RigCheck() {
   const { vehicles, units, lists } = data.data;
   const vehicle = vehicles.find((v) => v.id === vehicleId) || null;
   const suv = vehicle && rigForm(vehicle) === 'suv';
+  // A unit kept from an earlier pick that this vehicle does not offer counts as not picked.
+  const unitOk = !vehicle || unitAllowed(vehicle, unit, units, lists);
 
   const reset = () => {
     setVehicleId(''); setUnit(''); setA({}); setSubId(newSubmissionId());
@@ -142,7 +144,7 @@ export default function RigCheck() {
   const pickVehicle = (id) => {
     const v = vehicles.find((x) => x.id === id);
     setVehicleId(id);
-    setUnit(v?.unit && units.includes(v.unit) ? v.unit : '');
+    setUnit(v?.unit && unitAllowed(v, v.unit, units, lists) ? v.unit : unitAllowed(v, unit, units, lists) ? unit : '');
   };
 
   async function send(r = reason) {
@@ -167,7 +169,7 @@ export default function RigCheck() {
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
-    const issue = rigIssue(vehicle, unit, a);
+    const issue = rigIssue(vehicle, unitOk ? unit : '', a);
     if (issue) {
       setError(issue.message);
       const el = document.getElementById(issue.field) || document.getElementById('q-' + issue.field);
@@ -216,12 +218,14 @@ export default function RigCheck() {
         </label>
         <label className="field">
           <span>Unit number {vehicle?.unit && unit === vehicle.unit && <span className="muted small">(from VPM, change if different)</span>}</span>
-          <select id="unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select id="unit" value={unitOk ? unit : ''} onChange={(e) => setUnit(e.target.value)}>
             <option value="">Pick your unit</option>
-            {units.map((u) => <option key={u}>{u}</option>)}
+            {unitGroups(vehicle, units, lists).map((g) => g.label
+              ? <optgroup key={g.label} label={g.label}>{g.list.map((u) => <option key={u}>{u}</option>)}</optgroup>
+              : g.list.map((u) => <option key={u}>{u}</option>))}
           </select>
         </label>
-        {vehicle && unit && vehicle.unit !== unit && <p className="muted small">Saving makes {unit} the current unit of {vehicle.label} in VPM.</p>}
+        {vehicle && unit && unitOk && vehicle.unit !== unit && <p className="muted small">Saving makes {unit} the current unit of {vehicle.label} in VPM.</p>}
       </section>
 
       {vehicle && <>

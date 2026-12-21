@@ -154,7 +154,14 @@ test('SUVs and QRVs get the short form: equipment list, jump bag PSI, medication
   for (const a of [{ ...suv, equipment: null }, { ...suv, o2_jump: null }, { ...suv, meds: null }, { ...suv, equipment: false }]) {
     expect((await send(crew.badge, vid('SO-81'), units[14], a)).ok).toBe(false);
   }
-  const r = await send(crew.badge, vid('SO-81'), units[14], { ...suv, equipment: false, missing: { equipment: 'CCP Bag' } });
+  // SUVs take supervisor / FTO units, not the ambulance MS kits; ambulances the other way round.
+  const lists = (await call(db, ANON, 'rig_check_form')).value.lists;
+  expect(lists.sup_units).toContain('MS901');
+  expect(lists.fto_units).toEqual(['MS110', 'MS210', 'MS310', 'MS410']);
+  expect(units).not.toContain('MS101'); // not an EOM unit
+  expect((await send(crew.badge, vid('SO-81'), units[14], suv)).ok).toBe(false);
+  expect((await send(crew.badge, vid('SO-56'), 'MS101', good)).ok).toBe(false);
+  const r = await send(crew.badge, vid('SO-81'), 'ms210', { ...suv, equipment: false, missing: { equipment: 'CCP Bag' } });
   expect(r.ok, r.error).toBe(true);
   expect(r.value.problems).toEqual(['All equipment accounted for: No. CCP Bag']);
   const row = (await db.query('select answers from public.rig_checks where id = $1', [r.value.id])).rows[0].answers;
@@ -162,7 +169,12 @@ test('SUVs and QRVs get the short form: equipment list, jump bag PSI, medication
   expect(row.radio_ids).toBeUndefined();
   expect(row.glucose1).toBeUndefined();
   expect(Number(row.o2_jump)).toBe(1500);
+  expect((await info('SO-81')).transfer.unit).toBe('MS210');
   // Ambulance answers on an SUV are not stored.
   expect(row.cabinet).toBeUndefined();
   expect((await call(db, admin, 'rig_set_list', ['suv', JSON.stringify(['AED'])])).ok).toBe(true);
+  expect((await call(db, admin, 'rig_set_list', ['fto_units', JSON.stringify([' ms510 ', 'MS110'])])).ok).toBe(true);
+  expect((await call(db, ANON, 'rig_check_form')).value.lists.fto_units).toEqual(['MS510', 'MS110']);
+  // Supervisors can reassign to an SUV unit.
+  expect((await call(db, sup, 'rig_check_reassign', [r.value.id, vid('SO-81'), 'MS101'])).ok).toBe(true);
 });
