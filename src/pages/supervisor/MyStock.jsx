@@ -24,9 +24,11 @@ function PersonalCount() {
 export default function MyStock() {
   const { profile, can } = useAuth();
   const staff = can('stock.read_all');
-  const stock = useAsync(() => rpc('stock_levels', { p_location: null }), 'mystock');
+  const home = profile?.home_location_id || null;
+  // Always the home station: staff can read every station, so null would list them all (finding 11).
+  const stock = useAsync(() => (home ? rpc('stock_levels', { p_location: home }) : Promise.resolve([])), `mystock-${home}`);
   const summary = useAsync(() => rpc('location_summary'), 'mysummary');
-  const loc = summary.data?.[0];
+  const loc = summary.data?.find((l) => l.location_id === home);
 
   if (!profile?.home_location_id) {
     return <Notice kind="warn" title="No home station set">Ask an admin to set your home station on People. You can still send a <Link to="/report">Station report</Link> for any station.</Notice>;

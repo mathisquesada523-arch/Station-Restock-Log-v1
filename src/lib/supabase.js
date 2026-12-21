@@ -32,6 +32,9 @@ export function friendlyError(error) {
   if (/permission denied|42501/i.test(msg) && !/You /.test(msg)) {
     return 'You do not have access to do this.';
   }
+  if (/violates foreign key constraint/i.test(msg)) {
+    return 'Something else saved in the app still points at this, so it cannot be removed. Nothing was changed.';
+  }
   return msg;
 }
 

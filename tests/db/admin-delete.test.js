@@ -1,6 +1,6 @@
 // Admin "Delete for good" on Activity: a whole saved entry goes, with its reversals and requests.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup, item;
 const j = (v) => JSON.stringify(v);
@@ -66,6 +66,64 @@ describe('admin delete entry', () => {
     const r = await call(db, admin, 'admin_delete_entry', [b, 'Test entry']);
     expect(r.ok, r.error).toBe(true);
     expect(await count('select count(*) n from public.batches where id = $1', [b])).toBe(0);
+  });
+
+  test('a crew log with bottle numbers: bottles go back where they were (finding 16)', async () => {
+    await makeUser(db, { badge: '70360', role: 'emt', signIn: false });
+    const dTank = (await db.query(`select id from public.items where name = '(D) Portable Tank'`)).rows[0].id;
+    const bottle = async (n) => (await db.query('select status, location_id from public.oxygen_bottles where number = $1', [n])).rows[0];
+    // D0201 was seen at Station 21 earlier; D0202 never seen.
+    expect((await call(db, sup, 'mark_oxygen_bottles', [L.station[21], j([{ number: 'D201', status: 'full' }]), null])).ok).toBe(true);
+    const before201 = await bottle('D0201');
+    const s = sid('crew');
+    expect((await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[21], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
+    const c = await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '201', empty: '202' }])]);
+    expect(c.ok, c.error).toBe(true);
+    expect((await bottle('D0201')).status).toBe('truck');
+    const b = await lastBatch('usage');
+
+    const r = await call(db, admin, 'admin_delete_entry', [b, 'Test entry']);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.value.bottles_back).toBe(2);
+    expect(await bottle('D0201')).toEqual(before201);
+    expect(await bottle('D0202')).toEqual({ status: 'unknown', location_id: null });
+    expect(await count('select count(*) n from public.oxygen_bottle_moves where batch_id = $1', [b])).toBe(0);
+  });
+
+  test('a bottle moved again later stays where it is; only the link goes', async () => {
+    const dTank = (await db.query(`select id from public.items where name = '(D) Portable Tank'`)).rows[0].id;
+    const s = sid('crew');
+    expect((await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[22], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
+    expect((await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '210' }])])).ok).toBe(true);
+    const b = await lastBatch('usage');
+    expect((await call(db, sup, 'mark_oxygen_bottles', [L.station[23], j([{ number: 'D210', status: 'empty' }]), null])).ok).toBe(true);
+    const r = await call(db, admin, 'admin_delete_entry', [b, 'Test entry']);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.value.bottles_kept).toBe(1);
+    expect((await db.query(`select status, location_id from public.oxygen_bottles where number = 'D0210'`)).rows[0])
+      .toEqual({ status: 'empty', location_id: L.station[23] });
+    expect(await count(`select count(*) n from public.oxygen_bottle_moves m join public.oxygen_bottles o on o.id = m.bottle_id where o.number = 'D0210'`)).toBe(2);
+  });
+
+  test('an EOM replacement: the stock use goes, the finding stays (finding 16)', async () => {
+    await makeUser(db, { badge: '70361', role: 'emt', signIn: false });
+    const board = (await call(db, ANON, 'eom_board', [null])).value;
+    const v = board.vehicles.find((x) => x.label === 'SO-60').id;
+    const it = L.items[3];
+    const before = await onHand(L.station[31], it.id);
+    const e = await call(db, ANON, 'submit_eom_check', ['70361', 'driver_int', v, null,
+      j([{ key: 'main', ok: false }]), j([{ item: it.name, item_id: it.id, replaced: true, from_location_id: L.station[31] }]),
+      j([]), null, sid('eom'), null]);
+    expect(e.ok, e.error).toBe(true);
+    const f = (await db.query('select id, batch_id from public.eom_findings where item_id = $1 and batch_id is not null', [it.id])).rows[0];
+    expect(await onHand(L.station[31], it.id)).toBe(before - 1);
+
+    const r = await call(db, admin, 'admin_delete_entry', [f.batch_id, 'Test entry']);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.value.eom_findings).toBe(1);
+    expect(await onHand(L.station[31], it.id)).toBe(before);
+    expect((await db.query('select batch_id, replaced from public.eom_findings where id = $1', [f.id])).rows[0])
+      .toEqual({ batch_id: null, replaced: true });
   });
 
   test('the ledger is still locked outside the function', async () => {

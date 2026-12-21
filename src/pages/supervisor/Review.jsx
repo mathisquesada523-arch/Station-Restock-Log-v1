@@ -83,7 +83,10 @@ function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm
     setBusy(true);
     try {
       const r = await rpc('admin_delete_entry', { p_batch_id: batchId, p_reason: reason });
-      onDone(`Deleted for good: ${r.lines} line${r.lines === 1 ? '' : 's'}${r.reversals ? ` and ${r.reversals} reversal${r.reversals === 1 ? '' : 's'}` : ''}.`);
+      const back = r.bottles_back ? ` ${r.bottles_back} oxygen bottle${r.bottles_back === 1 ? '' : 's'} put back where ${r.bottles_back === 1 ? 'it was' : 'they were'}.` : '';
+      const kept = r.bottles_kept ? ` ${r.bottles_kept} bottle${r.bottles_kept === 1 ? '' : 's'} moved again since, so left where ${r.bottles_kept === 1 ? 'it is' : 'they are'}.` : '';
+      const eom = r.eom_findings ? ' The EOM check stays.' : '';
+      onDone(`Deleted for good: ${r.lines} line${r.lines === 1 ? '' : 's'}${r.reversals ? ` and ${r.reversals} reversal${r.reversals === 1 ? '' : 's'}` : ''}.${back}${kept}${eom}`);
     } catch (err) {
       onError(/function|schema cache/i.test(err.message) ? 'Delete for good needs the Dec 16 database update first.' : err.message);
     } finally {
