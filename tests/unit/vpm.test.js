@@ -1,6 +1,6 @@
-import {expect,test} from 'vitest';
+import {describe,expect,it,test} from 'vitest';
 import {navGroups} from '../../src/lib/nav.js';
-import {friday,fleetTime,pending,service,matches,vehicleNumber,lower} from '../../src/lib/vpm.js';
+import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab} from '../../src/lib/vpm.js';
 test('VPM navigation requires supervisor or admin',()=>{
   for(const role of ['supervisor','admin','director','fto','emt'])
     expect(navGroups(()=>true,true,role).staff.some(n=>n.to==='/vpm')).toBe(['supervisor','admin'].includes(role));
@@ -35,4 +35,15 @@ test('vehicle numbers normalize and lower readings are spotted',()=>{
   expect(lower(prev,{miles:'100',hours:'9.5'})).toBe(true);
   expect(lower(prev,{miles:'150',hours:'10'})).toBe(false);
   expect(lower({},{miles:'1'})).toBe(false);
+});
+
+describe('fleetTab', () => {
+  it('puts ambulances, QRV SUVs and everything else on their own tabs', () => {
+    expect(fleetTab({ info: { type: 'Ambulance' } })).toBe('Ambulances');
+    expect(fleetTab({ info: { type: 'QRV' } })).toBe('SUVs');
+    expect(fleetTab({ info: { type: 'suv ' } })).toBe('SUVs');
+    expect(fleetTab({ info: { type: 'Specialty' } })).toBe('Other');
+    expect(fleetTab({ info: { type: 'Ford Transit' } })).toBe('Other');
+    expect(fleetTab({ info: {} })).toBe('Other');
+  });
 });

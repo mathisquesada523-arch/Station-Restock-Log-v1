@@ -37,3 +37,11 @@ export function lower(previous, data) {
   const below = key => data[key] !== '' && data[key] != null && previous[key] != null && Number(data[key]) < Number(previous[key]);
   return below('miles') || below('hours');
 }
+// Board tabs: Ambulance -> Ambulances, QRV/SUV -> SUVs, anything else (TMU, Gator, Transit, no type) -> Other.
+export const FLEET_TABS = ['Ambulances', 'SUVs', 'Other'];
+export function fleetTab(v) {
+  const t = String(v.info?.type || '').trim().toUpperCase();
+  if (t === 'AMBULANCE') return 'Ambulances';
+  if (t === 'QRV' || t === 'SUV') return 'SUVs';
+  return 'Other';
+}

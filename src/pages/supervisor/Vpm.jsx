@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { Modal, PageHeader } from '../../components/ui.jsx';
-import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower } from '../../lib/vpm.js';
+import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
 import './vpm.css';
 
 const regions = ['West','South','Central','Bayshore'];
@@ -38,6 +38,8 @@ function Board({admin}) {
   const [area,setArea] = useState({});
   const [dialog,open] = useState(null);
   const [notice,setNotice] = useState('');
+  const [tab,setTabState] = useState(()=>{try{return localStorage.getItem('vpm-tab')||'Ambulances';}catch{return 'Ambulances';}});
+  const setTab=t=>{setTabState(t);try{localStorage.setItem('vpm-tab',t);}catch{/* private mode */}};
   const {data,error,reload,refreshing} = useAsync(()=>rpc('vpm_board',{day_of:date||null}),date);
   useEffect(()=>{
     const timer=setInterval(()=>{
@@ -54,7 +56,9 @@ function Board({admin}) {
   const historical=day!==data.today;
   const searching=!!search.trim();
 
-  const base = all.filter(v=>matches(v,search) && (!area.region || current(v).region===area.region)
+  // Searching looks across every tab, so an SO number is never hidden behind the wrong tab.
+  const shown=v=>searching || fleetTab(v)===tab;
+  const base = all.filter(v=>shown(v) && matches(v,search) && (!area.region || current(v).region===area.region)
     && (!area.station || current(v).station===area.station));
   const cards = {
     'LOF due': v=>service(v)[0]==='due',
@@ -93,6 +97,12 @@ function Board({admin}) {
       <label className="field"><input type="search" aria-label="Find vehicle" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <button className="btn" aria-expanded={more} onClick={()=>setMore(!more)}><SlidersHorizontal size={16}/>Filters</button>
     </div>
+    <div className="segmented vp-tabs" role="tablist" aria-label="Vehicle type">
+      {FLEET_TABS.map(t=>{const n=all.filter(v=>fleetTab(v)===t && (historical?v.onRoster:v.active)).length;
+        return (t!=='Other' || n>0 || tab==='Other') && <button key={t} type="button" role="tab" aria-selected={!searching && tab===t}
+          className={!searching && tab===t?'seg on':'seg'} onClick={()=>{setTab(t);setSearch('');}}>{t} <span>{n}</span></button>;})}
+    </div>
+    {searching && <small>Searching all vehicles.</small>}
     {historical && <small>Checks reflect the selected day. Vehicle details and assignments show current information.</small>}
     {conflict.length>1 && <p className="soon" role="alert">Shared barcode · {conflict.map(v=>v.label).join(', ')}. Verify the vehicle number before entering readings.</p>}
     {more && <div className="vp-filters">

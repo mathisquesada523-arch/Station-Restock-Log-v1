@@ -53,3 +53,5 @@
 .vp-footer button {flex:1}
 .vp-editor input,.vp-editor select {scroll-margin-bottom:80px}
 @media(max-width:360px){.vp-editor .vp-grid:has(.field) {grid-template-columns:1fr}}
+.vp-tabs {align-self:flex-start}
+.vp-tabs span {color:var(--muted);font-size:.82rem;margin-left:4px}
