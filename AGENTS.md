@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Deployment verified. origin/rebuild-v2 6da017b, Netlify served the new VPM and Supplies/PAR assets, 32/32 fingerprints identical after deployment. Live 40 active EOM vehicles, zero VPM profiles/events. No signed-in live tests. Do not repeat deployment. Next owner review and vehicle setup. This local handoff follows the deployed release.
+
 [Codex] Release handoff supersedes all older holds for this batch. Mathis approved VPM storage and publication with PAR under Supplies. Applied 20261221001300_v2_vpm to restock-v2, all 32 existing fingerprints matched and all three new tables empty. Never replay. Release code 640b652. Check origin/rebuild-v2 and Netlify before any further deployment. Next owner reviews /vpm and configures live vehicles. Live uses existing EOM roster only. No scan, QA or demo imports. Docker 5175 retains scan baselines for review. Claude remains backup until explicit switch.
 
 [Codex] Shortened VPM profile, history, details and bulk popups with collapsible sections and searchable bulk picker. Chrome 375/1100 local fixtures verified retained entries and rolled-back saves, lint and build passed. Review on 5175 only. No push.
@@ -231,6 +233,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Verified deployment 6da017b and final data comparison.
 
 [Codex] Addressed ten VPM findings. New barcode collisions blocked and existing duplicates flagged. Creation dates and roster transitions determine daily eligibility. Earlier retirements cannot be reconstructed. Station sets region. Late readings checked against next entry. Away checks excluded and Fleet pickup replaces conflicting availability actions. Draft discard warning, first bulk error, disabled LOF and admin-only Review. Docker 332 tests, lint/build and Chrome fixture sessions on 375/1100 for Supervisor and Admin with rolled-back writes passed. No live test writes.
 
