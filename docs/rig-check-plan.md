@@ -50,6 +50,12 @@ questions (now in unitized / lifting groups), airway, bleeding control, Narcan k
   extra check). Reason stored with the check and shown to supervisors. Early/partial crews may check at
   any time.
 
+- Switching (owner clarified): a crew moved mid-shift (ambulance dies, supervisor gives another vehicle,
+  another unit, or both) does a new rig check. Also check: same BADGE already did a rig check this shift
+  on a different vehicle/unit -> same prompt. "Switching vehicle or unit" asks a short reason (broke down /
+  supervisor reassigned / other); new vehicle + unit become current; old vehicle goes on the supervisor
+  list ("crew moved off: reason"). Old vehicle status NOT changed automatically.
+
 ## Still open
 - Unit already on another vehicle outside the window (MS311 on SO-60 from yesterday): assume the rig
   check moves MS311 to SO-50 and clears it from SO-60, shown in VPM history (confirm with owner).
