@@ -9,6 +9,8 @@
 .rig-list { margin: 0; padding-left: 18px; columns: 2; column-gap: 18px; font-size: 0.86rem; color: var(--text-2, inherit); }
 .rig-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .rig-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rig-pair > *, .rig-three > * { min-width: 0; }
+.rig-pair input, .rig-three input { width: 100%; min-width: 0; box-sizing: border-box; }
 .rig-bad input { border-color: var(--danger, #b42318); }
 .rig-err { color: var(--danger, #b42318); }
 .sticky-actions { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));

@@ -23,7 +23,8 @@ test('rigIssue finds the first missing answer', () => {
   expect(rigIssue(v, '', good).field).toBe('unit');
   expect(rigIssue(v, 'MS311', good)).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, hours: '' }).field).toBe('hours');
-  expect(rigIssue(v, 'MS311', { ...good, meds: false }).field).toBe('missing-meds');
+  expect(rigIssue(v, 'MS311', { ...good, meds: false })).toEqual({ field: 'missing-meds', message: 'Medications in date: say what is wrong or missing.' });
+  expect(rigIssue(v, 'MS311', { ...good, damage: true }).message).toBe('Any new damage: describe the new damage and where it is.');
   expect(rigIssue(v, 'MS311', { ...good, damage: true, missing: { damage: 'Dent' } })).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, radio_ids: ' ' }).field).toBe('radio_ids');
   expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' }).message).toBe('Glucometer control 1 must be 87 to 109.');

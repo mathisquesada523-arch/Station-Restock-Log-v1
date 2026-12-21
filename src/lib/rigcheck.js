@@ -50,7 +50,7 @@ export function rigIssue(vehicle, unit, a) {
     if (!asked(key, vehicle)) continue;
     if (typeof a[key] !== 'boolean') return { field: key, message: 'Answer: ' + YES_NO[key].label };
     if (needsMore(key, a) && blank(a.missing?.[key])) {
-      return { field: 'missing-' + key, message: (YES_NO[key].ask || 'Say what is wrong or missing') + '.' };
+      return { field: 'missing-' + key, message: YES_NO[key].label.replace('?', '') + ': ' + (YES_NO[key].ask || 'say what is wrong or missing').replace(/^D/, 'd') + '.' };
     }
     if (key === 'radios' && blank(a.radio_ids)) return { field: 'radio_ids', message: 'Say which portable radios (for example 324A, 324B).' };
   }
