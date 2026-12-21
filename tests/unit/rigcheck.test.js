@@ -1,0 +1,49 @@
+import { expect, test } from 'vitest';
+import { outOfRange, rigIssue, rigPayload, vehicleGroups } from '../../src/lib/rigcheck.js';
+
+const v = { id: 'a', label: 'SO-50', info: { type: 'Ambulance' } };
+const gas = { id: 'b', label: 'SO-21', info: { type: 'QRV', fuel: 'Gas', meter: false } };
+const good = {
+  miles: '20000', hours: '1000', ewd: true, fuel: true, def: true, damage: false, radios: true, radio_ids: '324A',
+  unitized: true, aed_pads: true, suction: true, lifting: true, glucose1: '95', glucose2: '240',
+  o2_main: '2000', o2_jump: '1800', o2_stretcher: '1900', spares: true, meds: true, cabinet: true,
+};
+
+test('glucometer ranges are the owner ranges', () => {
+  expect(outOfRange('glucose1', '86')).toBe(true);
+  expect(outOfRange('glucose1', '87')).toBe(false);
+  expect(outOfRange('glucose1', '109')).toBe(false);
+  expect(outOfRange('glucose2', '214')).toBe(true);
+  expect(outOfRange('glucose2', '269')).toBe(false);
+  expect(outOfRange('glucose2', '')).toBe(false);
+});
+
+test('rigIssue finds the first missing answer', () => {
+  expect(rigIssue(null, '', good).field).toBe('vehicle');
+  expect(rigIssue(v, '', good).field).toBe('unit');
+  expect(rigIssue(v, 'MS311', good)).toBeNull();
+  expect(rigIssue(v, 'MS311', { ...good, hours: '' }).field).toBe('hours');
+  expect(rigIssue(v, 'MS311', { ...good, meds: false }).field).toBe('missing-meds');
+  expect(rigIssue(v, 'MS311', { ...good, damage: true, missing: { damage: 'Dent' } })).toBeNull();
+  expect(rigIssue(v, 'MS311', { ...good, radio_ids: ' ' }).field).toBe('radio_ids');
+  expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' }).message).toBe('Glucometer control 1 must be 87 to 109.');
+  // Gas, no hour meter: DEF and hours not asked.
+  const { def, hours, ...rest } = good;
+  void def; void hours;
+  expect(rigIssue(gas, 'MS311', rest)).toBeNull();
+  expect(rigIssue(v, 'MS311', rest).field).toBe('hours');
+});
+
+test('rigPayload sends numbers and only needed notes', () => {
+  const p = rigPayload(gas, { ...good, meds: false, missing: { meds: ' Narcan ', ewd: 'ignored' }, concerns: '  ' });
+  expect(p.miles).toBe(20000);
+  expect(p.hours).toBeUndefined();
+  expect(p.def).toBeUndefined();
+  expect(p.glucose2).toBe(240);
+  expect(p.missing).toEqual({ meds: 'Narcan' });
+  expect(p.concerns).toBeUndefined();
+});
+
+test('vehicles group like the VPM tabs', () => {
+  expect(vehicleGroups([gas, v]).map((g) => g.tab)).toEqual(['Ambulances', 'SUVs']);
+});

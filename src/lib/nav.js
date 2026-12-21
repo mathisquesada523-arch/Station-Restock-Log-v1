@@ -4,6 +4,7 @@
 // screens (right of the bar, behind the lock).
 export const NAV = [
   { to: '/log', label: 'Log supplies', short: 'Log', group: 'crew', show: () => true, public: true },
+  { to: '/rig', label: 'Rig check', short: 'Rig', group: 'crew', show: () => true, public: true },
   { to: '/eom', label: 'EOM', group: 'crew', show: () => true, public: true },
   { to: '/stock', label: 'My station', short: 'Station', group: 'crew', show: (can) => can('stock.read_home') && !can('stock.read_all') },
   { to: '/report', label: 'Station report', short: 'Report', group: 'crew', show: (can) => can('report.submit') && !can('walkthrough.write') },

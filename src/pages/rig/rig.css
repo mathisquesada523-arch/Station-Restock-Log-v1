@@ -1,0 +1,30 @@
+.rig h2, .rig-page h2 { font-size: 1.05rem; margin: 0; }
+.rig-q { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
+.rig-q:first-of-type { border-top: 0; padding-top: 0; }
+.rig-q-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rig-q-label { font-weight: 550; }
+.rig-q .segmented { width: auto; flex: none; }
+.rig-q .seg { min-width: 64px; min-height: 40px; }
+.rig-flag .rig-q-label { color: var(--danger, #b42318); }
+.rig-list { margin: 0; padding-left: 18px; columns: 2; column-gap: 18px; font-size: 0.86rem; color: var(--text-2, inherit); }
+.rig-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rig-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rig-bad input { border-color: var(--danger, #b42318); }
+.rig-err { color: var(--danger, #b42318); }
+.sticky-actions { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg, var(--surface)) 94%, transparent); backdrop-filter: blur(10px); }
+.sticky-actions .btn { width: 100%; }
+.rig-done { display: flex; align-items: center; gap: 8px; margin: 0; }
+.rig-problems { margin: 0; padding-left: 18px; }
+.rig-conflict { display: flex; gap: 8px; align-items: flex-start; }
+.rig-indent { padding-left: 28px; }
+.rig-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--border); }
+.rig-row:first-child { border-top: 0; }
+.rig-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+.rig-row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rig-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; font-size: 0.86rem; margin: 0; }
+.rig-filter { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+@media (max-width: 639px) {
+  .rig-three { grid-template-columns: 1fr; }
+  .rig-list { columns: 1; }
+}

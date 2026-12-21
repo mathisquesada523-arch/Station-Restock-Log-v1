@@ -1,5 +1,6 @@
 import { ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
@@ -92,6 +93,7 @@ function Board({admin}) {
   return <div className="vpm stack">
     <PageHeader title="Vehicle maintenance">
       <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
+      <Link className="btn" to="/vpm/rig-checks">Rig checks</Link>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
       <button className="btn btn-primary" disabled={!eligible.length} onClick={()=>{setNotice('');open({kind:'Bulk',v:eligible,tab});}}>Bulk readings</button>
     </PageHeader>
@@ -314,8 +316,8 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
   const availability=kind==='Availability';
   const [data,set]=useState(()=>{
     if(kind==='Profile') {
-      const {type,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis,interval,warning,meter,target,review,custom}=i;
-      return {label:v.label,type,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis:basis||'hours',
+      const {type,fuel,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis,interval,warning,meter,target,review,custom}=i;
+      return {label:v.label,type,fuel,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis:basis||'hours',
         interval:interval??450,warning:warning??50,meter:meter!==false,target,review,custom,active:v.active};
     }
     if(kind==='Transfer') return {region:'',...i.transfer};
@@ -409,7 +411,9 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
             const type=e.target.value;
             const qrv=type.toUpperCase()==='QRV';
             set({...data,type,...(!v.id && (qrv||type==='Ambulance')?{basis:qrv?'miles':'hours',interval:qrv?4500:450,warning:qrv?500:50,target:''}:{})});
-          }}/><datalist id="vp-types"><option>Ambulance</option><option>QRV</option><option>Specialty</option></datalist></label>{f('manufacturer','Manufacturer')}{f('height','Height')}
+          }}/><datalist id="vp-types"><option>Ambulance</option><option>QRV</option><option>Specialty</option></datalist></label>
+          <label className="field">Fuel<select value={data.fuel||''} onChange={e=>set({...data,fuel:e.target.value||undefined})}>
+            <option value="">Not set (rig check asks DEF)</option><option>Diesel</option><option>Gas</option></select></label>{f('manufacturer','Manufacturer')}{f('height','Height')}
           {f('custom','Custom availability')}</div>
           {toggle('active','Active in VPM and EOM')}</details>
         <details name="vp-profile"><summary>Equipment and notes</summary>

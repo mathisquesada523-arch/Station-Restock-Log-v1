@@ -1,0 +1,89 @@
+// Crew rig check (start of every shift). Same rules as submit_rig_check in the database.
+import { fleetTab } from './vpm.js';
+
+// good = the answer that needs nothing more; the other answer asks what is wrong or missing.
+export const YES_NO = {
+  ewd: { label: 'EWDs and sirens working?', good: true },
+  fuel: { label: 'Fuel above 3/4?', good: true },
+  def: { label: 'DEF above 1/2?', good: true, diesel: true },
+  damage: { label: 'Any new damage?', good: false, ask: 'Describe the new damage and where it is' },
+  radios: { label: 'Two portable radios present?', good: true },
+  unitized: { label: 'All unitized items accounted for?', good: true },
+  aed_pads: { label: 'AED pads in date?', good: true },
+  suction: { label: 'Portable suction supplies present?', good: true },
+  lifting: { label: 'All lifting and moving devices accounted for?', good: true },
+  spares: { label: 'Two spare portables present?', good: true },
+  meds: { label: 'Medications in date?', good: true },
+  cabinet: { label: 'All cabinet supplies present and in date?', good: true },
+};
+
+export const NUMBERS = {
+  glucose1: { label: 'Glucometer control 1', min: 87, max: 109 },
+  glucose2: { label: 'Glucometer control 2', min: 215, max: 269 },
+  o2_main: { label: 'Main O2', min: 0, max: 3000, unit: 'PSI' },
+  o2_jump: { label: 'Jump bag portable O2', min: 0, max: 3000, unit: 'PSI' },
+  o2_stretcher: { label: 'Stretcher portable O2', min: 0, max: 3000, unit: 'PSI' },
+};
+
+export const SWITCH_REASONS = ['Broke down', 'Supervisor reassigned', 'Other'];
+
+export const hasMeter = (v) => v?.info?.meter !== false;
+export const isDiesel = (v) => v?.info?.fuel !== 'Gas';
+export const asked = (key, v) => !YES_NO[key].diesel || isDiesel(v);
+
+const blank = (x) => x === '' || x == null || (typeof x === 'string' && !x.trim());
+export const outOfRange = (key, value) => {
+  if (blank(value)) return false;
+  const n = Number(value);
+  return !Number.isFinite(n) || n < NUMBERS[key].min || n > NUMBERS[key].max;
+};
+export const needsMore = (key, answers) => answers[key] !== undefined && answers[key] !== YES_NO[key].good;
+
+// First thing missing, as { field, message }, or null when the check can be saved.
+export function rigIssue(vehicle, unit, a) {
+  if (!vehicle) return { field: 'vehicle', message: 'Pick your vehicle.' };
+  if (!unit) return { field: 'unit', message: 'Pick your unit number.' };
+  const num = (x) => !blank(x) && Number.isFinite(Number(x)) && Number(x) >= 0;
+  if (!num(a.miles)) return { field: 'miles', message: 'Enter the mileage.' };
+  if (hasMeter(vehicle) && !num(a.hours)) return { field: 'hours', message: 'Enter the engine hours.' };
+  for (const key of Object.keys(YES_NO)) {
+    if (!asked(key, vehicle)) continue;
+    if (typeof a[key] !== 'boolean') return { field: key, message: 'Answer: ' + YES_NO[key].label };
+    if (needsMore(key, a) && blank(a.missing?.[key])) {
+      return { field: 'missing-' + key, message: (YES_NO[key].ask || 'Say what is wrong or missing') + '.' };
+    }
+    if (key === 'radios' && blank(a.radio_ids)) return { field: 'radio_ids', message: 'Say which portable radios (for example 324A, 324B).' };
+  }
+  for (const [key, n] of Object.entries(NUMBERS)) {
+    if (blank(a[key])) return { field: key, message: 'Enter ' + n.label + '.' };
+    if (outOfRange(key, a[key])) return { field: key, message: `${n.label} must be ${n.min} to ${n.max}.` };
+  }
+  return null;
+}
+
+// What is sent: numbers as numbers, only the questions asked, only the needed "what is missing" notes.
+export function rigPayload(vehicle, a) {
+  const out = { miles: Number(a.miles), radio_ids: String(a.radio_ids || '').trim() };
+  if (hasMeter(vehicle)) out.hours = Number(a.hours);
+  const missing = {};
+  for (const key of Object.keys(YES_NO)) {
+    if (!asked(key, vehicle)) continue;
+    out[key] = a[key];
+    if (needsMore(key, a)) missing[key] = String(a.missing?.[key] || '').trim();
+  }
+  for (const key of Object.keys(NUMBERS)) out[key] = Number(a[key]);
+  if (!blank(a.concerns)) out.concerns = String(a.concerns).trim();
+  if (Object.keys(missing).length) out.missing = missing;
+  return out;
+}
+
+// Vehicles grouped like the VPM board tabs.
+export function vehicleGroups(vehicles) {
+  return ['Ambulances', 'SUVs', 'Other'].map((tab) => ({ tab, list: vehicles.filter((v) => fleetTab(v) === tab) }))
+    .filter((g) => g.list.length);
+}
+
+// "SO-50 was already checked at 7:12 AM (MS311, badge 70123)."
+export function conflictText(c, time) {
+  return `${c.vehicle} was already checked at ${time} (${c.unit}, badge ${c.badge}).`;
+}

@@ -32,6 +32,8 @@ const Supplies = lazy(() => import('./pages/admin/Supplies.jsx'));
 const Par = lazy(() => import('./pages/admin/Par.jsx'));
 const Eom = lazy(() => import('./pages/eom/Eom.jsx'));
 const EomCheck = lazy(() => import('./pages/eom/EomCheck.jsx'));
+const RigCheck = lazy(() => import('./pages/rig/RigCheck.jsx'));
+const RigChecks = lazy(() => import('./pages/rig/RigChecks.jsx'));
 const EomRoster = lazy(() => import('./pages/eom/EomRoster.jsx'));
 const EomPrint = lazy(() => import('./pages/eom/EomPrint.jsx'));
 
@@ -52,6 +54,8 @@ export default function App() {
             <Route path="signin" element={<SignIn />} />
             <Route path="eom" element={<Suspense fallback={<Loading />}><Eom /></Suspense>} />
             <Route path="eom/check" element={<Suspense fallback={<Loading />}><EomCheck /></Suspense>} />
+            <Route path="rig" element={<Suspense fallback={<Loading />}><RigCheck /></Suspense>} />
+            <Route path="vpm/rig-checks" element={guard('walkthrough.write', <RigChecks />)} />
             <Route path="eom/roster" element={guard('walkthrough.write', <EomRoster />)} />
             <Route path="eom/print" element={guard('admin.manage', <EomPrint />)} />
             <Route path="change-password" element={guard(null, <ChangePassword />)} />
