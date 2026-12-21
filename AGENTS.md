@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Mathis is switching to Claude. Codex paused. Read CLAUDE-HANDOFF.md, then wait for Mathis before starting the Docker review below. No pending deployment.
+
 [Codex] Saved after VPM release. No outstanding code or deployment. Resume owner review on orange Docker 5175 at /vpm. Suggested first step is Admin, Filters, Review to check the shared SO-67/SO-73 barcode. Leave unverified scans on Docker. Claude handoff current.
 
 [Codex] Deployment verified. origin/rebuild-v2 6da017b, Netlify served the new VPM and Supplies/PAR assets, 32/32 fingerprints identical after deployment. Live 40 active EOM vehicles, zero VPM profiles/events. No signed-in live tests. Do not repeat deployment. Next owner review and vehicle setup. This local handoff follows the deployed release.
@@ -235,6 +237,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Handoff to Claude confirmed after checkpoint 7945f0f. Only notes changed since the VPM and PAR release.
 
 [Codex] Save checkpoint. All ten VPM findings addressed. 332 tests passed, both roles tested on Docker. Release 6da017b includes PAR under Supplies. Live data comparison complete.
 
