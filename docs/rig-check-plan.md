@@ -41,8 +41,15 @@ questions (now in unitized / lifting groups), airway, bleeding control, Narcan k
 - Glucometer control 1 and 2: typed numbers; owner will give the allowed range for each; out of range = error.
 - O2 levels: PSI typed (main, jump bag portable, stretcher portable).
 
+- Glucometer ranges: control 1 = 87-109, control 2 = 215-269; outside = error on screen.
+- On a "No": owner answered "yes" (read as: flag for the supervisor AND ask what is missing; confirm).
+- Duplicate check: shift windows 7am-7pm and 7pm-7am (fleet local time). If the same vehicle OR the same
+  unit already has a rig check in this window, stop before saving: "SO-50 was already checked at 7:12 AM
+  (MS311, badge 70xxx). Are you in the right vehicle and unit?" Choices: Change vehicle / unit (go back);
+  Switching vehicle or unit (save, new pick becomes current); Came in early / partial shift (save as an
+  extra check). Reason stored with the check and shown to supervisors. Early/partial crews may check at
+  any time.
+
 ## Still open
-- Glucometer ranges (owner to send).
-- On a "No": just flag for the supervisor, or ask what is missing?
-- Unit already on another vehicle (MS311 was on SO-60): move it off SO-60 automatically, or flag for
-  a supervisor?
+- Unit already on another vehicle outside the window (MS311 on SO-60 from yesterday): assume the rig
+  check moves MS311 to SO-50 and clears it from SO-60, shown in VPM history (confirm with owner).
