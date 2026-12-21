@@ -13,6 +13,7 @@ const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
 const unique = values => [...new Set(values.filter(Boolean))].sort();
 const place = i => [i.region,i.station && 'Station '+i.station,i.unit].filter(Boolean).join(' · ') || 'Unassigned';
 const when = t => fleetTime(new Date(t)).replace('T',' ');
+const regionOf = v => current(v).region || 'Unassigned';
 const entry = (v,kind,data) => { const rest={...data}; delete rest.sure; return {id:v.id,rev:v.rev,kind,data:rest}; };
 const usable = v => v.active && !v.away && status(v)!=='Away for repairs';
 const actionName = (k,i) => ({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k;
@@ -231,6 +232,10 @@ function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
   const count=t=>vehicles.filter(row=>fleetTab(row)===t).length;
   const done=vehicles.filter(row=>entered(rows[row.id])).length;
   const list=vehicles.filter(row=>fleetTab(row)===tab && (!only || entered(rows[row.id])));
+  // Owner: one region open at a time, so a tab of 35 ambulances is not one long scroll.
+  const present=unique(list.map(regionOf));
+  const groups=[...regions.filter(r=>present.includes(r)),...present.filter(r=>!regions.includes(r))];
+  const openRegion=view.region===undefined?groups[0]:view.region;
   const put=(row,values)=>change({...rows,[row.id]:{...rows[row.id],...values}});
   const next=e=>{
     if(e.key!=='Enter' || e.target.type==='checkbox') return;
@@ -242,13 +247,23 @@ function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
     <div className="vp-line vp-sheet-tools">
       <div className="segmented vp-tabs" role="tablist" aria-label="Vehicle type">
         {FLEET_TABS.filter(t=>count(t)).map(t=><button key={t} type="button" role="tab" aria-selected={tab===t}
-          className={tab===t?'seg on':'seg'} onClick={()=>setView({...view,tab:t})}>{t} <span>{count(t)}</span></button>)}
+          className={tab===t?'seg on':'seg'} onClick={()=>setView({...view,tab:t,region:undefined})}>{t} <span>{count(t)}</span></button>)}
       </div>
       <label className="check"><input type="checkbox" checked={only} disabled={!done && !only} onChange={e=>setView({...view,only:e.target.checked})}/>Only entered ({done})</label>
     </div>
     <div className="vp-sheet" onKeyDown={next}>
-      <div className="vp-sheet-head" aria-hidden="true"><span>Vehicle · last reading</span><span>Mileage</span><span>Engine hours</span></div>
-      {list.map(row=>{
+      {groups.map(group=>{
+        const members=list.filter(row=>regionOf(row)===group);
+        const typed=members.filter(row=>entered(rows[row.id])).length;
+        const isOpen=only || openRegion===group;
+        return <section key={group} className="vp-sheet-group">
+          <button type="button" className="vp-sheet-region" aria-expanded={isOpen} disabled={only}
+            onClick={()=>setView({...view,region:isOpen?'':group})}>
+            <ChevronRight size={16}/>{group}<span>{members.length}</span>{typed>0 && <em>{typed} entered</em>}
+          </button>
+          {isOpen && <>
+          <div className="vp-sheet-head" aria-hidden="true"><span>Vehicle · last reading</span><span>Mileage</span><span>Engine hours</span></div>
+          {members.map(row=>{
         const values=rows[row.id]||{};
         const r=reading(row);
         const typed=entered(values);
@@ -273,6 +288,8 @@ function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
             <button type="button" className="link-btn" aria-label={'Clear '+row.label} onClick={()=>change({...rows,[row.id]:null})}>Clear</button>
           </div>}
         </div>;
+      })}</>}
+        </section>;
       })}
       {!list.length && <p className="vp-sheet-empty">{only?'Nothing entered here yet.':'No vehicles match.'}</p>}
     </div>
@@ -349,7 +366,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
       for(const row of selected){
         const issue=readingIssue(row,rows[row.id],data,today);
         if(!issue) continue;
-        setView({...view,tab:fleetTab(row),only:false});
+        setView({...view,tab:fleetTab(row),region:regionOf(row),only:false});
         fail(row.label+': '+issue.message+'.');
         setTimeout(()=>document.querySelector(`[data-vehicle="${row.id}"] [name="${issue.field}"]`)?.focus(),0);
         return;

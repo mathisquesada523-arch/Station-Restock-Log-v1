@@ -76,3 +76,10 @@
  .vp-sheet-name small span {display:block}
  .vp-sheet-name small span+span::before {content:none}
 }
+.vp-sheet-group+.vp-sheet-group {border-top:1px solid var(--border)}
+.vp-sheet-region {display:flex;align-items:center;gap:8px;width:100%;padding:11px 10px;background:var(--surface);border:0;font-weight:600;font-size:.95rem;cursor:pointer;text-align:left;color:inherit}
+.vp-sheet-region[aria-expanded=true] svg {transform:rotate(90deg)}
+.vp-sheet-region[aria-expanded=true] {background:var(--surface-2)}
+.vp-sheet-region:disabled {cursor:default;opacity:1}
+.vp-sheet-region span {color:var(--text-2);background:var(--surface-3);border-radius:16px;font-size:.8rem;padding:1px 9px;font-weight:500}
+.vp-sheet-region em {margin-left:auto;font-style:normal;font-size:.8rem;color:light-dark(#087450,#68d8a2)}
