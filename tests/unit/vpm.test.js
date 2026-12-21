@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {navGroups} from '../../src/lib/nav.js';
-import {friday,fleetTime,pending,service,matches} from '../../src/lib/vpm.js';
+import {friday,fleetTime,pending,service,matches,vehicleNumber,lower} from '../../src/lib/vpm.js';
 test('VPM navigation requires supervisor or admin',()=>{
   for(const role of ['supervisor','admin','director','fto','emt'])
     expect(navGroups(()=>true,true,role).staff.some(n=>n.to==='/vpm')).toBe(['supervisor','admin'].includes(role));
@@ -14,4 +14,25 @@ test('warning includes boundary, miles override and local day',()=>{
   expect(pending(v)).toBe(true);
   expect(pending({...v,away:true})).toBe(false);
   expect(friday(fleetTime(new Date('2025-01-04T04:59Z')).slice(0,10))).toBe(true);
+});
+test('SO search matches vehicle numbers only, plain text also barcodes',()=>{
+  const fleet=[['SO-67','7368'],['SO-21','6721'],['SO-71','1167'],['SO-6','9']].map(([label,barcode])=>({label,info:{barcode}}));
+  const hits=q=>fleet.filter(v=>matches(v,q)).map(v=>v.label);
+  expect(hits('SO-67')).toEqual(['SO-67']);
+  expect(hits('so 67')).toEqual(['SO-67']);
+  expect(hits('so6')).toEqual(['SO-67','SO-6']);
+  expect(hits('67')).toEqual(['SO-67','SO-21','SO-71']);
+  expect(hits('7368')).toEqual(['SO-67']);
+  expect(hits('')).toHaveLength(4);
+});
+test('vehicle numbers normalize and lower readings are spotted',()=>{
+  expect(['so 67','so67','SO-67',' So-067 '].map(vehicleNumber)).toEqual(['SO-67','SO-67','SO-67','SO-067']);
+  expect(vehicleNumber('tmu-1')).toBe('TMU-1');
+  expect(vehicleNumber('66-08')).toBe('66-08');
+  const prev={miles:100,hours:10};
+  expect(lower(prev,{miles:'',hours:''})).toBe(false);
+  expect(lower(prev,{miles:'99',hours:''})).toBe(true);
+  expect(lower(prev,{miles:'100',hours:'9.5'})).toBe(true);
+  expect(lower(prev,{miles:'150',hours:'10'})).toBe(false);
+  expect(lower({},{miles:'1'})).toBe(false);
 });

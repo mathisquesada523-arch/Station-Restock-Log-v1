@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/context.js';
 import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { Modal, PageHeader } from '../../components/ui.jsx';
-import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue } from '../../lib/vpm.js';
+import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower } from '../../lib/vpm.js';
 import './vpm.css';
 
 const regions = ['West','South','Central','Bayshore'];
@@ -12,7 +12,9 @@ const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
 const unique = values => [...new Set(values.filter(Boolean))].sort();
 const place = i => [i.region,i.station && 'Station '+i.station,i.unit].filter(Boolean).join(' · ') || 'Unassigned';
 const when = t => fleetTime(new Date(t)).replace('T',' ');
-const entry = (v,kind,data) => ({id:v.id,rev:v.rev,kind,data});
+const entry = (v,kind,data) => { const rest={...data}; delete rest.sure; return {id:v.id,rev:v.rev,kind,data:rest}; };
+const usable = v => v.active && !v.away && status(v)!=='Away for repairs';
+const actionName = (k,i) => ({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k;
 const ticketOpen = v => ['Not Started','In Progress'].includes(v.info.ticket);
 const fields = (data,update) => (key,label,type='text',required=false) => {
   const props = {value:data[key] ?? '',required,onChange:e=>update({...data,[key]:e.target.value})};
@@ -50,6 +52,7 @@ function Board({admin}) {
   const all=fleet.map(v=>({...v,duplicate:code(v) && fleet.some(o=>o.id!==v.id && code(o)===code(v))}));
   const conflict=all.filter(v=>v.duplicate && code(v)===search.trim().toUpperCase());
   const historical=day!==data.today;
+  const searching=!!search.trim();
 
   const base = all.filter(v=>matches(v,search) && (!area.region || current(v).region===area.region)
     && (!area.station || current(v).station===area.station));
@@ -69,7 +72,7 @@ function Board({admin}) {
   };
   const subset = name=>base.filter(v=>(name==='Retired'?!v.active:historical?v.onRoster:v.active) && (!name || cards[name](v)));
   const list = subset(filter);
-  const eligible=list.filter(v=>v.active && !v.away && status(v)!=='Away for repairs');
+  const eligible=all.filter(usable);
   const present=unique(list.map(v=>current(v).region||'Unassigned'));
   const groups=[...regions.filter(r=>present.includes(r)),...present.filter(r=>!regions.includes(r))];
   const done=subset('Checked').length;
@@ -83,7 +86,7 @@ function Board({admin}) {
     <PageHeader title="Vehicle maintenance">
       <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
-      <button className="btn btn-primary" disabled={!eligible.length||filter==='Retired'} onClick={()=>launch('Bulk',eligible)}>Bulk readings</button>
+      <button className="btn btn-primary" disabled={!eligible.length} onClick={()=>launch('Bulk',eligible)}>Bulk readings</button>
     </PageHeader>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="vp-toolbar">
@@ -114,7 +117,7 @@ function Board({admin}) {
     {!list.length && <p>No vehicles match.</p>}
     {groups.map(group=>{
       const rows=list.filter(v=>(current(v).region||'Unassigned')===group);
-      return <details className="vp-group" name="vpm-region" key={[group,filter,search,area.region,area.station].join()} open={groups.length===1 || list.length<=8 && groups[0]===group}>
+      return <details className="vp-group" name={searching?undefined:'vpm-region'} key={[group,filter,search,area.region,area.station].join()} open={searching || groups.length===1 || list.length<=8 && groups[0]===group}>
         <summary><ChevronRight size={17}/>{group}<span>{rows.length}</span></summary>
         {rows.map(v=>{
           const [tone,text]=service(v);
@@ -164,7 +167,7 @@ function Details({v,admin,launch}) {
     <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
     {admin && i.review && <p className="soon">Review · {i.review}</p>}
     <div className="vp-grid">{actions.map(k=><button type="button" className="btn" key={k} onClick={()=>launch(k,v)}>
-      {({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k}</button>)}</div>
+      {actionName(k,i)}</button>)}</div>
     <details name="vp-history"><summary>Vehicle profile</summary>
       {['barcode','type','height','manufacturer','extinguisher','expires','basis','interval','warning'].map(key=><p key={key}>{key} · {i[key]??'—'}</p>)}
     </details>
@@ -197,13 +200,16 @@ function Details({v,admin,launch}) {
 function Readings({v,data,update}) {
   const f=fields(data,update);
   const r=reading(v);
+  const low=lower(r,data);
   return <>
     <p>{v.label}{v.duplicate?' · Shared barcode':''} · Previous {r.miles??'—'} mi · {r.hours??'—'} h</p>
     <div className="vp-grid">{f('miles','Mileage','number',true)}
       {v.info.meter!==false && f('hours','Engine hours','number',true)}</div>
-    {f('note',data.source==='Fleet'?'Work done':'Note or reason for lower reading','text',data.source==='Fleet')}
+    {f('note',data.source==='Fleet'?'Work done':low?'Reason for lower reading':'Note','text',data.source==='Fleet'||low)}
+    {low && data.source!=='Fleet' && <small className="soon">Lower than the previous reading. Give a reason.</small>}
     {(Number(data.miles)>Number(r.miles)+1000 || Number(data.hours)>Number(r.hours)+100 || data.time<(r.checked?when(r.checked).replace(' ','T'):fleetTime().slice(0,10))) &&
       <label className="check"><input type="checkbox" required checked={!!data.confirm} onChange={e=>update({...data,confirm:e.target.checked})}/>Confirm unusual or backdated readings</label>}
+    {v.duplicate && <label className="check soon"><input type="checkbox" required checked={!!data.sure} onChange={e=>update({...data,sure:e.target.checked})}/>Shared barcode · yes, this is {v.label}</label>}
   </>;
 }
 
@@ -287,6 +293,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
       if(kind==='Profile'){
         if(data.meter===false && data.basis==='hours') throw new Error('Choose mileage or turn tracking off for a vehicle without an hour meter.');
         if(data.target==='' || data.target==null) delete payload.target;
+        payload.label=vehicleNumber(data.label);
         if(v.active && !data.active && !window.confirm('Retire this vehicle from VPM and EOM? History will remain.')) return;
       }
       if(kind==='Transfer' && !data.region) {
@@ -303,8 +310,9 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
     }catch(err){fail(err.message||'Could not save. Check your entries.');}
     finally{lock(false);}
   }
-  return <Modal open onClose={dismiss} title={(v.label?v.label+' · ':'')+kind}>
-    <form className="vpm vp-editor stack" noValidate={bulk} onChange={e=>{if(e.target.type!=='search')dirty.current=true;}} onSubmit={submit} onInvalid={e=>{
+  const title=bulk?'Bulk readings':kind==='Profile'&&!v.id?'Add vehicle':v.label+' · '+(kind==='Details'?'Details':kind==='Reading'?'Readings':actionName(kind,i));
+  return <Modal open onClose={dismiss} title={title}>
+    <form className="vpm vp-editor stack" noValidate={bulk} onChange={e=>{if(e.target.type!=='search')dirty.current=true;if(error)fail('');}} onSubmit={submit} onInvalid={e=>{
       const section=e.target.closest('details');
       if(section && !bulk) section.open=true;
     }}>
@@ -364,8 +372,8 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
             {row.label} · {rows[row.id].miles || '—'} mi · {rows[row.id].hours || '—'} h
           </summary>
           <Readings v={row} data={{...data,...rows[row.id]}} update={values=>{
-            const {miles,hours,note,confirm}=values;
-            change({...rows,[row.id]:{miles,hours,note,confirm}});
+            const {miles,hours,note,confirm,sure}=values;
+            change({...rows,[row.id]:{miles,hours,note,confirm,sure}});
           }}/>
           <button type="button" className="link-btn" onClick={()=>change({...rows,[row.id]:null})}>Remove {row.label}</button>
         </details>):<Readings v={v} data={data} update={set}/>}

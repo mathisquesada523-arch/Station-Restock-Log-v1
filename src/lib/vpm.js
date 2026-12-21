@@ -18,7 +18,22 @@ export function service(v) {
     Math.abs(left).toLocaleString() + ' ' + basis + (left < 0 ? ' overdue' : ' left')];
 }
 export const extinguisherDue = (v, day) => Date.parse(v.info.expires) <= Date.parse(day) + 30*86400000;
+// "SO-67" / "so 67" finds the vehicle number only; anything else also searches barcodes.
 export function matches(v, query) {
-  const q = query.trim().toUpperCase().replace(/^SO[- ]?/, '');
-  return v.label.toUpperCase().includes(q) || String(v.info.barcode || '').toUpperCase().includes(q);
+  const q = query.trim().toUpperCase();
+  const label = v.label.toUpperCase();
+  const so = q.match(/^SO[- ]?(.*)$/);
+  if (so) return /^SO[- ]?/.test(label) && label.replace(/^SO[- ]?/, '').startsWith(so[1]);
+  return label.includes(q) || String(v.info.barcode || '').toUpperCase().includes(q);
+}
+// "so 67", "so67", "SO-67" -> "SO-67"; other numbers (66-08, TMU-1) only uppercased.
+export function vehicleNumber(text) {
+  const t = String(text || '').trim().toUpperCase();
+  const so = t.match(/^SO[- ]?(\d+)$/);
+  return so ? 'SO-' + so[1] : t;
+}
+// Miles or hours typed below the previous reading.
+export function lower(previous, data) {
+  const below = key => data[key] !== '' && data[key] != null && previous[key] != null && Number(data[key]) < Number(previous[key]);
+  return below('miles') || below('hours');
 }
