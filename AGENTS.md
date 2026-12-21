@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21 (save, back from Codex):** no code changes. Read Codex's handoff: VPM + PAR under Supplies live at `6da017b` (migrations through 1300 applied, fingerprints matched); 3 local notes-only commits not pushed. Docker test copy running (5175 app 200, local Supabase 200); browser pane opened at 5175 sign-in. **Next:** owner signs in as 70019 on 5175, then Claude reviews /vpm starting with Admin > Filters > Review (shared SO-67/SO-73 barcode), then the rest of VPM; findings here. Docker only, no live writes.
+
 [Codex] Mathis is switching to Claude. Codex paused. Read CLAUDE-HANDOFF.md, then wait for Mathis before starting the Docker review below. No pending deployment.
 
 [Codex] Saved after VPM release. No outstanding code or deployment. Resume owner review on orange Docker 5175 at /vpm. Suggested first step is Admin, Filters, Review to check the shared SO-67/SO-73 barcode. Leave unverified scans on Docker. Claude handoff current.
