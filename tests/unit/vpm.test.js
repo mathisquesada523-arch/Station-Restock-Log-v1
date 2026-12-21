@@ -7,7 +7,7 @@ test('VPM navigation requires supervisor or admin',()=>{
 });
 test('warning includes boundary, miles override and local day',()=>{
   const v={active:true,label:'SO-42',info:{barcode:'008',basis:'miles',target:5000,warning:500},latest:{miles:4500,hours:10}};
-  expect(matches(v,'42')&&matches(v,'008')).toBe(true);
+  expect(matches(v,'42')&&matches(v,'008')&&!matches(v,'08')).toBe(true);
   expect(service(v)[0]).toBe('soon');
   v.latest.miles=5000;
   expect(service(v)[0]).toBe('due');
@@ -15,14 +15,16 @@ test('warning includes boundary, miles override and local day',()=>{
   expect(pending({...v,away:true})).toBe(false);
   expect(friday(fleetTime(new Date('2025-01-04T04:59Z')).slice(0,10))).toBe(true);
 });
-test('SO search matches vehicle numbers only, plain text also barcodes',()=>{
+test('search matches vehicle numbers; a barcode only when typed in full',()=>{
   const fleet=[['SO-67','7368'],['SO-21','6721'],['SO-71','1167'],['SO-6','9']].map(([label,barcode])=>({label,info:{barcode}}));
   const hits=q=>fleet.filter(v=>matches(v,q)).map(v=>v.label);
   expect(hits('SO-67')).toEqual(['SO-67']);
   expect(hits('so 67')).toEqual(['SO-67']);
   expect(hits('so6')).toEqual(['SO-67','SO-6']);
-  expect(hits('67')).toEqual(['SO-67','SO-21','SO-71']);
+  expect(hits('67')).toEqual(['SO-67']);
+  expect(hits('6')).toEqual(['SO-67','SO-6']);
   expect(hits('7368')).toEqual(['SO-67']);
+  expect(hits('736')).toEqual([]);
   expect(hits('')).toHaveLength(4);
 });
 test('vehicle numbers normalize and lower readings are spotted',()=>{

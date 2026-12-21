@@ -18,13 +18,16 @@ export function service(v) {
     Math.abs(left).toLocaleString() + ' ' + basis + (left < 0 ? ' overdue' : ' left')];
 }
 export const extinguisherDue = (v, day) => Date.parse(v.info.expires) <= Date.parse(day) + 30*86400000;
-// "SO-67" / "so 67" finds the vehicle number only; anything else also searches barcodes.
+// Search by vehicle number: "SO-67", "so 67" or just "67" find SO-67 ("6" finds SO-6x, "tmu" TMU-1/2).
+// A full Fleet barcode typed exactly still finds its vehicle; partial barcodes do not.
 export function matches(v, query) {
   const q = query.trim().toUpperCase();
+  if (!q) return true;
   const label = v.label.toUpperCase();
+  const num = text => text.replace(/^SO[- ]?/, '');
   const so = q.match(/^SO[- ]?(.*)$/);
-  if (so) return /^SO[- ]?/.test(label) && label.replace(/^SO[- ]?/, '').startsWith(so[1]);
-  return label.includes(q) || String(v.info.barcode || '').toUpperCase().includes(q);
+  if (so) return /^SO[- ]?/.test(label) && num(label).startsWith(so[1]);
+  return num(label).startsWith(q) || String(v.info.barcode || '').toUpperCase() === q;
 }
 // "so 67", "so67", "SO-67" -> "SO-67"; other numbers (66-08, TMU-1) only uppercased.
 export function vehicleNumber(text) {

@@ -96,7 +96,7 @@ function Board({admin}) {
     </PageHeader>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="vp-toolbar">
-      <label className="field"><input type="search" aria-label="Find vehicle" placeholder="SO number or Fleet barcode" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <label className="field"><input type="search" aria-label="Find vehicle" placeholder="SO number" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <button className="btn" aria-expanded={more} onClick={()=>setMore(!more)}><SlidersHorizontal size={16}/>Filters</button>
     </div>
     <div className="segmented vp-tabs" role="tablist" aria-label="Vehicle type">
@@ -364,7 +364,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
         {!pickup && f('source','Source',['ImageTrend','Physical'],true)}
         {bulk && <>
           <label className="field">Find vehicle · {selected.length} selected
-            <input type="search" placeholder="SO number or Fleet barcode" value={lookup} onChange={e=>find(e.target.value)}/>
+            <input type="search" placeholder="SO number" value={lookup} onChange={e=>find(e.target.value)}/>
           </label>
           <label className="field">Add vehicle
             <select value="" disabled={!available.length} onChange={e=>{
