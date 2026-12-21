@@ -33,7 +33,7 @@ export const FORMS = {
     numbers: ['glucose1', 'glucose2', 'o2_main', 'o2_jump', 'o2_stretcher'],
     radios: true,
   },
-  suv: { yesNo: ['ewd', 'fuel', 'def', 'damage', 'equipment', 'meds'], numbers: ['o2_jump'], radios: false },
+  suv: { yesNo: ['ewd', 'fuel', 'damage', 'equipment', 'meds'], numbers: ['o2_jump'], radios: false },
 };
 export const rigForm = (v) => (fleetTab(v || {}) === 'SUVs' ? 'suv' : 'ambulance');
 

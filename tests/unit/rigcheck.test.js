@@ -57,6 +57,10 @@ test('SUVs and QRVs get the short form', () => {
   expect(rigIssue(qrv, 'MS311', { ...suvGood, o2_jump: '' }).field).toBe('o2_jump');
   const p = rigPayload(qrv, { ...good, ...suvGood });
   expect(Object.keys(p).sort()).toEqual(['damage', 'equipment', 'ewd', 'fuel', 'meds', 'miles', 'o2_jump']);
+  // No DEF on SUVs / QRVs, even diesel ones.
+  const dieselQrv = { ...qrv, info: { type: 'QRV', fuel: 'Diesel', meter: false } };
+  expect(rigIssue(dieselQrv, 'MS101', suvGood)).toBeNull();
+  expect(rigPayload(dieselQrv, { ...suvGood, def: true }).def).toBeUndefined();
 });
 
 test('vehicles group like the VPM tabs', () => {

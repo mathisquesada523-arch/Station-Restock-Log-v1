@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21 (owner: remove DEF from the QRV check), LOCAL, NOT pushed; migration 1500 edited in place, submit_rig_check re-applied on Docker 5175 only (vpm_profiles md5 unchanged).** SUV/QRV rig check never asks DEF, even on diesel vehicles (`FORMS.suv` in `src/lib/rigcheck.js`; DB `def` asked only when diesel and not SUV). Ambulances unchanged. 357 tests, lint, build OK; SO-20 checked on 5175 (no DEF, nothing saved). **Next:** owner reviews on 5175; live needs migration 1500 (owner yes, fingerprints) before push.
+
 **Claude, Dec 21 (owner: supervisor and FTO units for SUVs), LOCAL, NOT pushed; migration 1500 edited in place, re-applied on Docker 5175 only (vpm_profiles md5 `05e0b482ab2c295d5b2bef534f777733` unchanged; eom_kits untouched).** New admin-editable rig lists `sup_units` (MS101, MS102, MS201, MS202, MS301, MS302, MS401, MS402, MS901, MS902) and `fto_units` (MS110, MS210, MS310, MS410); not added to EOM (owner). SUV/QRV rig check unit picker shows only these, grouped Supervisor units / FTO units; ambulances keep the MS kits (`_rig_unit_label` in the DB, `unitGroups`/`unitAllowed` in `src/lib/rigcheck.js`; a kept unit the vehicle does not offer counts as not picked). Supervisor Reassign offers both. Edit lists has Supervisor units / FTO units boxes (saved in capitals). 357 tests, lint, build OK; SO-20 picker checked on 5175 (nothing saved). **Next:** owner reviews on 5175; live needs migration 1500 (owner yes, fingerprints) before push.
 
 **Claude, Dec 21 (owner: SUVs and QRVs get their own rig check), LOCAL, NOT pushed; migration 1500 edited in place (still Docker 5175 only, re-applied there by psql: list constraint + `suv` list + `_rig_suv` + submit_rig_check + rig_set_list; vpm_profiles md5 `05e0b482ab2c295d5b2bef534f777733` unchanged).** A vehicle on the VPM SUVs tab (type QRV or SUV, plus TMU-1; `rigForm` in `src/lib/rigcheck.js`, `_rig_suv` in the DB, same rule) gets the short form: Readings; Vehicle (EWDs and sirens, Fuel, DEF if diesel, New damage; no radios); Equipment "All equipment accounted for?" with the admin-editable `suv` list (AED, Getac with charger, Portable suction, BCON Bag, CCP Bag, Pry bar or Axe and Halligan, Jump bag / Oxygen bag, Vests and Helmets); Oxygen (Jump bag portable O2 PSI only); Medications in date?; Any other concerns?. Saved answers carry `form: 'suv'`; supervisor All answers shows only what was asked; Edit lists has "SUV / QRV equipment". Ambulances and Other (TMU-2, ASAP, Gator, MCRU) keep the full form. 356 tests (new SUV DB + unit tests), lint, build OK; checked on 5175 (SO-20 shows the short form, fits 375px; nothing saved). **Next:** owner reviews on 5175; live still needs migration 1500 (owner yes, fingerprints) before push.
@@ -272,6 +274,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 21, 2026 (local, not pushed): no DEF question on the SUV/QRV rig check.
 - Dec 21, 2026 (local, not pushed): SUV/QRV rig check offers supervisor and FTO units (admin-editable, not in EOM).
 - Dec 21, 2026 (local, not pushed): SUV/QRV short rig check form (equipment list, jump bag PSI, meds).
 - Dec 21, 2026 (local, not pushed): crew rig check + supervisor Rig checks list (migration 1500 on Docker only).

@@ -264,11 +264,11 @@ begin
   end if;
 
   -- Yes / No questions. good = the answer that needs nothing; a different answer asks what is wrong.
-  -- SUV / QRV form: vehicle questions, one equipment list, medications.
+  -- SUV / QRV form: vehicle questions (no DEF), one equipment list, medications.
   for v_q in select * from (values
       ('ewd', 'EWDs and sirens working', true, true),
       ('fuel', 'Fuel above 3/4', true, true),
-      ('def', 'DEF above 1/2', true, v_diesel),
+      ('def', 'DEF above 1/2', true, v_diesel and not v_suv),
       ('damage', 'New damage', false, true),
       ('radios', 'Two portable radios present', true, not v_suv),
       ('unitized', 'All unitized items accounted for', true, not v_suv),
