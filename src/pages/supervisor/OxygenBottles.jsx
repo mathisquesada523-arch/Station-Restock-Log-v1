@@ -149,7 +149,7 @@ export default function OxygenBottles() {
   );
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 15;
 
 function BottleList({ shown, active, sort, onFilter }) {
   const [open, setOpen] = useState(null);
