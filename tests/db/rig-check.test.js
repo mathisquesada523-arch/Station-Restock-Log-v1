@@ -142,3 +142,27 @@ test('gas vehicles skip DEF; vehicles without an hour meter skip engine hours', 
   const r = await send(crew.badge, vid('SO-80'), units[12], rest);
   expect(r.ok, r.error).toBe(true);
 });
+
+test('SUVs and QRVs get the short form: equipment list, jump bag PSI, medications', async () => {
+  expect((await call(db, ANON, 'rig_check_form')).value.lists.suv).toContain('CCP Bag');
+  const v = (await call(db, sup, 'vpm_board', [null, null])).value.vehicles.find((x) => x.label === 'SO-81');
+  const saved = await call(db, admin, 'vpm_save', [JSON.stringify([{ id: v.id, rev: v.rev, kind: 'Profile',
+    data: { label: 'SO-81', type: 'QRV', basis: 'miles', interval: 5000, warning: 500, meter: false, fuel: 'Gas' } }])]);
+  expect(saved.ok, saved.error).toBe(true);
+  const crew = await makeUser(db, { role: 'emt', badge: '72050', signIn: false });
+  const suv = { miles: 30000, ewd: true, fuel: true, damage: false, equipment: true, o2_jump: 1500, meds: true };
+  for (const a of [{ ...suv, equipment: null }, { ...suv, o2_jump: null }, { ...suv, meds: null }, { ...suv, equipment: false }]) {
+    expect((await send(crew.badge, vid('SO-81'), units[14], a)).ok).toBe(false);
+  }
+  const r = await send(crew.badge, vid('SO-81'), units[14], { ...suv, equipment: false, missing: { equipment: 'CCP Bag' } });
+  expect(r.ok, r.error).toBe(true);
+  expect(r.value.problems).toEqual(['All equipment accounted for: No. CCP Bag']);
+  const row = (await db.query('select answers from public.rig_checks where id = $1', [r.value.id])).rows[0].answers;
+  expect(row.form).toBe('suv');
+  expect(row.radio_ids).toBeUndefined();
+  expect(row.glucose1).toBeUndefined();
+  expect(Number(row.o2_jump)).toBe(1500);
+  // Ambulance answers on an SUV are not stored.
+  expect(row.cabinet).toBeUndefined();
+  expect((await call(db, admin, 'rig_set_list', ['suv', JSON.stringify(['AED'])])).ok).toBe(true);
+});

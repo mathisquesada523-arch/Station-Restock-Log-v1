@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
-import { outOfRange, rigIssue, rigPayload, vehicleGroups } from '../../src/lib/rigcheck.js';
+import { outOfRange, rigForm, rigIssue, rigPayload, vehicleGroups } from '../../src/lib/rigcheck.js';
 
 const v = { id: 'a', label: 'SO-50', info: { type: 'Ambulance' } };
-const gas = { id: 'b', label: 'SO-21', info: { type: 'QRV', fuel: 'Gas', meter: false } };
+const gas = { id: 'b', label: 'SO-80', info: { type: 'Ambulance', fuel: 'Gas', meter: false } };
+const qrv = { id: 'c', label: 'SO-21', info: { type: 'QRV', fuel: 'Gas', meter: false } };
+const suvGood = { miles: '30000', ewd: true, fuel: true, damage: false, equipment: true, o2_jump: '1500', meds: true };
 const good = {
   miles: '20000', hours: '1000', ewd: true, fuel: true, def: true, damage: false, radios: true, radio_ids: '324A',
   unitized: true, aed_pads: true, suction: true, lifting: true, glucose1: '95', glucose2: '240',
@@ -45,6 +47,18 @@ test('rigPayload sends numbers and only needed notes', () => {
   expect(p.concerns).toBeUndefined();
 });
 
+test('SUVs and QRVs get the short form', () => {
+  expect(rigForm(qrv)).toBe('suv');
+  expect(rigForm({ label: 'TMU-1', info: {} })).toBe('suv');
+  expect(rigForm({ label: 'SO-90', info: { type: 'Transit Van Ambulance' } })).toBe('ambulance');
+  expect(rigForm(v)).toBe('ambulance');
+  expect(rigIssue(qrv, 'MS311', suvGood)).toBeNull();
+  expect(rigIssue(qrv, 'MS311', { ...suvGood, equipment: undefined }).field).toBe('equipment');
+  expect(rigIssue(qrv, 'MS311', { ...suvGood, o2_jump: '' }).field).toBe('o2_jump');
+  const p = rigPayload(qrv, { ...good, ...suvGood });
+  expect(Object.keys(p).sort()).toEqual(['damage', 'equipment', 'ewd', 'fuel', 'meds', 'miles', 'o2_jump']);
+});
+
 test('vehicles group like the VPM tabs', () => {
-  expect(vehicleGroups([gas, v]).map((g) => g.tab)).toEqual(['Ambulances', 'SUVs']);
+  expect(vehicleGroups([qrv, v]).map((g) => g.tab)).toEqual(['Ambulances', 'SUVs']);
 });

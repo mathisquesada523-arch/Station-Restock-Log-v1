@@ -7,7 +7,7 @@ import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
-  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, rigIssue, rigPayload, vehicleGroups,
+  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, rigForm, rigIssue, rigPayload, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
@@ -116,6 +116,7 @@ export default function RigCheck() {
   if (!data.data) return <Notice kind="error" title="Could not load">{data.error}</Notice>;
   const { vehicles, units, lists } = data.data;
   const vehicle = vehicles.find((v) => v.id === vehicleId) || null;
+  const suv = vehicle && rigForm(vehicle) === 'suv';
 
   const reset = () => {
     setVehicleId(''); setUnit(''); setA({}); setSubId(newSubmissionId());
@@ -242,13 +243,25 @@ export default function RigCheck() {
           <YesNo k="fuel" a={a} set={setA} />
           {asked('def', vehicle) && <YesNo k="def" a={a} set={setA} />}
           <YesNo k="damage" a={a} set={setA} />
-          <YesNo k="radios" a={a} set={setA}>
+          {!suv && <YesNo k="radios" a={a} set={setA}>
             <label className="field"><span>Which radios?</span>
               <input id="radio_ids" placeholder="324A, 324B" maxLength={100} value={a.radio_ids || ''} onChange={(e) => setA({ ...a, radio_ids: e.target.value })} />
             </label>
-          </YesNo>
+          </YesNo>}
         </section>
 
+        {suv ? <>
+          <section className="card stack">
+            <h2>Equipment</h2>
+            <YesNo k="equipment" a={a} set={setA}>
+              <ul className="rig-list">{(lists.suv || []).map((x) => <li key={x}>{x}</li>)}</ul>
+            </YesNo>
+          </section>
+          <section className="card stack">
+            <h2>Oxygen</h2>
+            <div className="rig-pair"><Num k="o2_jump" a={a} set={setA} /></div>
+          </section>
+        </> : <>
         <section className="card stack">
           <h2>Equipment</h2>
           <YesNo k="unitized" a={a} set={setA}>
@@ -267,11 +280,12 @@ export default function RigCheck() {
           <div className="rig-pair"><Num k="glucose1" a={a} set={setA} /><Num k="glucose2" a={a} set={setA} /></div>
           <div className="rig-three"><Num k="o2_main" a={a} set={setA} /><Num k="o2_jump" a={a} set={setA} /><Num k="o2_stretcher" a={a} set={setA} /></div>
         </section>
+        </>}
 
         <section className="card stack">
           <h2>Supplies</h2>
           <YesNo k="meds" a={a} set={setA} />
-          <YesNo k="cabinet" a={a} set={setA} />
+          {!suv && <YesNo k="cabinet" a={a} set={setA} />}
           <label className="field"><span>Any other concerns? <span className="muted small">(optional)</span></span>
             <textarea rows={2} maxLength={1000} value={a.concerns || ''} onChange={(e) => setA({ ...a, concerns: e.target.value })} />
           </label>

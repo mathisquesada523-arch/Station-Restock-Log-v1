@@ -28,8 +28,9 @@ function Answers({ a }) {
       <div>Mileage: <b>{a.miles}</b></div>
       {'hours' in a && <div>Engine hours: <b>{a.hours}</b></div>}
       {Object.keys(YES_NO).filter((k) => k in a).map((k) => <div key={k}>{YES_NO[k].label.replace('?', '')}: <b>{yn(k)}</b></div>)}
-      <div>Radios: <b>{a.radio_ids}</b></div>
-      {Object.keys(NUMBERS).map((k) => <div key={k}>{NUMBERS[k].label}: <b>{a[k]}</b></div>)}
+      {a.form === 'suv' && <div>Form: <b>SUV / QRV</b></div>}
+      {'radio_ids' in a && <div>Radios: <b>{a.radio_ids}</b></div>}
+      {Object.keys(NUMBERS).filter((k) => k in a).map((k) => <div key={k}>{NUMBERS[k].label}: <b>{a[k]}</b></div>)}
     </dl>
   );
 }
@@ -65,13 +66,13 @@ function Reassign({ check, vehicles, units, close, saved }) {
 }
 
 function Lists({ lists, close, saved }) {
-  const [text, setText] = useState({ unitized: (lists.unitized || []).join('\n'), lifting: (lists.lifting || []).join('\n') });
+  const [text, setText] = useState({ unitized: (lists.unitized || []).join('\n'), lifting: (lists.lifting || []).join('\n'), suv: (lists.suv || []).join('\n') });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   async function save() {
     setBusy(true); setError(null);
     try {
-      for (const list of ['unitized', 'lifting']) {
+      for (const list of ['unitized', 'lifting', 'suv']) {
         const items = text[list].split('\n').map((x) => x.trim()).filter(Boolean);
         if (items.join('\n') !== (lists[list] || []).join('\n')) await rpc('rig_set_list', { p_list: list, p_items: items });
       }
@@ -87,6 +88,8 @@ function Lists({ lists, close, saved }) {
         <textarea rows={8} value={text.unitized} onChange={(e) => setText({ ...text, unitized: e.target.value })} /></label>
       <label className="field"><span>Lifting and moving devices</span>
         <textarea rows={6} value={text.lifting} onChange={(e) => setText({ ...text, lifting: e.target.value })} /></label>
+      <label className="field"><span>SUV / QRV equipment</span>
+        <textarea rows={6} value={text.suv} onChange={(e) => setText({ ...text, suv: e.target.value })} /></label>
       {error && <Notice kind="error">{error}</Notice>}
     </Modal>
   );

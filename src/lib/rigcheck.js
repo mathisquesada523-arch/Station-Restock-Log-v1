@@ -9,6 +9,7 @@ export const YES_NO = {
   damage: { label: 'Any new damage?', good: false, ask: 'Describe the new damage and where it is' },
   radios: { label: 'Two portable radios present?', good: true },
   unitized: { label: 'All unitized items accounted for?', good: true },
+  equipment: { label: 'All equipment accounted for?', good: true },
   aed_pads: { label: 'AED pads in date?', good: true },
   suction: { label: 'Portable suction supplies present?', good: true },
   lifting: { label: 'All lifting and moving devices accounted for?', good: true },
@@ -25,11 +26,23 @@ export const NUMBERS = {
   o2_stretcher: { label: 'Stretcher portable O2', min: 0, max: 3000, unit: 'PSI' },
 };
 
+// Which questions each form asks. SUVs and QRVs (VPM tab "SUVs") get the shorter form; everything else the ambulance form.
+export const FORMS = {
+  ambulance: {
+    yesNo: ['ewd', 'fuel', 'def', 'damage', 'radios', 'unitized', 'aed_pads', 'suction', 'lifting', 'spares', 'meds', 'cabinet'],
+    numbers: ['glucose1', 'glucose2', 'o2_main', 'o2_jump', 'o2_stretcher'],
+    radios: true,
+  },
+  suv: { yesNo: ['ewd', 'fuel', 'def', 'damage', 'equipment', 'meds'], numbers: ['o2_jump'], radios: false },
+};
+export const rigForm = (v) => (fleetTab(v || {}) === 'SUVs' ? 'suv' : 'ambulance');
+
 export const SWITCH_REASONS = ['Broke down', 'Supervisor reassigned', 'Other'];
 
 export const hasMeter = (v) => v?.info?.meter !== false;
 export const isDiesel = (v) => v?.info?.fuel !== 'Gas';
-export const asked = (key, v) => !YES_NO[key].diesel || isDiesel(v);
+export const asked = (key, v) => FORMS[rigForm(v)].yesNo.includes(key) && (!YES_NO[key].diesel || isDiesel(v));
+const numbersFor = (v) => FORMS[rigForm(v)].numbers;
 
 const blank = (x) => x === '' || x == null || (typeof x === 'string' && !x.trim());
 export const outOfRange = (key, value) => {
@@ -54,7 +67,8 @@ export function rigIssue(vehicle, unit, a) {
     }
     if (key === 'radios' && blank(a.radio_ids)) return { field: 'radio_ids', message: 'Say which portable radios (for example 324A, 324B).' };
   }
-  for (const [key, n] of Object.entries(NUMBERS)) {
+  for (const key of numbersFor(vehicle)) {
+    const n = NUMBERS[key];
     if (blank(a[key])) return { field: key, message: 'Enter ' + n.label + '.' };
     if (outOfRange(key, a[key])) return { field: key, message: `${n.label} must be ${n.min} to ${n.max}.` };
   }
@@ -63,7 +77,8 @@ export function rigIssue(vehicle, unit, a) {
 
 // What is sent: numbers as numbers, only the questions asked, only the needed "what is missing" notes.
 export function rigPayload(vehicle, a) {
-  const out = { miles: Number(a.miles), radio_ids: String(a.radio_ids || '').trim() };
+  const out = { miles: Number(a.miles) };
+  if (FORMS[rigForm(vehicle)].radios) out.radio_ids = String(a.radio_ids || '').trim();
   if (hasMeter(vehicle)) out.hours = Number(a.hours);
   const missing = {};
   for (const key of Object.keys(YES_NO)) {
@@ -71,7 +86,7 @@ export function rigPayload(vehicle, a) {
     out[key] = a[key];
     if (needsMore(key, a)) missing[key] = String(a.missing?.[key] || '').trim();
   }
-  for (const key of Object.keys(NUMBERS)) out[key] = Number(a[key]);
+  for (const key of numbersFor(vehicle)) out[key] = Number(a[key]);
   if (!blank(a.concerns)) out.concerns = String(a.concerns).trim();
   if (Object.keys(missing).length) out.missing = missing;
   return out;

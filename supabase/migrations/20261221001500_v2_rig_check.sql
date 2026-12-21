@@ -29,7 +29,7 @@ create index rig_checks_shift on public.rig_checks (organization_id, shift_start
 -- Lists shown on the check, editable by admins any time.
 create table public.rig_lists (
   organization_id uuid not null default public.default_org() references public.organizations (id),
-  list text not null check (list in ('unitized', 'lifting')),
+  list text not null check (list in ('unitized', 'lifting', 'suv')),
   items jsonb not null,
   primary key (organization_id, list)
 );
@@ -39,8 +39,17 @@ revoke all on public.rig_checks, public.rig_lists from public, anon, authenticat
 
 insert into public.rig_lists (organization_id, list, items) values
   (public.default_org(), 'unitized', '["AED","Getac with charger","Portable Suction with charger","BCON Bag","Pry Bar, or Axe and Halligan","Laminated unitized item sheet","Jump bag","Oxygen bag","Turnout Coats x2","Helmets x2","Extrication Goggles x2","Extrication Gloves x2 pair"]'),
-  (public.default_org(), 'lifting', '["Stair chair","Reeves","Backboard","Scoop stretcher","Immobilization and splinting devices","Stretcher"]')
+  (public.default_org(), 'lifting', '["Stair chair","Reeves","Backboard","Scoop stretcher","Immobilization and splinting devices","Stretcher"]'),
+  (public.default_org(), 'suv', '["AED","Getac with charger","Portable suction","BCON Bag","CCP Bag","Pry bar, or Axe and Halligan","Jump bag / Oxygen bag","Vests and Helmets"]')
 on conflict do nothing;
+
+-- SUVs and QRVs get the shorter form. Same rule as fleetTab in src/lib/vpm.js (TMU-1 counts as an SUV, SO-90/91 as ambulances).
+create function public._rig_suv(p_label text, p_info jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select upper(btrim(coalesce(p_label, ''))) = 'TMU-1'
+    or (upper(btrim(coalesce(p_label, ''))) not in ('SO-90', 'SO-91')
+      and upper(btrim(coalesce(p_info ->> 'type', ''))) in ('QRV', 'SUV'))
+$$;
 
 -- Shift windows 7am-7pm and 7pm-7am, fleet local time. Returns the start of the shift holding p.
 create function public._rig_shift(p timestamptz default now()) returns timestamptz
@@ -182,6 +191,7 @@ declare
   v_txt text;
   v_meter boolean;
   v_diesel boolean;
+  v_suv boolean;
   v_prev record;
   v_reading record;
   v_switch text := nullif(left(btrim(coalesce(p_switch_reason, '')), 200), '');
@@ -220,6 +230,8 @@ begin
   v_info := coalesce(v_info, '{}'::jsonb);
   v_meter := coalesce(v_info ->> 'meter', 'true') <> 'false';
   v_diesel := coalesce(v_info ->> 'fuel', 'Diesel') <> 'Gas';
+  v_suv := public._rig_suv(v_vehicle.label, v_info);
+  v_out := jsonb_build_object('form', case when v_suv then 'suv' else 'ambulance' end);
 
   -- Readings.
   begin
@@ -236,19 +248,21 @@ begin
   end if;
 
   -- Yes / No questions. good = the answer that needs nothing; a different answer asks what is wrong.
+  -- SUV / QRV form: vehicle questions, one equipment list, medications.
   for v_q in select * from (values
       ('ewd', 'EWDs and sirens working', true, true),
       ('fuel', 'Fuel above 3/4', true, true),
       ('def', 'DEF above 1/2', true, v_diesel),
       ('damage', 'New damage', false, true),
-      ('radios', 'Two portable radios present', true, true),
-      ('unitized', 'All unitized items accounted for', true, true),
-      ('aed_pads', 'AED pads in date', true, true),
-      ('suction', 'Portable suction supplies present', true, true),
-      ('lifting', 'All lifting and moving devices accounted for', true, true),
-      ('spares', 'Two spare portables present', true, true),
+      ('radios', 'Two portable radios present', true, not v_suv),
+      ('unitized', 'All unitized items accounted for', true, not v_suv),
+      ('equipment', 'All equipment accounted for', true, v_suv),
+      ('aed_pads', 'AED pads in date', true, not v_suv),
+      ('suction', 'Portable suction supplies present', true, not v_suv),
+      ('lifting', 'All lifting and moving devices accounted for', true, not v_suv),
+      ('spares', 'Two spare portables present', true, not v_suv),
       ('meds', 'Medications in date', true, true),
-      ('cabinet', 'All cabinet supplies present and in date', true, true)) q(key, label, good, asked) loop
+      ('cabinet', 'All cabinet supplies present and in date', true, not v_suv)) q(key, label, good, asked) loop
     if not v_q.asked then continue; end if;
     if jsonb_typeof(a -> v_q.key) is distinct from 'boolean' then raise exception 'Answer: %.', v_q.label; end if;
     v_out := v_out || jsonb_build_object(v_q.key, (a ->> v_q.key)::boolean);
@@ -262,14 +276,17 @@ begin
         else v_q.label || ': No. ' || v_txt end);
     end if;
   end loop;
-  v_txt := nullif(left(btrim(coalesce(a ->> 'radio_ids', '')), 100), '');
-  if v_txt is null then raise exception 'Say which portable radios (for example 324A, 324B).'; end if;
-  v_out := v_out || jsonb_build_object('radio_ids', v_txt);
+  if not v_suv then
+    v_txt := nullif(left(btrim(coalesce(a ->> 'radio_ids', '')), 100), '');
+    if v_txt is null then raise exception 'Say which portable radios (for example 324A, 324B).'; end if;
+    v_out := v_out || jsonb_build_object('radio_ids', v_txt);
+  end if;
 
-  -- Glucometer controls (owner ranges) and oxygen PSI.
-  for v_q in select * from (values ('glucose1', 'Glucometer control 1', 87, 109), ('glucose2', 'Glucometer control 2', 215, 269),
-      ('o2_main', 'Main O2 PSI', 0, 3000), ('o2_jump', 'Jump bag portable O2 PSI', 0, 3000),
-      ('o2_stretcher', 'Stretcher portable O2 PSI', 0, 3000)) q(key, label, lo, hi) loop
+  -- Glucometer controls (owner ranges) and oxygen PSI. SUVs / QRVs: jump bag PSI only.
+  for v_q in select * from (values ('glucose1', 'Glucometer control 1', 87, 109, not v_suv), ('glucose2', 'Glucometer control 2', 215, 269, not v_suv),
+      ('o2_main', 'Main O2 PSI', 0, 3000, not v_suv), ('o2_jump', 'Jump bag portable O2 PSI', 0, 3000, true),
+      ('o2_stretcher', 'Stretcher portable O2 PSI', 0, 3000, not v_suv)) q(key, label, lo, hi, asked) loop
+    if not v_q.asked then continue; end if;
     begin
       v_num := (a ->> v_q.key)::numeric;
     exception when others then v_num := null; end;
@@ -406,7 +423,7 @@ declare
 begin
   select * into u from public.app_users where id = public.current_app_user_id();
   if u.role is null or u.role::text <> 'admin' then raise exception 'Admin access required'; end if;
-  if p_list not in ('unitized', 'lifting') then raise exception 'Unknown list'; end if;
+  if p_list not in ('unitized', 'lifting', 'suv') then raise exception 'Unknown list'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'List needed'; end if;
   select jsonb_agg(btrim(x #>> '{}')) into v_items from jsonb_array_elements(p_items) x where btrim(coalesce(x #>> '{}', '')) <> '';
   if v_items is null or jsonb_array_length(v_items) > 40
@@ -417,7 +434,7 @@ begin
     on conflict (organization_id, list) do update set items = excluded.items;
 end $$;
 
-revoke all on function public._rig_shift(timestamptz), public._rig_unit_of(jsonb),
+revoke all on function public._rig_shift(timestamptz), public._rig_unit_of(jsonb), public._rig_suv(text, jsonb),
   public._rig_set_unit(uuid, uuid, text, uuid, text, text), public._rig_reading(uuid, uuid, jsonb, uuid, text),
   public.rig_check_form(), public.rig_check_conflicts(text, uuid, text),
   public.submit_rig_check(text, uuid, text, jsonb, text, text, text, text),
