@@ -40,8 +40,8 @@ function Board({admin}) {
   const [area,setArea] = useState({});
   const [dialog,open] = useState(null);
   const [notice,setNotice] = useState('');
-  const [tab,setTabState] = useState(()=>{try{return localStorage.getItem('vpm-tab')||'Ambulances';}catch{return 'Ambulances';}});
-  const setTab=t=>{setTabState(t);try{localStorage.setItem('vpm-tab',t);}catch{/* private mode */}};
+  // Owner: opening VPM always starts on Ambulances (no remembered tab).
+  const [tab,setTab] = useState('Ambulances');
   const {data,error,reload,refreshing} = useAsync(()=>rpc('vpm_board',{day_of:date||null}),date);
   useEffect(()=>{
     const timer=setInterval(()=>{
