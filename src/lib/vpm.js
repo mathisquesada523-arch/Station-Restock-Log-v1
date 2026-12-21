@@ -40,6 +40,26 @@ export function lower(previous, data) {
   const below = key => data[key] !== '' && data[key] != null && previous[key] != null && Number(data[key]) < Number(previous[key]);
   return below('miles') || below('hours');
 }
+// A reading far above the last one, or timed before the last check, needs a tick.
+export function unusual(v, data, today) {
+  const r = reading(v);
+  const last = r.checked ? fleetTime(new Date(r.checked)) : today;
+  return Number(data.miles) > Number(r.miles) + 1000 || Number(data.hours) > Number(r.hours) + 100
+    || String(data.time || '') < String(last || '');
+}
+const blank = x => x === '' || x == null;
+// Bulk readings: a row counts once anything is typed in it.
+export const entered = values => !!values && ['miles', 'hours', 'note'].some(k => !blank(values[k]));
+// First thing missing in a bulk row ({field, message}), or null when it can be saved.
+export function readingIssue(v, values, shared, today) {
+  const data = { ...shared, ...values };
+  if (blank(data.miles)) return { field: 'miles', message: 'enter the mileage' };
+  if (v.info?.meter !== false && blank(data.hours)) return { field: 'hours', message: 'enter the engine hours' };
+  if (lower(reading(v), data) && blank(String(data.note || '').trim())) return { field: 'note', message: 'give a reason for the lower reading' };
+  if (unusual(v, data, today) && !data.confirm) return { field: 'confirm', message: 'confirm the unusual or backdated reading' };
+  if (v.duplicate && !data.sure) return { field: 'sure', message: 'shared barcode, confirm this is ' + v.label };
+  return null;
+}
 // Board tabs: Ambulance -> Ambulances, QRV/SUV -> SUVs, anything else (TMU-2, Gator, no type) -> Other.
 // Owner (Dec 21): SO-90/SO-91 (Ford Transits) sit with the ambulances, TMU-1 with the SUVs.
 export const FLEET_TABS = ['Ambulances', 'SUVs', 'Other'];

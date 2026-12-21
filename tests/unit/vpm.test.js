@@ -1,6 +1,6 @@
 import {describe,expect,it,test} from 'vitest';
 import {navGroups} from '../../src/lib/nav.js';
-import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab} from '../../src/lib/vpm.js';
+import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab,entered,readingIssue,unusual} from '../../src/lib/vpm.js';
 test('VPM navigation requires supervisor or admin',()=>{
   for(const role of ['supervisor','admin','director','fto','emt'])
     expect(navGroups(()=>true,true,role).staff.some(n=>n.to==='/vpm')).toBe(['supervisor','admin'].includes(role));
@@ -51,5 +51,31 @@ describe('fleetTab', () => {
     expect(fleetTab({ label: 'SO-91', info: { type: 'Ford Transit' } })).toBe('Ambulances');
     expect(fleetTab({ label: 'TMU-1', info: { type: 'Specialty' } })).toBe('SUVs');
     expect(fleetTab({ label: 'TMU-2', info: { type: 'Specialty' } })).toBe('Other');
+  });
+});
+
+describe('bulk readings sheet', () => {
+  const van = (extra = {}) => ({ id: 'a', label: 'SO-67', info: { meter: true }, latest: { miles: 18000, hours: 3000 }, ...extra });
+  const shared = { time: '2026-12-21T08:00', source: 'ImageTrend' };
+  const today = '2026-12-21';
+  it('counts a row only once something is typed', () => {
+    expect(entered(null)).toBe(false);
+    expect(entered({ miles: '' })).toBe(false);
+    expect(entered({ hours: '3010' })).toBe(true);
+  });
+  it('asks for missing numbers, then a reason, a tick and the shared-barcode check', () => {
+    expect(readingIssue(van(), { hours: '3010' }, shared, today).field).toBe('miles');
+    expect(readingIssue(van(), { miles: '18100' }, shared, today).field).toBe('hours');
+    expect(readingIssue(van({ info: { meter: false } }), { miles: '18100' }, shared, today)).toBe(null);
+    expect(readingIssue(van(), { miles: '17000', hours: '3010' }, shared, today).field).toBe('note');
+    expect(readingIssue(van(), { miles: '17000', hours: '3010', note: 'odometer swap' }, shared, today)).toBe(null);
+    expect(readingIssue(van(), { miles: '19500', hours: '3010' }, shared, today).field).toBe('confirm');
+    expect(readingIssue(van(), { miles: '19500', hours: '3010', confirm: true }, shared, today)).toBe(null);
+    expect(readingIssue(van({ duplicate: true }), { miles: '18100', hours: '3010' }, shared, today).field).toBe('sure');
+    expect(readingIssue(van(), { miles: '18100', hours: '3010' }, shared, today)).toBe(null);
+  });
+  it('flags a check time before the last reading', () => {
+    expect(unusual(van({ latest: { miles: 1, hours: 1, checked: '2026-12-21T15:00:00Z' } }), { miles: 2, hours: 2, time: '2026-12-21T08:00' }, today)).toBe(true);
+    expect(unusual(van(), { miles: 18010, hours: 3001, time: '2026-12-21T08:00' }, today)).toBe(false);
   });
 });

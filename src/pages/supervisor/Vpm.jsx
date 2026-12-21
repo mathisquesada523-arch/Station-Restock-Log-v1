@@ -5,7 +5,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { Modal, PageHeader } from '../../components/ui.jsx';
 import { compareValues } from '../../lib/sort.js';
-import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
+import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, unusual, entered, readingIssue, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
 import './vpm.css';
 
 const regions = ['West','South','Central','Bayshore'];
@@ -92,7 +92,7 @@ function Board({admin}) {
     <PageHeader title="Vehicle maintenance">
       <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}
-      <button className="btn btn-primary" disabled={!eligible.length} onClick={()=>launch('Bulk',eligible)}>Bulk readings</button>
+      <button className="btn btn-primary" disabled={!eligible.length} onClick={()=>{setNotice('');open({kind:'Bulk',v:eligible,tab});}}>Bulk readings</button>
     </PageHeader>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="vp-toolbar">
@@ -151,7 +151,7 @@ function Board({admin}) {
       </details>;
     })}
     {dialog && <Editor {...dialog} stations={data.stations||{}} key={dialog.kind} admin={admin} day={day} launch={launch} close={()=>open(null)}
-      saved={()=>{open(null);setNotice('Saved · '+dialog.kind);reload();window.dispatchEvent(new Event('vpm-saved'));}}/>}
+      saved={()=>{open(null);setNotice('Saved · '+(dialog.kind==='Bulk'?'Bulk readings':dialog.kind));reload();window.dispatchEvent(new Event('vpm-saved'));}}/>}
   </div>;
 }
 
@@ -219,9 +219,66 @@ function Readings({v,data,update}) {
       {v.info.meter!==false && f('hours','Engine hours','number',true)}</div>
     {f('note',data.source==='Fleet'?'Work done':low?'Reason for lower reading':'Note','text',data.source==='Fleet'||low)}
     {low && data.source!=='Fleet' && <small className="soon">Lower than the previous reading. Give a reason.</small>}
-    {(Number(data.miles)>Number(r.miles)+1000 || Number(data.hours)>Number(r.hours)+100 || data.time<(r.checked?when(r.checked).replace(' ','T'):fleetTime().slice(0,10))) &&
+    {unusual(v,data,fleetTime().slice(0,10)) &&
       <label className="check"><input type="checkbox" required checked={!!data.confirm} onChange={e=>update({...data,confirm:e.target.checked})}/>Confirm unusual or backdated readings</label>}
     {v.duplicate && <label className="check soon"><input type="checkbox" required checked={!!data.sure} onChange={e=>update({...data,sure:e.target.checked})}/>Shared barcode · yes, this is {v.label}</label>}
+  </>;
+}
+
+// Bulk readings: one row per vehicle, type straight down the list; blank rows are skipped.
+function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
+  const {tab,lookup,only}=view;
+  const searching=!!lookup.trim();
+  const count=t=>vehicles.filter(row=>fleetTab(row)===t).length;
+  const done=vehicles.filter(row=>entered(rows[row.id])).length;
+  const list=vehicles.filter(row=>(searching?matches(row,lookup):fleetTab(row)===tab) && (!only || entered(rows[row.id])));
+  const put=(row,values)=>change({...rows,[row.id]:{...rows[row.id],...values}});
+  const next=e=>{
+    if(e.key!=='Enter' || e.target.type==='checkbox') return;
+    e.preventDefault();
+    const inputs=[...e.currentTarget.querySelectorAll('input:not([type=checkbox])')];
+    inputs[inputs.indexOf(e.target)+1]?.focus();
+  };
+  return <>
+    <div className="vp-line vp-sheet-tools">
+      <div className="segmented vp-tabs" role="tablist" aria-label="Vehicle type">
+        {FLEET_TABS.filter(t=>count(t)).map(t=><button key={t} type="button" role="tab" aria-selected={!searching && tab===t}
+          className={!searching && tab===t?'seg on':'seg'} onClick={()=>setView({...view,tab:t,lookup:''})}>{t} <span>{count(t)}</span></button>)}
+      </div>
+      <label className="check"><input type="checkbox" checked={only} disabled={!done && !only} onChange={e=>setView({...view,only:e.target.checked})}/>Only entered ({done})</label>
+    </div>
+    <label className="field">Find vehicle<input type="search" placeholder="SO number" value={lookup} onChange={e=>setView({...view,lookup:e.target.value})}/></label>
+    {searching && <small>Searching all vehicles.</small>}
+    <div className="vp-sheet" onKeyDown={next}>
+      <div className="vp-sheet-head" aria-hidden="true"><span>Vehicle · last reading</span><span>Mileage</span><span>Engine hours</span></div>
+      {list.map(row=>{
+        const values=rows[row.id]||{};
+        const r=reading(row);
+        const typed=entered(values);
+        const data={...shared,...values};
+        const low=typed && lower(r,data);
+        const odd=typed && unusual(row,data,today);
+        const set=k=>e=>put(row,{[k]:e.target.value});
+        return <div key={row.id} className={typed?'vp-sheet-row on':'vp-sheet-row'} data-vehicle={row.id}>
+          <div className="vp-sheet-name"><strong>{row.label}</strong>
+            <small><span>{r.miles!=null?Number(r.miles).toLocaleString():'—'} mi</span><span>{r.hours!=null?Number(r.hours).toLocaleString():'—'} h</span>{r.checked && <span>{when(r.checked).slice(5,10)}</span>}</small></div>
+          <input name="miles" type="number" inputMode="decimal" min="0" step="any" aria-label={row.label+' mileage'} placeholder="mi"
+            required={typed} value={values.miles??''} onChange={set('miles')}/>
+          {row.info.meter===false?<span className="vp-sheet-none">No meter</span>:
+            <input name="hours" type="number" inputMode="decimal" min="0" step="any" aria-label={row.label+' engine hours'} placeholder="h"
+              required={typed} value={values.hours??''} onChange={set('hours')}/>}
+          {(low || values.note!=null) && <label className="field vp-sheet-extra">{low?'Reason for lower reading':'Note'}
+            <input name="note" required={low} value={values.note??''} onChange={set('note')}/></label>}
+          {odd && <label className="check vp-sheet-extra"><input name="confirm" type="checkbox" checked={!!values.confirm} onChange={e=>put(row,{confirm:e.target.checked})}/>Confirm unusual or backdated reading</label>}
+          {typed && row.duplicate && <label className="check soon vp-sheet-extra"><input name="sure" type="checkbox" checked={!!values.sure} onChange={e=>put(row,{sure:e.target.checked})}/>Shared barcode · yes, this is {row.label}</label>}
+          {typed && <div className="vp-sheet-extra vp-line">
+            {!low && values.note==null?<button type="button" className="link-btn" onClick={()=>put(row,{note:''})}>Add note</button>:<span/>}
+            <button type="button" className="link-btn" aria-label={'Clear '+row.label} onClick={()=>change({...rows,[row.id]:null})}>Clear</button>
+          </div>}
+        </div>;
+      })}
+      {!list.length && <p className="vp-sheet-empty">{only?'Nothing entered here yet.':'No vehicles match.'}</p>}
+    </div>
   </>;
 }
 
@@ -236,7 +293,7 @@ async function jpeg(file) {
   return canvas.toDataURL('image/jpeg',0.7);
 }
 
-function Editor({kind,v,day,admin,launch,close,saved,stations}) {
+function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
   const i=v.info||{};
   const bulk=kind==='Bulk';
   const pickup=kind==='Pickup';
@@ -267,11 +324,11 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[]);
-  const [lookup,find] = useState('');
-  const [expanded,expand] = useState(null);
+  const [view,setView]=useState(()=>({lookup:'',only:false,
+    tab:bulk && !v.some(row=>fleetTab(row)===tab)?FLEET_TABS.find(t=>v.some(row=>fleetTab(row)===t)):tab}));
   const [rows,change]=useState({});
-  const selected=bulk?v.filter(row=>rows[row.id]):[];
-  const available=bulk?v.filter(row=>!rows[row.id] && matches(row,lookup)):[];
+  const selected=bulk?v.filter(row=>entered(rows[row.id])):[];
+  const today=fleetTime().slice(0,10);
   const [busy,lock]=useState(false);
   const [error,fail]=useState('');
   const f=fields(data,set);
@@ -290,12 +347,14 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
     e.preventDefault();
     if(busy||discard)return;
     if(bulk){
-      const invalid=e.currentTarget.querySelector('input:invalid,select:invalid');
-      if(invalid){
-        const id=invalid.closest('details')?.dataset.vehicle;
-        if(id) expand(id);
-        fail('Complete the highlighted field before saving.');
-        requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity();});
+      if(!data.time) return fail('Enter the check time.');
+      // Checked in code, so a row hidden by another tab or the search is still caught.
+      for(const row of selected){
+        const issue=readingIssue(row,rows[row.id],data,today);
+        if(!issue) continue;
+        setView({...view,tab:fleetTab(row),lookup:'',only:false});
+        fail(row.label+': '+issue.message+'.');
+        setTimeout(()=>document.querySelector(`[data-vehicle="${row.id}"] [name="${issue.field}"]`)?.focus(),0);
         return;
       }
     }
@@ -316,7 +375,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
         const file=e.currentTarget.elements.picture.files[0];
         if(file) payload.photo=await jpeg(file);
       }
-      const entries=bulk?v.filter(row=>rows[row.id]).map(row=>entry(row,'Reading',{...data,...rows[row.id]})):[entry(v,kind,payload)];
+      const entries=bulk?selected.map(row=>{const {miles,hours,note,confirm}=rows[row.id];return entry(row,'Reading',{...data,miles,hours,...(String(note||'').trim()?{note:note.trim()}:{}),confirm});}):[entry(v,kind,payload)];
       await rpc('vpm_save',{entries});
       saved();
     }catch(err){fail(err.message||'Could not save. Check your entries.');}
@@ -324,7 +383,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
   }
   const title=bulk?'Bulk readings':kind==='Profile'&&!v.id?'Add vehicle':v.label+' · '+(kind==='Details'?'Details':kind==='Reading'?'Readings':actionName(kind,i));
   return <Modal open onClose={dismiss} title={title}>
-    <form className="vpm vp-editor stack" noValidate={bulk} onChange={e=>{if(e.target.type!=='search')dirty.current=true;if(error)fail('');}} onSubmit={submit} onInvalid={e=>{
+    <form className="vpm vp-editor stack" noValidate={bulk} onChange={e=>{if(e.target.type!=='search' && !e.target.closest('.vp-sheet-tools'))dirty.current=true;if(error)fail('');}} onSubmit={submit} onInvalid={e=>{
       const section=e.target.closest('details');
       if(section && !bulk) section.open=true;
     }}>
@@ -362,33 +421,8 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
         {f('time','Checked at · Eastern','datetime-local',true)}
         {data.time< fleetTime().slice(0,10) && <small>Late entry · confirm the actual check time.</small>}
         {!pickup && f('source','Source',['ImageTrend','Physical'],true)}
-        {bulk && <>
-          <label className="field">Find vehicle · {selected.length} selected
-            <input type="search" placeholder="SO number" value={lookup} onChange={e=>find(e.target.value)}/>
-          </label>
-          <label className="field">Add vehicle
-            <select value="" disabled={!available.length} onChange={e=>{
-              const id=e.target.value;
-              if(!id) return;
-              change({...rows,[id]:{}});
-              expand(id);
-              find('');
-            }}>
-              <option value="">{available.length?'Choose a vehicle':'No other matches'}</option>
-              {available.map(row=><option key={row.id} value={row.id}>{row.label} · {place(current(row))}{row.duplicate?' · Shared barcode':''}</option>)}
-            </select>
-          </label>
-        </>}
-        {bulk?selected.map(row=><details key={row.id} data-vehicle={row.id} open={expanded===row.id}>
-          <summary onClick={e=>{e.preventDefault();expand(expanded===row.id?null:row.id);}}>
-            {row.label} · {rows[row.id].miles || '—'} mi · {rows[row.id].hours || '—'} h
-          </summary>
-          <Readings v={row} data={{...data,...rows[row.id]}} update={values=>{
-            const {miles,hours,note,confirm,sure}=values;
-            change({...rows,[row.id]:{miles,hours,note,confirm,sure}});
-          }}/>
-          <button type="button" className="link-btn" onClick={()=>change({...rows,[row.id]:null})}>Remove {row.label}</button>
-        </details>):<Readings v={v} data={data} update={set}/>}
+        {bulk?<BulkSheet vehicles={v} rows={rows} change={change} shared={data} today={today} view={view} setView={setView}/>
+          :<Readings v={v} data={data} update={set}/>}
       </>}
       {pickup && data.lof==='Yes' && ['hours','miles'].includes(i.basis) && data[i.basis] &&
         <strong>Next LOF · {Number(data[i.basis])+Number(i.interval)} {i.basis}</strong>}
@@ -404,7 +438,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations}) {
         <button type="button" className="btn btn-danger" onClick={close}>Discard changes</button>
       </div>:<div className="vp-footer">
         <button type="button" className="btn" disabled={busy} onClick={dismiss}>Close</button>
-        {kind!=='Details' && <button className="btn btn-primary" disabled={busy||bulk&&!Object.values(rows).some(Boolean)}>{busy?'Saving…':'Save'}</button>}
+        {kind!=='Details' && <button className="btn btn-primary" disabled={busy||bulk&&!selected.length}>{busy?'Saving…':bulk?(selected.length?`Save ${selected.length} vehicle${selected.length>1?'s':''}`:'Save'):'Save'}</button>}
       </div>}
     </form>
   </Modal>;
