@@ -122,3 +122,18 @@ describe('station_live_counts', () => {
     expect((await db.query(`select has_function_privilege('anon', 'public.station_live_counts(uuid)', 'execute') ok`)).rows[0].ok).toBe(false);
   });
 });
+
+describe('finding 12: below-zero stock is listed so a count can clear it', () => {
+  test('an item used at a station that does not keep it shows up in the FTO report list', async () => {
+    const st = L.station[22];
+    const notKept = (await db.query(`select i.id from public.items i left join public._par_table($1) p on p.item_id = i.id
+      where i.active and not i.hub_only and i.empty_of is null and coalesce(p.par, 0) = 0 limit 1`, [st])).rows[0].id;
+    const listed = async () => (await as(db, fto, 'select item_id from public.station_kept_items($1)', [st])).rows.map((x) => x.item_id);
+    expect(await listed()).not.toContain(notKept);
+    await makeUser(db, { badge: '70304', role: 'emt', signIn: false });
+    const { ANON } = await import('./harness.js');
+    const u = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70304', st, JSON.stringify([{ item_id: notKept, qty: 1 }]), sid()]);
+    expect(u.ok, u.error).toBe(true);
+    expect(await listed()).toContain(notKept);
+  });
+});

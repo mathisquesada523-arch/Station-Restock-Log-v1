@@ -49,8 +49,8 @@ test('crew rig check saves, sets the current unit and sends the reading to VPM',
 test('bad answers are refused and nothing is saved', async () => {
   const before = (await db.query('select count(*)::int n from public.rig_checks')).rows[0].n;
   const bad = [
-    { ...good, miles: '' }, { ...good, hours: null }, { ...good, ewd: null }, { ...good, glucose1: 86 },
-    { ...good, glucose2: 270 }, { ...good, o2_main: 3001 }, { ...good, radio_ids: ' ' },
+    { ...good, miles: '' }, { ...good, hours: null }, { ...good, ewd: null }, { ...good, glucose1: 5000 },
+    { ...good, o2_main: 3001 }, { ...good, radio_ids: ' ' },
     { ...good, meds: false }, { ...good, damage: true },
   ];
   for (const a of bad) expect((await send(emt2.badge, vid('SO-55'), units[5], a)).ok).toBe(false);
@@ -80,8 +80,27 @@ test('lower or huge readings are kept on the check but not sent to VPM', async (
   const lower = await send(crew.badge, vid('SO-56'), units[6], { ...good, miles: 50 }, 'early');
   expect(lower.ok, lower.error).toBe(true);
   expect(lower.value.reading).toBe(false);
-  expect(lower.value.problems.at(-1)).toMatch(/^Readings not sent to VPM: lower than the last reading/);
+  expect(lower.value.problems.at(-1)).toBe('Readings not sent to VPM: mileage 50 is lower than the last reading (100)');
   expect((await events('SO-56', 'Reading')).length).toBe(1);
+
+  // Finding 14: the crew checked the gauge and ticked "I checked": the reading is sent and counts.
+  const confirmed = await send(crew.badge, vid('SO-56'), units[6], { ...good, miles: 60, reading_confirmed: true }, 'early');
+  expect(confirmed.ok, confirmed.error).toBe(true);
+  expect(confirmed.value.reading).toBe(true);
+  expect(confirmed.value.problems.at(-1)).toBe('Crew checked and confirmed (sent to VPM): mileage 60 is lower than the last reading (100)');
+  const sentReadings = await events('SO-56', 'Reading');
+  expect(sentReadings.length).toBe(2);
+  expect(sentReadings.at(-1).details.note).toMatch(/^Crew checked and confirmed at rig check: mileage 60/);
+});
+
+test('a glucometer control outside its range is saved and flagged (finding 3)', async () => {
+  const crew = await makeUser(db, { role: 'emt', badge: '72022', signIn: false });
+  const r = await send(crew.badge, vid('SO-57'), units[7], { ...good, glucose1: 80, glucose2: 270 });
+  expect(r.ok, r.error).toBe(true);
+  expect(r.value.problems).toEqual([
+    'Glucometer control 1 out of range: 80 (should be 87 to 109)',
+    'Glucometer control 2 out of range: 270 (should be 215 to 269)',
+  ]);
 });
 
 test('a unit moves to the new vehicle and off the old one; switching needs a reason', async () => {

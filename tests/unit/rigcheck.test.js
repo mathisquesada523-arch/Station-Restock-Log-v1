@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { outOfRange, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups } from '../../src/lib/rigcheck.js';
+import { outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups } from '../../src/lib/rigcheck.js';
 
 const v = { id: 'a', label: 'SO-50', info: { type: 'Ambulance' } };
 const gas = { id: 'b', label: 'SO-80', info: { type: 'Ambulance', fuel: 'Gas', meter: false } };
@@ -29,7 +29,8 @@ test('rigIssue finds the first missing answer', () => {
   expect(rigIssue(v, 'MS311', { ...good, damage: true }).message).toBe('Any new damage: describe the new damage and where it is.');
   expect(rigIssue(v, 'MS311', { ...good, damage: true, missing: { damage: 'Dent' } })).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, radio_ids: ' ' }).field).toBe('radio_ids');
-  expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' }).message).toBe('Glucometer control 1 must be 87 to 109.');
+  expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' })).toBeNull(); // out of range: saved and flagged
+  expect(rigIssue(v, 'MS311', { ...good, glucose1: '5000' }).message).toBe('Glucometer control 1 must be 87 to 109.');
   // Gas, no hour meter: DEF and hours not asked.
   const { def, hours, ...rest } = good;
   void def; void hours;
@@ -74,4 +75,17 @@ test('SUVs pick supervisor or FTO units; ambulances the MS kits', () => {
   expect(unitAllowed(qrv, 'MS311', ['MS311'], lists)).toBe(false);
   expect(unitAllowed(v, 'MS101', ['MS311'], lists)).toBe(false);
   expect(unitAllowed(v, 'MS311', ['MS311'], lists)).toBe(true);
+});
+
+test('readingWarning: lower or a big jump asks the crew to check, then the tick is sent', () => {
+  const v = { label: 'SO-60', info: { type: 'Ambulance' }, last: { miles: 32286, hours: 4882 } };
+  expect(readingWarning(v, { ...good, miles: '32300', hours: '4890' })).toBeNull();
+  expect(readingWarning(v, { ...good, miles: '32300', hours: '4800' })).toBe('Engine hours 4800 is lower than the last reading (4882).');
+  expect(readingWarning(v, { ...good, miles: '40000', hours: '4890' })).toBe('Mileage 40000 is over 1000 more than the last reading (32286).');
+  const a = { ...good, miles: '32000', hours: '4890' };
+  expect(rigIssue(v, 'MS311', a).field).toBe('reading_confirmed');
+  expect(rigIssue(v, 'MS311', { ...a, reading_confirmed: true })).toBeNull();
+  expect(rigPayload(v, { ...a, reading_confirmed: true }).reading_confirmed).toBe(true);
+  expect(rigPayload(v, { ...good, miles: '32300', hours: '4890', reading_confirmed: true }).reading_confirmed).toBeUndefined();
+  expect(readingWarning({ label: 'SO-61', info: {} }, a)).toBeNull(); // no last reading yet
 });

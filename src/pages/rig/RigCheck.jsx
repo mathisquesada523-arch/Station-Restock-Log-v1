@@ -7,7 +7,7 @@ import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
-  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
+  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
@@ -49,7 +49,7 @@ function Num({ k, a, set }) {
       <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''}{!n.unit && <span className="muted small">{n.min + '-' + n.max}</span>}</span>
       <input id={k} inputMode="numeric" value={a[k] ?? ''} aria-invalid={bad}
         onChange={(e) => set({ ...a, [k]: e.target.value.replace(/[^\d.]/g, '') })} />
-      {bad && <small className="rig-err">Must be {n.min} to {n.max}.</small>}
+      {bad && <small className="rig-err">{n.flag ? `Outside ${n.min}-${n.max}. You can still save; a supervisor will see it.` : `Must be ${n.min} to ${n.max}.`}</small>}
     </label>
   );
 }
@@ -236,12 +236,23 @@ export default function RigCheck() {
           <h2>Readings</h2>
           <div className="rig-pair">
             <label className="field"><span>Mileage</span>
-              <input id="miles" inputMode="numeric" value={a.miles ?? ''} onChange={(e) => setA({ ...a, miles: e.target.value.replace(/[^\d.]/g, '') })} />
+              <input id="miles" inputMode="numeric" value={a.miles ?? ''} onChange={(e) => setA({ ...a, miles: e.target.value.replace(/[^\d.]/g, ''), reading_confirmed: false })} />
             </label>
             {hasMeter(vehicle) && <label className="field"><span>Engine hours</span>
-              <input id="hours" inputMode="decimal" value={a.hours ?? ''} onChange={(e) => setA({ ...a, hours: e.target.value.replace(/[^\d.]/g, '') })} />
+              <input id="hours" inputMode="decimal" value={a.hours ?? ''} onChange={(e) => setA({ ...a, hours: e.target.value.replace(/[^\d.]/g, ''), reading_confirmed: false })} />
             </label>}
           </div>
+          {readingWarning(vehicle, a) && (
+            <div className="notice notice-warn stack-sm" role="alert">
+              <strong>Check the gauges</strong>
+              <span>{readingWarning(vehicle, a)} Look at the odometer and hour meter again.</span>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
+                <input id="reading_confirmed" type="checkbox" checked={!!a.reading_confirmed}
+                  onChange={(e) => setA({ ...a, reading_confirmed: e.target.checked })} />
+                <span>I checked, the numbers are right</span>
+              </label>
+            </div>
+          )}
         </section>
 
         <section className="card stack">

@@ -188,3 +188,18 @@ describe('supervisor and admin tools', () => {
     expect(b.findings.filter((f) => f.vehicle_id === vehicle('SO-62'))).toHaveLength(0);
   });
 });
+
+describe('finding 13: EOM lists ambulances only', () => {
+  test('a VPM SUV on the shared vehicle list is left off the EOM board; ambulances stay', async () => {
+    const before = (await loadBoard()).vehicles.length;
+    await db.query(`insert into public.eom_vehicles (organization_id, label, sort_order) values (public.default_org(), 'SO-20', 900)`);
+    const suv = (await db.query(`select id from public.eom_vehicles where label = 'SO-20'`)).rows[0].id;
+    await db.query(`insert into public.vpm_profiles (vehicle, info) values ($1, '{"type":"QRV"}')`, [suv]);
+    const amb = (await db.query(`select id from public.eom_vehicles where label = 'SO-50'`)).rows[0].id;
+    await db.query(`insert into public.vpm_profiles (vehicle, info) values ($1, '{"type":"Ambulance"}') on conflict (vehicle) do update set info = excluded.info`, [amb]);
+    const labels = (await loadBoard()).vehicles.map((v) => v.label);
+    expect(labels).not.toContain('SO-20');
+    expect(labels).toContain('SO-50');
+    expect(labels).toHaveLength(before);
+  });
+});

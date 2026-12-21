@@ -19,8 +19,9 @@ export const YES_NO = {
 };
 
 export const NUMBERS = {
-  glucose1: { label: 'Glucometer control 1', min: 87, max: 109 },
-  glucose2: { label: 'Glucometer control 2', min: 215, max: 269 },
+  // flag: outside the range is saved and shown to the supervisor (owner, Dec 21, 2026), not blocked.
+  glucose1: { label: 'Glucometer control 1', min: 87, max: 109, flag: true },
+  glucose2: { label: 'Glucometer control 2', min: 215, max: 269, flag: true },
   o2_main: { label: 'Main O2', min: 0, max: 3000, unit: 'PSI' },
   o2_jump: { label: 'Jump bag portable O2', min: 0, max: 3000, unit: 'PSI' },
   o2_stretcher: { label: 'Stretcher portable O2', min: 0, max: 3000, unit: 'PSI' },
@@ -61,6 +62,23 @@ export const outOfRange = (key, value) => {
 };
 export const needsMore = (key, answers) => answers[key] !== undefined && answers[key] !== YES_NO[key].good;
 
+// Readings that look off against the vehicle's last reading (lower, or a big jump), as one sentence, or null.
+export function readingWarning(vehicle, a) {
+  const last = vehicle?.last || {};
+  const parts = [];
+  const check = (key, label, jump) => {
+    if (blank(a[key]) || last[key] == null) return;
+    const n = Number(a[key]);
+    const prev = Number(last[key]);
+    if (!Number.isFinite(n) || !Number.isFinite(prev)) return;
+    if (n < prev) parts.push(`${label} ${n} is lower than the last reading (${prev})`);
+    else if (n > prev + jump) parts.push(`${label} ${n} is over ${jump} more than the last reading (${prev})`);
+  };
+  check('miles', 'Mileage', 1000);
+  if (hasMeter(vehicle)) check('hours', 'Engine hours', 100);
+  return parts.length ? parts.join('. ') + '.' : null;
+}
+
 // First thing missing, as { field, message }, or null when the check can be saved.
 export function rigIssue(vehicle, unit, a) {
   if (!vehicle) return { field: 'vehicle', message: 'Pick your vehicle.' };
@@ -68,6 +86,9 @@ export function rigIssue(vehicle, unit, a) {
   const num = (x) => !blank(x) && Number.isFinite(Number(x)) && Number(x) >= 0;
   if (!num(a.miles)) return { field: 'miles', message: 'Enter the mileage.' };
   if (hasMeter(vehicle) && !num(a.hours)) return { field: 'hours', message: 'Enter the engine hours.' };
+  if (readingWarning(vehicle, a) && !a.reading_confirmed) {
+    return { field: 'reading_confirmed', message: 'Check the mileage and engine hours, then tick "I checked, the numbers are right".' };
+  }
   for (const key of Object.keys(YES_NO)) {
     if (!asked(key, vehicle)) continue;
     if (typeof a[key] !== 'boolean') return { field: key, message: 'Answer: ' + YES_NO[key].label };
@@ -79,7 +100,9 @@ export function rigIssue(vehicle, unit, a) {
   for (const key of numbersFor(vehicle)) {
     const n = NUMBERS[key];
     if (blank(a[key])) return { field: key, message: 'Enter ' + n.label + '.' };
-    if (outOfRange(key, a[key])) return { field: key, message: `${n.label} must be ${n.min} to ${n.max}.` };
+    if (outOfRange(key, a[key]) && !(n.flag && Number(a[key]) >= 0 && Number(a[key]) <= 1000)) {
+      return { field: key, message: `${n.label} must be ${n.min} to ${n.max}.` };
+    }
   }
   return null;
 }
@@ -89,6 +112,7 @@ export function rigPayload(vehicle, a) {
   const out = { miles: Number(a.miles) };
   if (FORMS[rigForm(vehicle)].radios) out.radio_ids = String(a.radio_ids || '').trim();
   if (hasMeter(vehicle)) out.hours = Number(a.hours);
+  if (a.reading_confirmed && readingWarning(vehicle, a)) out.reading_confirmed = true;
   const missing = {};
   for (const key of Object.keys(YES_NO)) {
     if (!asked(key, vehicle)) continue;
