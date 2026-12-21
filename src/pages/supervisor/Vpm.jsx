@@ -227,11 +227,10 @@ function Readings({v,data,update}) {
 
 // Bulk readings: one row per vehicle, type straight down the list; blank rows are skipped.
 function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
-  const {tab,lookup,only}=view;
-  const searching=!!lookup.trim();
+  const {tab,only}=view;
   const count=t=>vehicles.filter(row=>fleetTab(row)===t).length;
   const done=vehicles.filter(row=>entered(rows[row.id])).length;
-  const list=vehicles.filter(row=>(searching?matches(row,lookup):fleetTab(row)===tab) && (!only || entered(rows[row.id])));
+  const list=vehicles.filter(row=>fleetTab(row)===tab && (!only || entered(rows[row.id])));
   const put=(row,values)=>change({...rows,[row.id]:{...rows[row.id],...values}});
   const next=e=>{
     if(e.key!=='Enter' || e.target.type==='checkbox') return;
@@ -242,13 +241,11 @@ function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
   return <>
     <div className="vp-line vp-sheet-tools">
       <div className="segmented vp-tabs" role="tablist" aria-label="Vehicle type">
-        {FLEET_TABS.filter(t=>count(t)).map(t=><button key={t} type="button" role="tab" aria-selected={!searching && tab===t}
-          className={!searching && tab===t?'seg on':'seg'} onClick={()=>setView({...view,tab:t,lookup:''})}>{t} <span>{count(t)}</span></button>)}
+        {FLEET_TABS.filter(t=>count(t)).map(t=><button key={t} type="button" role="tab" aria-selected={tab===t}
+          className={tab===t?'seg on':'seg'} onClick={()=>setView({...view,tab:t})}>{t} <span>{count(t)}</span></button>)}
       </div>
       <label className="check"><input type="checkbox" checked={only} disabled={!done && !only} onChange={e=>setView({...view,only:e.target.checked})}/>Only entered ({done})</label>
     </div>
-    <label className="field">Find vehicle<input type="search" placeholder="SO number" value={lookup} onChange={e=>setView({...view,lookup:e.target.value})}/></label>
-    {searching && <small>Searching all vehicles.</small>}
     <div className="vp-sheet" onKeyDown={next}>
       <div className="vp-sheet-head" aria-hidden="true"><span>Vehicle · last reading</span><span>Mileage</span><span>Engine hours</span></div>
       {list.map(row=>{
@@ -324,7 +321,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[]);
-  const [view,setView]=useState(()=>({lookup:'',only:false,
+  const [view,setView]=useState(()=>({only:false,
     tab:bulk && !v.some(row=>fleetTab(row)===tab)?FLEET_TABS.find(t=>v.some(row=>fleetTab(row)===t)):tab}));
   const [rows,change]=useState({});
   const selected=bulk?v.filter(row=>entered(rows[row.id])):[];
@@ -352,7 +349,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
       for(const row of selected){
         const issue=readingIssue(row,rows[row.id],data,today);
         if(!issue) continue;
-        setView({...view,tab:fleetTab(row),lookup:'',only:false});
+        setView({...view,tab:fleetTab(row),only:false});
         fail(row.label+': '+issue.message+'.');
         setTimeout(()=>document.querySelector(`[data-vehicle="${row.id}"] [name="${issue.field}"]`)?.focus(),0);
         return;
