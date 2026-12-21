@@ -1,7 +1,7 @@
 import { countCovered } from '../../lib/ftoReport.js';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
@@ -58,20 +58,6 @@ export default function StationReport() {
   const lines = Object.entries(sent).map(([item_id, { count, empty }]) => ({ item_id, count, ...(empty != null ? { empty } : {}) }));
   const entered = (id) => Boolean(sent[id]);
   const stationName = locations.find((l) => l.id === station)?.name;
-
-  // Same for this category: every item still at its live number is marked counted, same.
-  const sameAll = (ids) => {
-    setSubmissionId(null);
-    setError(null);
-    setEntries((cur) => {
-      const next = { ...cur };
-      for (const id of ids) {
-        const e = valueOf(id, cur);
-        if (e.prev != null && e.count === e.prev && !e.confirm) next[id] = { ...e, confirm: true };
-      }
-      return next;
-    });
-  };
 
   const edit = (itemId, patch) => {
     setSubmissionId(null);
@@ -176,15 +162,6 @@ export default function StationReport() {
         {grouped.map(([cat, list]) => (
           <CategorySection key={cat} title={cat} group="report-category" open={listOpen} count={list.length}
             done={list.filter((r) => entered(r.id)).length}>
-            {(() => {
-              const left = list.filter((r) => { const e = valueOf(r.id); return e.prev != null && e.count === e.prev && !e.confirm; });
-              return left.length > 1 && (
-                <button type="button" className="link-btn small" onClick={() => sameAll(left.map((r) => r.id))}
-                  aria-label={`${cat}: mark the ${left.length} unchanged items as counted, same`}>
-                  Same for the rest of {cat} ({left.length})
-                </button>
-              );
-            })()}
             <ul className="item-list">
               {list.map((r) => {
                 const e = valueOf(r.id);
@@ -197,14 +174,16 @@ export default function StationReport() {
                         {same && e.confirm && <span className="muted small"> · counted, same</span>}
                       </span>
                       {!tanks.has(r.id) && <UnitNote unit={r.unit} />}
-                      {same && !e.confirm && (
-                        <button type="button" className="link-btn small" onClick={() => edit(r.id, { confirm: true })}
-                          aria-label={`${r.name}: counted the same number`}>Same</button>
-                      )}
-                      {same && e.confirm && (
-                        <button type="button" className="link-btn small" onClick={() => edit(r.id, { confirm: undefined })}>Undo same</button>
-                      )}
                     </div>
+                    <div className="count-right">
+                    {/* Same: a small tick box right beside the count (hidden, but keeping its place, once the number is changed). */}
+                    <button type="button" className={`same-check${e.confirm ? ' on' : ''}`}
+                      style={same ? undefined : { visibility: 'hidden' }} tabIndex={same ? 0 : -1}
+                      aria-pressed={Boolean(same && e.confirm)} aria-label={`${r.name}: counted the same number`}
+                      onClick={() => edit(r.id, { confirm: e.confirm ? undefined : true })}>
+                      <span className="same-box" aria-hidden>{same && e.confirm && <Check size={16} strokeWidth={3} />}</span>
+                      <span className="same-label" aria-hidden>Same</span>
+                    </button>
                     {tanks.has(r.id) ? (
                       <div className="tank-steppers">
                         <div className="tank-box"><span>Full</span>
@@ -218,6 +197,7 @@ export default function StationReport() {
                       <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
                         onChange={(v) => edit(r.id, { count: v, confirm: undefined })} />
                     )}
+                    </div>
                   </li>
                 );
               })}
