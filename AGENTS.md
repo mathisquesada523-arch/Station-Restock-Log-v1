@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 LIVE · 57c7c7e deployed, migrations 2300 and 2400 applied. All 37 live data checks unchanged. No pending deploy. See CLAUDE-HANDOFF.md. Older pending-release notes below superseded.
+
 [Codex] Dec 22 · Docker review complete for required EOM dates and glucometer changes. See CLAUDE-HANDOFF.md. Live unchanged. Await owner approval for migrations 2300 then 2400 and rebuild-v2 push. Protect all live numbers and existing Docker checks.
 
 [Codex] Dec 22 · Review Rig check, Oxygen, VPM and Activity on Docker 5175. See CLAUDE-HANDOFF.md first. Migration 2300 Docker only. No live approval. Preserve Mathis's tests including SO-58.
