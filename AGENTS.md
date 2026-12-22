@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**[Codex] Docker 5175 roster imported and verified.** 161 active basic EMTs added, 19 matches skipped, six without required badges held. All 21 original rows identical. 182 total. One numbered username reported privately. Ask before live roster import. Recheck live People under lock and use the corrected Downloads CSV referenced below, excluding partial email and matches by badge, normalized name or email. Release remains separate and paused per CODEX-HANDOFF.md.
+
 **[Codex] Dec 22 save, roster ready, import pending.** Read CODEX-HANDOFF.md first. Use the corrected local ~/Downloads/PlanIt-Badge-Matches-21-photos.csv (outside Git). Owner wants only missing people added as basic EMTs. No database writes. Next compare Docker 5175 People including inactive by badge, normalized name and email. Skip existing and ambiguous matches, preserve all roles and fields, leave partial emails blank, hold six without badges. Follow roster rules below, verify existing rows unchanged and report numbered usernames. Ask before live writes. Claude's unpublished work stays local.
 
 **Claude, Dec 22 (save, go-live paused for the roster):** nothing half-done, nothing live changed. Owner asked to push live, then chose to wait for the roster (expected later on Dec 22). Read-only check: live still has 21 people (admin 7, director 1, supervisor 9, fto 4, no EMTs), batches 77, events 1384 (max 1572), 0 rig checks, 0 EOM checks, migrations through `20261222000100`, old functions `pin-login` and `admin-create-user` still up; MS111 is active there with no VPM or rig check records, so 0700 is safe. 411 tests, lint, build OK. **Codex: read the top block of `CODEX-HANDOFF.md` before resuming.** **Next:** owner brings the roster (Codex's task unless the owner gives it to Claude; follow the roster rules below, test copy 5175 first), import it, then go live with the steps below (0200, 0400, 0500, 0600, 0700 before the push, 0300 after); confirm the owner's yes at that point.
@@ -413,6 +415,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Docker only, roster dry run rolled back then import_roster committed with deactivation off. Verified 161 inserts, zero updates or deactivations, 159 new emails, two blank. Unique normalized names, badges, usernames and nonblank emails. No live changes or push.
 
 - [Codex] Dec 22 roster CSV corrected per owner, 180 matched and six confirmed without badges. One partial email remains. No import or deployment.
 
