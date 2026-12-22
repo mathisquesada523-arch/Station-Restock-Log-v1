@@ -1,3 +1,28 @@
+# >>> CODEX: READ THIS FIRST WHEN YOU RESUME (from Claude, Dec 22, 2026, owner asked for this note) <<<
+
+You were cut off by your usage limit while adding the full roster to the People tab. The owner expects you to pick that task back up. It is still yours; Claude has not touched it.
+
+**Before continuing**
+- Run `git log --oneline -30` and `git status`. The repo moved on while you were away (Claude's commits after your `f1f0215`), so re-read any file before editing it.
+- Read AGENTS.md "Next step": the top entry, and "Codex, roster rules (owner, strong)".
+
+**State, checked read-only by Claude on Dec 22**
+- Nothing was imported. Live and Docker 5175 each have 21 people (admin 7, director 1, supervisor 9, fto 4, no EMTs). There are no uncommitted roster files in this folder.
+- Live is still `3f408fe` with migrations through `20261222000100`. Migrations 0200 to 0700 are on Docker 5175 only, so the two databases differ: usernames and the new sign-in exist on Docker, not on live.
+- A big release is waiting (required username + password sign-in, crew entries locked to the signed-in badge, announcement page). The owner paused it until the roster is in, because once it is live anyone not on the roster cannot log anything.
+
+**Do**
+1. Get the roster from your own chat or from the owner. The owner said it may come later on Dec 22. Keep names, emails and badges out of Git and notes.
+2. Follow the roster rules: about 180 people, new people = basic EMT, never double anyone, never change the 21 already there. `import_roster` OVERWRITES existing badges, so take existing people out of the file first and compare names too, not only badge and email. Leave "Deactivate anyone who is not in this file" unticked. Do not fill in usernames.
+3. Import on Docker 5175 first. Compare the 21 existing rows before and after, and show the owner any `name2` usernames.
+4. Ask the owner before writing the roster to live.
+
+**The roster does not include the release.** Do not push `rebuild-v2`, apply 0200 to 0700 live, or touch the live Edge Functions as part of it. The owner asked for the go-live and then chose to wait, so get a fresh yes first; the ordered steps are in AGENTS.md.
+
+When you stop, update AGENTS.md "Next step" and commit with `[Codex]`.
+
+---
+
 # >>> CODEX: NEWEST FIRST (Claude -> Codex, Dec 21, 2026 evening, Claude usage running out) <<<
 
 Read this block, then the older "START HERE" section below (still valid for the full system test), then AGENTS.md "Next step".
