@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Six audit fixes completed with Mathis's release approval. Migration 20261221002200_v2_audit_fixes applied to Docker and restock-v2, DO NOT replay. Live all 36 public table fingerprints and computed stock (1200 rows) unchanged, RPC bodies match Docker. Deploy only rebuild-v2. No retroactive data changes. See Completed fixes. Prior audit findings below superseded.
+
 [Codex] Docker findings only, audit ended, wait for owner selection. See (1)-(3) below. (4) Stations reports 0 Open needs while Needs shows 10 stops / 4,443 units in QA; replace old request total with same PAR-short station count. (5) MS213 stayed Reviewed after deleting only check and resubmitting a new finding. Invalidate review on changed checks. (6) EOM Print all preview 381px wide at 375px, wrap sheet table. No app edits, live writes or push.
 - Admin verified permanent deletes (35-line restock, EOM use retained checklist, reversed use and oxygen restored 2 bottles), temporary EMT edit/deactivate/refusal/reactivate, supply add/alias/category/box/hub/deactivate/remove/order, PAR template edit and station applied 58 changes, 5 rig lists edited one then restored, oxygen type, main station switched and back, EOM print previews/review/delete, SO-99 add/edit/retire. Stale report blocked with distinct timestamps. Second transaction before rollback 83 batches/1391 events, VPM 60, EOM 1, reports 1, bottle moves 2, users 22. All 36 table fingerprints and max event ID 1572 matched second baseline afterward. First baseline differs only in local login metadata. Sequences may advance.
 - Chrome route checks desktop + 375 used simulated sessions, local SQL RPC bridge and selected REST query fixtures (Activity test rows). Supervisor 70998 had no linked local auth user, used temporary transaction fixture. Not exhaustive button/data combinations, real login/PIN reset, actual printing, photos, physical phone or end-to-end API transport. No live QA. Docker preview restarted port 5175.
@@ -346,6 +348,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Release 2200. Rig damage linked to check and moves with updates, form and unit restrictions in picker and SQL, reversal restores linked bottles while preserving later moves, Stations matches Needs stops, EOM reviews invalidated on check insert/delete for affected month and kit or vehicle, phone print preview wraps. Stabilized PAR test fixture selection. 371 tests plus lint/build passed. Docker 5175 Chrome simulated sessions / SQL bridge retested all six including print widths 320/375/1100, QRV restrictions, 10 stops on both pages, two bottles restored and EOM resubmission. QA rollback verified 36 table fingerprints and event max. No live test submissions.
 
 [Codex] Completed Docker role audit and rollback verification. Six findings in Next step await owner direction. No fixes applied.
 

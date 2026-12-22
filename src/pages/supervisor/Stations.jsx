@@ -1,19 +1,25 @@
 import { Link } from 'react-router-dom';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { deliveryGroups, deliveryStops } from '../../lib/needs.js';
+import { useAsync, useSupply } from '../../lib/hooks.js';
 import { groupBy } from '../../lib/usage.js';
 import { formatAgo, formatDateTime, hoursSince } from '../../lib/time.js';
 import { Badge, Loading, Notice, PageHeader, Stat, RefreshButton } from '../../components/ui.jsx';
 
 export default function Stations() {
-  const summary = useAsync(() => rpc('location_summary'), 'stations');
-  const rows = summary.data || [];
+  const supply = useSupply(query);
+  const summary = useAsync(async () => {
+    const [locations, needs] = await Promise.all([rpc('location_summary'), rpc('station_needs')]);
+    return { locations, needs };
+  }, 'stations');
+  const rows = summary.data?.locations || [];
+  const stops = deliveryStops(deliveryGroups(summary.data?.needs || [], supply.byItem));
+  const deliveries = new Map(stops.map(s => [s.id, s.needed]));
   const byRegion = groupBy(rows, (r) => (r.type === 'hub' ? 'Hub' : r.region_name || 'Other'));
 
   const stale = (at) => hoursSince(at) > 7 * 24;
   const totals = {
     stations: rows.filter((r) => r.type !== 'hub').length,
-    needs: rows.reduce((sum, r) => sum + (r.open_needs || 0), 0),
     stale: rows.filter((r) => stale(r.last_count_at)).length,
     unconfirmed: rows.filter((r) => r.unconfirmed).length,
   };
@@ -28,7 +34,7 @@ export default function Stations() {
       {summary.data && (
         <div className="stats">
           <Stat label="Stations" value={totals.stations} hint="plus the Freehold hub" tone="primary" />
-          <Stat label="Open needs" value={totals.needs} hint="waiting for a restock" />
+          <Stat label="Restock stops" value={supply.ready ? stops.length : "—"} hint="stations needing supplies" />
           <Stat label="Count overdue" value={totals.stale} hint="not counted in 7 days" tone={totals.stale ? 'danger' : 'ok'} />
           <Stat label="Unconfirmed setup" value={totals.unconfirmed} hint="admin to confirm" tone={totals.unconfirmed ? 'warn' : 'ok'} />
         </div>
@@ -56,7 +62,7 @@ export default function Stations() {
                     {l.last_restock_at && <span title={formatDateTime(l.last_restock_at)}>Restocked {formatAgo(l.last_restock_at)} by {l.last_restock_by_name}</span>}
                     {l.type === 'hub' && l.last_delivery_at && <span>Delivery {formatAgo(l.last_delivery_at)}</span>}
                   </span>
-                  {l.open_needs > 0 && <span className="station-card-foot"><Badge kind="accent">{l.open_needs} open need{l.open_needs === 1 ? '' : 's'}</Badge></span>}
+                  {supply.ready && deliveries.has(l.id) && <span className="station-card-foot"><Badge kind="accent">{deliveries.get(l.id).toLocaleString()} units to deliver</Badge></span>}
                 </span>
               </Link>
             ))}

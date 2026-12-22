@@ -7,7 +7,7 @@ import { loadNeeds, removeNeedPrompt } from '../../lib/needs.js';
 import { useAsync, useSort, useSupply } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
-import { rollupNeeds } from '../../lib/needs.js';
+import { deliveryGroups, deliveryStops } from '../../lib/needs.js';
 import { tankCount } from '../../lib/oxygen.js';
 import { EmptyState, Loading, MapButtons, Notice, PageHeader, SortBar, Stat, RefreshButton } from '../../components/ui.jsx';
 
@@ -64,7 +64,7 @@ export default function Needs() {
     };
   }, [reload]);
   // A station never needs to be brought what it supplies itself (Station 32 and its oxygen tanks).
-  const groups = rollupNeeds((needs.data || []).filter((r) => supply.byItem[r.item_id]?.supply !== r.location_id));
+  const groups = deliveryGroups(needs.data || [], supply.byItem);
   const region = groups.find((group) => group.name === selected);
   const regionNames = [...new Set([...REGIONS, ...groups.map((group) => group.name)])];
   const title = (name) => REGIONS.includes(name) ? `Region ${REGIONS.indexOf(name) + 1} · ${name}` : name;
@@ -109,7 +109,7 @@ export default function Needs() {
       {needs.data && !selected && (
         <div className="stats">
           <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.needed, 0).toLocaleString()} hint="across all regions" tone="primary" />
-          <Stat label="Stops" value={groups.reduce((sum, g) => sum + g.stations.filter((st) => st.needed > 0).length, 0)} hint="stations needing supplies" />
+          <Stat label="Stops" value={deliveryStops(groups).length} hint="stations needing supplies" />
           <Stat label="Supply lines" value={groups.reduce((sum, g) => sum + g.totals.length, 0)} hint="item × region" />
           {<Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />}
         </div>

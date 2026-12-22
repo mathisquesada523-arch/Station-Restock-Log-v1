@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { rollupNeeds } from '../../src/lib/needs.js';
+import { rollupNeeds, deliveryGroups, deliveryStops } from '../../src/lib/needs.js';
 
 const row = (o) => ({ region_name: 'West', location_type: 'sub', category: 'Airway', pack_note: null, check_flag: false, ...o });
 
@@ -23,3 +23,13 @@ test('empty input', () => {
   expect(rollupNeeds(null)).toEqual([]);
 });
 
+
+test('delivery stops count stations once and skip supplying themselves and checks without needs', () => {
+  const groups = deliveryGroups([
+    row({ location_id:'31', item_id:'a', needed:2 }),
+    row({ location_id:'31', item_id:'b', needed:3 }),
+    row({ location_id:'32', item_id:'b', needed:5 }),
+    row({ location_id:'34', item_id:'a', needed:0, check_flag:true }),
+  ], { b:{ supply:'32' } });
+  expect(deliveryStops(groups)).toMatchObject([{ id:'31', needed:5 }]);
+});

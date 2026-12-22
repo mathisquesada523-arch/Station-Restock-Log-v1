@@ -198,3 +198,17 @@ test('SUVs and QRVs get the short form: equipment list, jump bag PSI, medication
   // Supervisors can reassign to an SUV unit.
   expect((await call(db, sup, 'rig_check_reassign', [r.value.id, vid('SO-81'), 'MS101'])).ok).toBe(true);
 });
+
+test('damage and follow-ups travel with a corrected check, restricted to compatible vehicles and units', async () => {
+  const [d] = await events('SO-55', 'Damage');
+  const id = d.details.rig;
+  expect(id).toBeTruthy();
+  await db.query("insert into vpm_events(vehicle,actor,author,kind,details) select vehicle,actor,author,'Damage update',jsonb_build_object('damage',id) from vpm_events where id=$1", [d.id]);
+  const move = (label, unit) => call(db, sup, 'rig_check_reassign', [id, vid(label), unit]);
+  expect((await move('SO-81','MS101')).error).toMatch(/different checklist/);
+  expect((await move('SO-72','MS101')).ok).toBe(false);
+  expect((await move('SO-72',units[5])).ok).toBe(true);
+  expect(await events('SO-55','Damage')).toHaveLength(0);
+  expect((await events('SO-72','Damage'))[0].id).toBe(d.id);
+  expect((await events('SO-72','Damage update'))[0].details.damage).toBe(d.id);
+});

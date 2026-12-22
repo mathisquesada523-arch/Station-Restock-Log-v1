@@ -46,3 +46,11 @@ export async function loadNeeds(rpc) {
   ]);
   return { rows, summary, oxygen };
 }
+
+export function deliveryGroups(rows, byItem) {
+  return rollupNeeds(rows.filter(r => byItem[r.item_id]?.supply !== r.location_id));
+}
+
+export function deliveryStops(groups) {
+  return groups.flatMap(group => group.stations.filter(station => station.needed > 0));
+}

@@ -160,16 +160,20 @@ function Activity({ can, hiddenKey }) {
     setError(null);
     const why = reasonType === 'Other' ? reason.trim() : reasonType;
     const targets = wholeBatch && batchLines?.length > 1 ? batchLines : [voiding];
-    let done = 0;
+    let done = 0, restored = 0, kept = 0;
     try {
       for (const line of targets) {
         setProgress(targets.length > 1 ? `${done + 1} of ${targets.length}` : null);
-        await rpc('void_event', { p_event_id: line.id, p_reason: why });
+        const result = await rpc('void_event', { p_event_id: line.id, p_reason: why });
+        restored += result?.bottles_back || 0;
+        kept += result?.bottles_kept || 0;
         done += 1;
       }
-      setMessage(targets.length > 1
+      setMessage((targets.length > 1
         ? `All ${done} lines reversed. Their stock changes were taken back.`
-        : `Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`);
+        : `Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`)
+        + (restored ? ' Bottle locations restored: ' + restored + '.' : '')
+        + (kept ? ' Later bottle moves kept: ' + kept + '.' : ''));
       setVoiding(null);
       setReason('');
       events.reload();

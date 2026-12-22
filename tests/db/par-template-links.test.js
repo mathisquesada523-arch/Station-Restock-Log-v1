@@ -11,8 +11,8 @@ const parAt = async (admin, loc, item) =>
 test('editing a template updates only the changed items at stations that follow it', async () => {
   const admin = await makeUser(db, { badge: '70019', role: 'admin' });
   const supervisor = await makeUser(db, { badge: '70998', role: 'supervisor' });
-  const { station } = await ids(db);
-  const { rows: [a, b, c] } = await db.query('select id from public.items where active order by id limit 3');
+  // Use station supplies, never an empty tank or Station 32's own supply.
+  const { station, items: [a, b, c] } = await ids(db);
   const tpl = await call(db, admin, 'admin_create_par_template', ['2 Truck', JSON.stringify([{ item_id: a.id, par: 4 }, { item_id: b.id, par: 2 }])]);
   expect(tpl.ok).toBe(true);
 

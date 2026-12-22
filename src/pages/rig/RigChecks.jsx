@@ -35,12 +35,16 @@ function Answers({ a }) {
   );
 }
 
-function Reassign({ check, vehicles, units, close, saved }) {
+function Reassign({ check, data, close, saved }) {
+  const suv = check.answers.form === 'suv';
+  const vehicles = data.vehicles.filter(v => v.suv === suv);
+  const units = suv ? [...new Set([...(data.lists.sup_units || []), ...(data.lists.fto_units || [])])] : data.kits || [];
   const [vehicle, setVehicle] = useState(check.vehicle_id);
   const [unit, setUnit] = useState(check.unit);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const changed = vehicle !== check.vehicle_id || unit !== check.unit;
+  const changed = vehicles.some(v => v.id === vehicle) && units.includes(unit)
+    && (vehicle !== check.vehicle_id || unit !== check.unit);
   async function save() {
     setBusy(true); setError(null);
     try {
@@ -53,13 +57,14 @@ function Reassign({ check, vehicles, units, close, saved }) {
       actions={<><button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button>
         <button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></>}>
       <p className="muted">Fixes a wrong pick. The unit becomes current on the chosen vehicle in VPM (and comes off any other);
-        the readings move with the check. Written to VPM history.</p>
+        readings and reported damage move with the check. Only vehicles with the same checklist are shown.</p>
       <label className="field"><span>Vehicle</span>
         <select value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
+          {!vehicles.some(v => v.id === vehicle) && <option value={vehicle} disabled>Pick a vehicle</option>}
           {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}{v.unit ? ' · now ' + v.unit : ''}</option>)}
         </select></label>
       <label className="field"><span>Unit</span>
-        <select value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select></label>
+        <select value={unit} onChange={(e) => setUnit(e.target.value)}>{!units.includes(unit) && <option value={unit} disabled>Pick a unit</option>}{units.map((u) => <option key={u}>{u}</option>)}</select></label>
       {error && <Notice kind="error">{error}</Notice>}
     </Modal>
   );
@@ -172,7 +177,7 @@ export default function RigChecks() {
           </div>
         ))}
       </section>}
-      {dialog?.kind === 'reassign' && <Reassign check={dialog.check} vehicles={d.vehicles} units={d.units}
+      {dialog?.kind === 'reassign' && <Reassign check={dialog.check} data={d}
         close={() => setDialog(null)} saved={() => { setDialog(null); setNotice('Reassigned'); reload(); }} />}
       {dialog?.kind === 'lists' && <Lists lists={d.lists} close={() => setDialog(null)}
         saved={() => { setDialog(null); setNotice('Lists saved'); reload(); }} />}

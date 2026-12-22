@@ -130,3 +130,21 @@ describe('admin delete entry', () => {
     await expect(db.query('delete from public.stock_events where id = (select min(id) from public.stock_events)')).rejects.toThrow(/cannot be edited/);
   });
 });
+
+test('void restores crew bottles without overwriting a later move, then admin deletion still works', async () => {
+  await makeUser(db, { badge:'70369', role:'emt', signIn:false });
+  const tank = (await db.query("select id from items where name='(D) Portable Tank'")).rows[0].id;
+  const key = sid('crew');
+  const log = await as(db, ANON, 'select public.submit_usage($1,$2,$3,$4) r', ['70369',L.station[21],j([{item_id:tank,qty:1}]),key]);
+  const batch = log.rows[0].r.batch_id;
+  await as(db, ANON, 'select public.crew_bottle_numbers($1,$2,$3)', ['70369',key,j([{size:'D',full:'215',empty:'216'}])]);
+  await call(db, sup, 'mark_oxygen_bottles', [L.station[23],j([{number:'D216',status:'full'}]),null]);
+  const event = (await db.query("select id from stock_events where batch_id=$1 and event_type='usage'", [batch])).rows[0];
+  const undo = await call(db,sup,'void_event',[event.id,'wrong bottle']);
+  expect(undo.value,undo.error).toMatchObject({bottles_back:1,bottles_kept:1});
+  const bottles = async () => (await db.query("select status,location_id from oxygen_bottles where number in ('D0215','D0216') order by number")).rows;
+  const expected = [{status:'unknown',location_id:null},{status:'full',location_id:L.station[23]}];
+  expect(await bottles()).toEqual(expected);
+  expect((await call(db,admin,'admin_delete_entry',[batch,'Test entry'])).ok).toBe(true);
+  expect(await bottles()).toEqual(expected);
+});

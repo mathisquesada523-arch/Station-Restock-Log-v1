@@ -203,3 +203,19 @@ describe('finding 13: EOM lists ambulances only', () => {
     expect(labels).toHaveLength(before);
   });
 });
+
+test('adding and deleting kit checks clear only the affected review', async () => {
+  const k = kit('MS122'), v = vehicle('SO-60');
+  const mark = (vehicleId, kitId) => call(db, sup, 'eom_set_review', [board.current_month, vehicleId, kitId, true]);
+  await mark(v, null);
+  await mark(null, k);
+  const check = await send(ANON, 'oxygen_bag', v, k);
+  expect(check.ok, check.error).toBe(true);
+  const reviews = (await loadBoard(sup)).reviews;
+  expect(reviews.some(r => r.vehicle_id === v)).toBe(true);
+  expect(reviews.some(r => r.kit_id === k)).toBe(false);
+  await mark(null,k);
+  expect((await loadBoard(sup)).reviews.some(r => r.kit_id === k)).toBe(true);
+  expect((await call(db, admin, 'eom_delete_check', [check.value.id])).ok).toBe(true);
+  expect((await loadBoard(sup)).reviews.some(r => r.kit_id === k)).toBe(false);
+});
