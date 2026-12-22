@@ -13,5 +13,4 @@ export const ROLE_LABELS = {
   fto: 'FTO',
   supervisor: 'Supervisor',
   admin: 'Admin',
-  director: 'Director',
 };

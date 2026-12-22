@@ -2,7 +2,7 @@ import {describe,expect,it,test} from 'vitest';
 import {navGroups} from '../../src/lib/nav.js';
 import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab,entered,readingIssue,unusual} from '../../src/lib/vpm.js';
 test('VPM navigation requires supervisor or admin',()=>{
-  for(const role of ['supervisor','admin','director','fto','emt'])
+  for(const role of ['supervisor','admin','fto','emt'])
     expect(navGroups(()=>true,true,role).staff.some(n=>n.to==='/vpm')).toBe(['supervisor','admin'].includes(role));
 });
 test('warning includes boundary, miles override and local day',()=>{

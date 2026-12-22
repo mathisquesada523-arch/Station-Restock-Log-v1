@@ -2,8 +2,8 @@
 // admin a preview with plain-English problems before anything is sent.
 import Papa from 'papaparse';
 
-export const ROLES = ['emt', 'fto', 'supervisor', 'admin', 'director'];
-export const EMAIL_ROLES = ['supervisor', 'admin', 'director'];
+export const ROLES = ['emt', 'fto', 'supervisor', 'admin'];
+export const EMAIL_ROLES = ['supervisor', 'admin'];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/i;
 
 const HEADER_ALIASES = {
@@ -63,7 +63,7 @@ function rowProblems(r) {
   if (!r.badge) p.push('Badge is missing');
   else if (!/^70[0-9]{3}$/.test(r.badge)) p.push('Use a five-digit badge beginning with 70');
   if (!r.name) p.push('Name is missing');
-  if (!ROLES.includes(r.role)) p.push('Role must be emt, fto, supervisor, admin or director');
+  if (!ROLES.includes(r.role)) p.push('Role must be emt, fto, supervisor or admin');
   if (EMAIL_ROLES.includes(r.role) && !r.email) p.push('Email is required for this role');
   if (r.email && !EMAIL_RE.test(r.email)) p.push('Email looks wrong');
   return p;

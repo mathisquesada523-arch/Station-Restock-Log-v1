@@ -2,7 +2,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { ANON, as, call, freshDb, makeUser } from './harness.js';
 
-let db, emt, fto, sup, admin, director;
+let db, emt, fto, sup, admin;
 const page = async (who) => (await call(db, who, 'announcement_page')).value;
 
 beforeAll(async () => {
@@ -11,7 +11,6 @@ beforeAll(async () => {
   fto = await makeUser(db, { badge: '70502', role: 'fto' });
   sup = await makeUser(db, { badge: '70503', name: 'Sue Super', role: 'supervisor' });
   admin = await makeUser(db, { badge: '70504', role: 'admin' });
-  director = await makeUser(db, { badge: '70505', role: 'director' });
   await db.query(`insert into public.vpm_profiles (vehicle, info)
     select id, '{"unit":"MS121","transfer":{"unit":"MS213"},"status":"Reserve"}'::jsonb from public.eom_vehicles where label = 'SO-60'
     on conflict (vehicle) do update set info = excluded.info`);
@@ -22,7 +21,7 @@ test('starts off and empty', async () => {
 });
 
 test('only supervisors and admins can change it; signed out sees nothing', async () => {
-  for (const who of [ANON, emt, fto, director]) {
+  for (const who of [ANON, emt, fto]) {
     for (const [fn, args] of [['save_announcement', [null, 'No', '', true]], ['set_announcement_page', [true, true]],
       ['delete_announcement', ['00000000-0000-4000-8000-000000000009']]]) {
       expect((await call(db, who, fn, args)).error).toMatch(/Only supervisors and admins|permission denied/);
@@ -42,7 +41,7 @@ test('crews see only what is on; editors always see everything', async () => {
   expect((await page(sup)).announcements).toHaveLength(2);
 
   expect((await call(db, sup, 'set_announcement_page', [true, false])).ok).toBe(true);
-  for (const who of [emt, fto, director]) {
+  for (const who of [emt, fto]) {
     const p = await page(who);
     expect(p.on).toBe(true);
     expect(p.announcements).toMatchObject([{ id: on, title: 'Start EOM today', body: 'Line 1\nLine 2', by: 'Sue Super' }]);
@@ -102,7 +101,7 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   expect(await page(emt)).not.toHaveProperty('vehicles');
 
   const move = { unit: 'MS121', vehicle: id['SO-65'], was: [id['SO-64']] };
-  for (const who of [ANON, emt, fto, director]) {
+  for (const who of [ANON, emt, fto]) {
     expect((await set(who, move)).error).toMatch(/Only supervisors and admins|permission denied/);
   }
   // One bad line refuses the whole save.

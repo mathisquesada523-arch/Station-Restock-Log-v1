@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 save. Read CLAUDE-HANDOFF.md first. Four roles complete on Docker 5175 only. Mathis chose Admin for the one former Director, keeping job title. No unfinished edits. Await owner review and separate live roster and release approvals. Include 0800 after 0700 before push. Older Director and prior release notes superseded.
+
 [Codex] Dec 22. Three layout fixes ready for owner review on 5175. Director is under consideration only. Do not remove roles or change permissions. No live changes. See CLAUDE-HANDOFF.md.
 
 [Codex] Dec 22 desktop and mobile QA done on a disposable copy. Read the top of CLAUDE-HANDOFF.md for findings, coverage and release holds. Review only. Recommend fixing Director station access first. No app fixes or release authorized by this audit.
@@ -427,6 +429,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 22. Removed Director access option, role grants and imports. Admin highest. 20261222000800 applied to Docker only via psql. Verified 182 people, one role change only. 415 tests, lint, build passed. See Claude handoff.
 
 [Codex] Dec 22. Rig checklist continuation headers and page numbers, phone print previews with labeled values and visible categories, mobile top bar and People layout. See Claude handoff for checks.
 

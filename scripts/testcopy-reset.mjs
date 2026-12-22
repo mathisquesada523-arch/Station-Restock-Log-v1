@@ -35,12 +35,30 @@ if (!preset) {
   process.exit(1);
 }
 
+// Stage the two role tables so pre-0800 snapshots can pass today's constraints.
+const snapshot = readFileSync(SNAPSHOT, 'utf8')
+  .replace(/^\\restrict.*$|^\\unrestrict.*$/gm, '')
+  .replace(/^COPY "?public"?\."?(app_users|role_permissions)"? /gm, 'COPY snapshot_$1 ');
+
 // Replica mode turns off triggers (ledger guard, audit) and FK checks while loading.
 const sql = `
 begin;
 set session_replication_role = replica;
 truncate ${tables} restart identity cascade;
-${readFileSync(SNAPSHOT, 'utf8').replace(/^\\restrict.*$|^\\unrestrict.*$/gm, '')}
+create temp table snapshot_app_users as select * from public.app_users with no data;
+create temp table snapshot_role_permissions as select * from public.role_permissions with no data;
+${snapshot}
+do $$ begin
+  if (select count(*) from snapshot_app_users where role = 'director') > 1
+     or exists (select from snapshot_app_users where role = 'director'
+                and (not active or position is distinct from 'Director')) then
+    raise exception 'Unexpected Director roster in snapshot';
+  end if;
+end $$;
+update snapshot_app_users set role = 'admin' where role = 'director';
+insert into public.app_users select * from snapshot_app_users;
+insert into public.role_permissions select * from snapshot_role_permissions
+  where role <> 'director' and permission <> 'dashboard.director';
 update public.app_users set auth_user_id = null;
 insert into public.login_settings (preset_hash)
   values (extensions.crypt('${preset.replaceAll("'", "''")}', extensions.gen_salt('bf', 10)));

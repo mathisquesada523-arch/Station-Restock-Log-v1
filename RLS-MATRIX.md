@@ -2,33 +2,33 @@
 
 **Who can read (R) or write (W) what.** "fn" means writes happen only through a validated server function, with no direct table write. Every write policy checks a role or permission. **No write policy uses `true`.** "Home" means the user's home station only.
 
-EMTs have no login, so the **EMT column is the `anon` role**. An FTO without a sign-in is also anon.
+Signed-out requests use anon. All four app roles sign in. A job title does not grant access.
 
-| Table / function | anon (EMT) | FTO | Supervisor | Admin | Director |
+| Table / function | Signed out | EMT | FTO | Supervisor | Admin |
 |---|---|---|---|---|---|
-| `regions` | R | R | R | R W | R |
+| `regions` | R | R | R | R | R W |
 | `public_locations` view (active, picker columns) | R | R | R | R | R |
-| `locations` (all columns, inactive too) | — | R (no hub) | R | R W | R |
-| `categories` | — | R | R | R W (fn) | R |
+| `locations` (all columns, inactive too) | — | — | R (no hub) | R | R W |
+| `categories` | — | R | R | R | R W (fn) |
 | `public_items` view (active, picker columns) | R | R | R | R | R |
-| `items` (all columns) | — | R | R | R W | R |
-| `par_overrides` | — | R home | R | R W | R |
-| `station_needs()` (PAR gap + open requests, by station) | — | — | R | R | R |
-| `app_settings` | — | R | R | R W | R |
-| `app_users` | — | R self | R self + names of all | R W (fn) | R |
-| `role_permissions` | — | R | R | R W | R |
-| `stock_events` (raw ledger, who used what) | — | — | R | R | R |
-| `stock_events` insert | fn `submit_usage` | fn `submit_usage` | fn (all stock functions) | fn | — |
-| `stock_events` update / delete | — | — | — | — | — (blocked by a trigger too) |
-| `stock_levels()` (on-hand, last counted, PAR) | — | R home | R | R | R |
-| `batches` | — | — | R | R | R |
-| `needs` / `open_needs()` | — | — | R W (fn) | R W (fn) | R |
-| `feedback` | W (fn) | W (fn) | W (fn) | R W | W (fn) |
-| `config_changes` | — | — | — | R | R |
-| `submission_guard` | — | — | — | — | — (functions only) |
-| `import_roster`, `admin_*` | — | — | — | fn | — |
-| `void_event` | — | — | fn | fn | — |
-| CSV export (reads) | — | — | — | R | R |
+| `items` (all columns) | — | R | R | R | R W |
+| `par_overrides` | — | — | R home | R | R W |
+| `station_needs()` (PAR gap + open requests, by station) | — | — | — | R | R |
+| `app_settings` | — | R | R | R | R W |
+| `app_users` | — | R self | R self | R self + names of all | R W (fn) |
+| `role_permissions` | — | R | R | R | R W |
+| `stock_events` (raw ledger, who used what) | — | — | — | R | R |
+| `stock_events` insert | — | fn `submit_usage` | fn `submit_usage` | fn (all stock functions) | fn |
+| `stock_events` update / delete | — | — | — | — | — |
+| `stock_levels()` (on-hand, last counted, PAR) | — | — | R home | R | R |
+| `batches` | — | — | — | R | R |
+| `needs` / `open_needs()` | — | — | — | R W (fn) | R W (fn) |
+| `feedback` | W (fn) | W (fn) | W (fn) | W (fn) | R W |
+| `config_changes` | — | — | — | — | R |
+| `submission_guard` | — | — | — | — | — |
+| `import_roster`, `admin_*` | — | — | — | — | fn |
+| `void_event` | — | — | — | fn | fn |
+| CSV export (reads) | — | — | — | — | R |
 
 **How each column is enforced:**
 - **Role** comes from `app_users.role` via `auth.uid()`, never from a JWT claim or user metadata.

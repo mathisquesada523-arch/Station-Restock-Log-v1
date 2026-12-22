@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
-let db, L, sup, fto, director, tanks;
+let db, L, sup, fto, tanks;
 const j = (v) => JSON.stringify(v);
 const bottle = async (n) => (await as(db, sup, 'select * from public.oxygen_bottles() where number = $1', [n])).rows[0];
 const onHand = async (loc, name) => (await as(db, sup, 'select on_hand from public.stock_levels($1) where item_id = $2', [loc, tanks[name]])).rows[0]?.on_hand ?? 0;
@@ -12,7 +12,6 @@ beforeAll(async () => {
   L = await ids(db);
   sup = await makeUser(db, { badge: '70300', role: 'supervisor' });
   fto = await makeUser(db, { badge: '70301', role: 'fto' });
-  director = await makeUser(db, { badge: '70302', role: 'director' });
   await makeUser(db, { badge: '70350', role: 'emt', signIn: false });
   tanks = Object.fromEntries((await db.query(`select name, id from public.items where category = 'Oxygen Tanks'`)).rows.map((r) => [r.name, r.id]));
 }, 120000);
@@ -68,8 +67,6 @@ describe('oxygen bottles', () => {
   test('who can see and change bottles', async () => {
     expect((await as(db, ANON, 'select * from public.oxygen_bottles()')).ok).toBe(false);
     expect((await as(db, fto, 'select * from public.oxygen_bottles()')).ok).toBe(false);
-    expect((await as(db, director, 'select * from public.oxygen_bottles()')).ok).toBe(true);
-    expect((await call(db, director, 'mark_oxygen_bottles', [L.station[21], j([{ number: '1', status: 'full' }])])).ok).toBe(false);
     expect((await call(db, fto, 'mark_oxygen_bottles', [L.station[21], j([{ number: '1', status: 'full' }])])).ok).toBe(false);
     expect((await as(db, ANON, 'select * from public.oxygen_bottles')).ok).toBe(false);
     expect((await as(db, sup, 'select * from public.oxygen_bottle_moves')).ok).toBe(false);

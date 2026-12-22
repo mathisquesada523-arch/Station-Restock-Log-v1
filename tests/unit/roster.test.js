@@ -25,7 +25,7 @@ test('flags duplicate badges and a supervisor without email', () => {
 
 test('flags a bad role, bad email and missing columns', () => {
   const r = parseRosterCsv('badge,name,role,email\n70001,A,chief,x@\n');
-  expect(r.rows[0].problems).toEqual(expect.arrayContaining(['Role must be emt, fto, supervisor, admin or director', 'Email looks wrong']));
+  expect(r.rows[0].problems).toEqual(expect.arrayContaining(['Role must be emt, fto, supervisor or admin', 'Email looks wrong']));
   expect(parseRosterCsv('name\nA\n').fileErrors).toContain('The file needs a "badge" column.');
   expect(parseRosterCsv('').ok).toBe(false);
 });
@@ -40,4 +40,10 @@ test('CSV badge format matches the People editor', () => {
   for (const badge of ['123', '71001', '70abc', '700000']) {
     expect(parseRosterCsv('badge,name\n' + badge + ',Person').ok).toBe(false);
   }
+});
+
+test('rejects the retired Director role during CSV validation', () => {
+  const result = parseRosterCsv('badge,name,role,email\n70001,A,director,a@example.org\n');
+  expect(result.ok).toBe(false);
+  expect(result.rows[0].problems).toContain('Role must be emt, fto, supervisor or admin');
 });

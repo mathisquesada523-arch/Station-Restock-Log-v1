@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { call, freshDb, makeUser } from './harness.js';
 
-let db,admin,sup,fto,director,emt;
+let db,admin,sup,fto,emt;
 const save=(who,...entries)=>call(db,who,'vpm_save',[JSON.stringify(entries)]);
 const profile={label:'QA VEHICLE',basis:'hours',interval:450,warning:50,target:900};
 const check={source:'Physical',time:'2025-01-03T14:00',hours:910,miles:23000};
@@ -19,14 +19,14 @@ async function apply(kind,data,who=sup) {
 }
 beforeAll(async()=>{
   db=await freshDb();
-  [admin,sup,fto,director,emt]=await Promise.all(['admin','supervisor','fto','director','emt'].map((role,n)=>
+  [admin,sup,fto,emt]=await Promise.all(['admin','supervisor','fto','emt'].map((role,n)=>
     makeUser(db,{role,badge:String(71000+n),email:'qa'+n+'@example.com'})));
   const r=await save(admin,{rev:0,kind:'Profile',data:profile});
   expect(r.ok,r.error).toBe(true);
 },120000);
 
 test('VPM access is independent of general staff permissions',async()=>{
-  for(const who of [fto,director,emt,{role:'anon'}]){
+  for(const who of [fto,emt,{role:'anon'}]){
     expect((await call(db,who,'vpm_board')).ok).toBe(false);
     expect((await save(who,{rev:0,kind:'Profile',data:profile})).ok).toBe(false);
   }

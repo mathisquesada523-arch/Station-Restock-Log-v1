@@ -15,7 +15,7 @@ import { showing, useAnnouncements } from '../lib/announcements.js';
 // Set by `npm run dev:test` (.env.testcopy.local): the app is on the local test database.
 const TEST_COPY = import.meta.env.VITE_TEST_COPY === '1';
 
-const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'Admin', director: 'Director' };
+const ROLE_LABEL = { emt: 'EMT', fto: 'FTO', supervisor: 'Supervisor', admin: 'Admin' };
 const initials = (name = '') => name.replace(/\(.*?\)/g, '').split(/[\s.]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const jobTitle = (p) => p.position || ROLE_LABEL[p.role] || p.role;
 

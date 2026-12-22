@@ -320,7 +320,7 @@ function RosterImport({ onDone }) {
       <div className="card-head">
         <div>
           <h2>Import roster (CSV)</h2>
-          <span className="muted small">Columns: badge, name, role, email, home_station. Email is required for supervisors, admins and directors.</span>
+          <span className="muted small">Columns: badge, name, role, email, home_station. Email is required for supervisors and admins.</span>
         </div>
         <a className="btn btn-sm" href={template} download="roster-template.csv"><Download size={16} aria-hidden /> Template</a>
       </div>

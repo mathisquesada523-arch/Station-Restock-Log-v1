@@ -1,10 +1,10 @@
 import { checkDates } from './eom-fixture.js';
-// EOM by role (owner, Dec 19, 2026): EMT (badge only, no sign-in), FTO, Supervisor, Director, Admin.
+// EOM by role (owner, Dec 19, 2026): EMT (badge only, no sign-in), FTO, Supervisor, Admin.
 // Complements eom.test.js with the edge cases each role can hit.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
-let db, L, emtBadge, fto, sup, director, admin, board;
+let db, L, emtBadge, fto, sup, admin, board;
 const j = (v) => JSON.stringify(v);
 const ok = j([{ key: 'main', ok: true }]);
 const loadBoard = async (who = ANON, month = null) => (await call(db, who, 'eom_board', [month])).value;
@@ -26,7 +26,6 @@ beforeAll(async () => {
   await db.query(`update public.app_users set active = false where badge = '70201'`);
   fto = await makeUser(db, { badge: '70210', name: 'Finn FTO', role: 'fto' });
   sup = await makeUser(db, { badge: '70220', name: 'Sue Super', role: 'supervisor' });
-  director = await makeUser(db, { badge: '70230', name: 'Dee Director', role: 'director' });
   admin = await makeUser(db, { badge: '70240', name: 'Al Admin', role: 'admin' });
   board = await loadBoard();
 }, 60000);
@@ -207,16 +206,6 @@ describe('FTO', () => {
   });
 });
 
-describe('Director', () => {
-  test('reads names and notes, cannot change anything', async () => {
-    const b = await loadBoard(director);
-    expect(b.staff).toBe(true);
-    expect(b.checks.find((c) => c.vehicle_id === vehicle('SO-52')).name).toBe('Emma EMT');
-    expect((await call(db, director, 'eom_save_vehicle', [null, 'SO-97', true, true, null])).error).toBeDefined();
-    expect((await call(db, director, 'eom_set_review', [b.month, vehicle('SO-50'), null, true])).error).toBeDefined();
-    expect((await call(db, director, 'eom_delete_check', [b.checks[0].id])).error).toBeDefined();
-  });
-});
 
 describe('Supervisor', () => {
   test('sees names, notes and sections; sees inactive vehicles and kits', async () => {

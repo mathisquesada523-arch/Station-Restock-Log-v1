@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { env } from 'node:process';
 import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
-let db, L, admin, sup1, sup2, fto32, director;
+let db, L, admin, sup1, sup2, fto32;
 const emts = [];
 const notes = [];
 const note = (area, text) => notes.push({ area, text });
@@ -51,7 +51,6 @@ beforeAll(async () => {
   admin = await makeUser(db, { badge: '70019', name: 'Owner Admin', role: 'admin' });
   sup1 = await makeUser(db, { badge: '70100', name: 'Sup Day', role: 'supervisor' });
   sup2 = await makeUser(db, { badge: '70101', name: 'Sup Night', role: 'supervisor' });
-  director = await makeUser(db, { badge: '70102', name: 'Dir Ector', role: 'director' });
   fto32 = await makeUser(db, { badge: '70200', name: 'FTO 32', role: 'fto', home: L.station[32] });
   for (let b = 70300; b < 70330; b++) emts.push(await makeUser(db, { badge: String(b), role: 'emt', signIn: false }));
   await makeUser(db, { badge: '70999', role: 'emt', signIn: false });
@@ -116,7 +115,7 @@ describe('1. Admin sets PAR (placeholders)', () => {
   });
 
   test('only admins can change PAR', async () => {
-    for (const who of [sup1, director, fto32, ANON]) {
+    for (const who of [sup1, fto32, ANON]) {
       const r = await call(db, who, 'admin_set_par', [L.station[34], j([{ item_id: item.Aspirin, par: 9 }])]);
       expect(r.ok).toBe(false);
     }
@@ -259,9 +258,8 @@ describe('4. Supervisors see it', () => {
     expect(ls.rows).toHaveLength(1);
   });
 
-  test('director reads everything but cannot count, restock or void', async () => {
-    expect((await as(db, director, 'select * from public.station_needs()')).ok).toBe(true);
-    expect((await walk(director, L.station[12], [['Aspirin', { count: 1 }]], true)).ok).toBe(false);
+  test('Director cannot be assigned as an access role', async () => {
+    await expect(makeUser(db, { badge: '70102', role: 'director' })).rejects.toThrow(/app_users_current_roles/);
   });
 
   test('anon cannot read any stock or needs', async () => {
