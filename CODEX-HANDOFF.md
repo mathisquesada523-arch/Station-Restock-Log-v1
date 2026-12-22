@@ -19,6 +19,25 @@ You were cut off by your usage limit while adding the full roster to the People 
 
 **The roster does not include the release.** Do not push `rebuild-v2`, apply 0200 to 0700 live, or touch the live Edge Functions as part of it. The owner asked for the go-live and then chose to wait, so get a fresh yes first; the ordered steps are in AGENTS.md.
 
+## What Claude built while you were away (Dec 22). All LOCAL and on Docker 5175 only, NOT live
+
+Your job is still the roster above. This is background so you know what changed; full details are in AGENTS.md "Next step".
+
+1. **Official sign-in (migration 0200, Edge Function `staff-login`).** Replaces badge + PIN. The start page is a Stay at Par login: username (first initial + last name) or badge number, plus password.
+   - Everyone starts on the owner's starting password, which only opens "choose your own password" (6+ characters, 1 capital, 1 number, 1 symbol). It is not in Git: the database holds a hash in `login_settings`, and the plain text is only in git-ignored `.env.testcopy.local`. Never copy it into notes or commits.
+   - 5 wrong tries lock for 15 minutes. "Forgot password?" flags the person for admins, who use Reset password in People. No email is sent.
+   - Usernames are made by the database for new people, including CSV imports; a repeat gets a number. **This is why the roster file needs no usernames.**
+   - `pin-login` and `admin-create-user` are gone from the repo but still running live until the release.
+2. **Crew entries need a sign-in (migration 0300).** Supplies, bottle numbers, rig checks and EOM save only under the signed-in person's own badge, checked in the database. Function bodies moved to `_submit_usage`, `_crew_bottle_numbers`, `_submit_rig_check`, `_rig_check_conflicts`, `_submit_eom_check`: change those, not the public wrappers. `crew_badge_ready` is removed. **This is why the roster must be in first.**
+3. **Top bar.** Name, role and badge sit next to Stay at Par on the left; Feedback, theme and Sign out are on the right.
+4. **Announcement page (0400, 0500).** `/announcements` shows after sign-in when it is on. Supervisors and admins edit it, and can change which vehicle each unit is on; that is the same current unit VPM and the rig check use.
+5. **In-page "are you sure?" boxes.** Use `askConfirm` / `askText` from `src/lib/ask.js` with `await`, never `window.confirm` or `window.prompt`.
+6. **Units.** Show units with `unitName()` from `src/lib/unitNames.js` (spares read West / Central / Bayshore Spare). MS352 added (0600), MS111 turned off (0700).
+
+Checks on Dec 22: 411 tests, lint and build OK. The signed-in go-live itself has not been done or tested on live. Docker 5175 holds the owner's own entries: do not reset it.
+
+**Now: continue adding the roster**, following the steps above.
+
 When you stop, update AGENTS.md "Next step" and commit with `[Codex]`.
 
 ---
