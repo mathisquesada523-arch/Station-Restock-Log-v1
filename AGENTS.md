@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 22 (from the owner): UNFINISHED CODEX TASK, full roster into People.** Codex was cut off by its usage limit while adding the full roster to the People tab, before it could write a handoff. **Codex owns this; Claude leaves it alone.** Read-only check by Claude: nothing was imported. Live and Docker 5175 both still have 21 people (admin 7, director 1, fto 4, supervisor 9, all active; newest row Dec 19 UTC), and there are no uncommitted roster files in this folder. Codex: get the roster from the owner or your own chat, keep names and badge lists out of Git, and ask before writing to live.
+
 **Claude, Dec 22 (save, back from Codex):** no code changes. Read Codex's handoff: live = `3f408fe` + migrations through `20261222000100` on https://app.stayatpar.com, nothing half-done, no pending deploy (per Codex's notes; not re-tested by Claude). Notes commits after `3f408fe` are local only. Test copy 5175 was running (started outside Claude); keep the owner's entries there, including SO-58. Claude is the editor now. **Next:** owner looks through a rig check and a station count signed in on a phone at app.stayatpar.com without submitting (the newest screens have not been checked signed in on live), then reports what looks off or picks new work.
 
 [Codex] Dec 22 save. Live release 3f408fe complete. Claude handoff updated in 7d66ebb. Nothing unfinished. Wait for Mathis to choose the next task. Preserve existing Docker experiments.
