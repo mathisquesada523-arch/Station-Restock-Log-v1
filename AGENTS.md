@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-[Codex] Dec 22 LIVE · 57c7c7e deployed, migrations 2300 and 2400 applied. All 37 live data checks unchanged. No pending deploy. See CLAUDE-HANDOFF.md. Older pending-release notes below superseded.
+[Codex] Dec 22 LIVE · 57c7c7e deployed, migrations 2300 and 2400 applied. All 37 live data checks unchanged. No pending deploy or unfinished work. Wait for Mathis’s next request. See the release summary in CLAUDE-HANDOFF.md. Older pending-release notes below superseded.
 
 [Codex] Dec 22 · Docker review complete for required EOM dates and glucometer changes. See CLAUDE-HANDOFF.md. Live unchanged. Await owner approval for migrations 2300 then 2400 and rebuild-v2 push. Protect all live numbers and existing Docker checks.
 
@@ -362,6 +362,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 22 LIVE · Published b103beb and 57c7c7e together on rebuild-v2. Both migrations recorded. Verified public pages and read RPCs on app.stayatpar.com. All 37 live data checks matched. No test submissions on live. Local handoff updated.
 
 - [Codex] Dec 22 · Stay at Par, shorter oxygen prompts, post-save control failure alerts, separate OB expirations, required dates or supervisor Missing reports. 378 tests, lint, build, Docker crew/staff checks and 37 fingerprints passed.
 
