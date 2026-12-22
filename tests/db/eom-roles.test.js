@@ -33,13 +33,13 @@ beforeAll(async () => {
 
 describe('EMT (badge, no sign-in)', () => {
   test('every piece can be sent for an active vehicle or kit', async () => {
-    for (const p of ['oxygen_bag', 'jump_bag']) expect((await send(CREW, p, null, kit('MS111'))).error).toBeUndefined();
+    for (const p of ['oxygen_bag', 'jump_bag']) expect((await send(CREW, p, null, kit('MS123'))).error).toBeUndefined();
     for (const p of ['driver_ext', 'driver_int', 'passenger_ext', 'passenger_int']) {
       expect((await send(CREW, p, vehicle('SO-50'), null)).error).toBeUndefined();
     }
     const b = await loadBoard();
     expect(b.checks.filter((c) => c.vehicle_id === vehicle('SO-50'))).toHaveLength(4);
-    expect(b.checks.filter((c) => c.kit_id === kit('MS111'))).toHaveLength(2);
+    expect(b.checks.filter((c) => c.kit_id === kit('MS123'))).toHaveLength(2);
   });
 
   test('all 17 key dates in one go (kit piece with its truck) are saved', async () => {
@@ -245,15 +245,15 @@ describe('Supervisor', () => {
     expect((await call(db, sup, 'eom_save_kit', [null, 'MS431', null, false, true])).error).toMatch(/already/);
     expect((await call(db, sup, 'eom_save_kit', [null, 'Event 9', '00000000-0000-0000-0000-000000000000', false, true])).error).toMatch(/station/);
     // Renaming keeps the checks attached.
-    expect((await call(db, sup, 'eom_save_kit', [kit('MS111'), 'MS111', L.station[11] ?? null, false, true])).error).toBeUndefined();
-    expect((await loadBoard(sup)).checks.filter((c) => c.kit_id === kit('MS111')).length).toBeGreaterThan(0);
+    expect((await call(db, sup, 'eom_save_kit', [kit('MS123'), 'MS123', L.station[11] ?? null, false, true])).error).toBeUndefined();
+    expect((await loadBoard(sup)).checks.filter((c) => c.kit_id === kit('MS123')).length).toBeGreaterThan(0);
   });
 
   test('Mark reviewed: once per truck per month, can be undone, needs exactly one target', async () => {
     const m = board.month;
     expect((await call(db, sup, 'eom_set_review', [m, vehicle('SO-50'), null, true])).error).toBeUndefined();
-    expect((await call(db, sup, 'eom_set_review', [m, null, kit('MS111'), true])).error).toBeUndefined();
-    expect((await call(db, sup, 'eom_set_review', [m, vehicle('SO-50'), kit('MS111'), true])).error).toMatch(/one/);
+    expect((await call(db, sup, 'eom_set_review', [m, null, kit('MS123'), true])).error).toBeUndefined();
+    expect((await call(db, sup, 'eom_set_review', [m, vehicle('SO-50'), kit('MS123'), true])).error).toMatch(/one/);
     expect((await call(db, sup, 'eom_set_review', [m, null, null, true])).error).toMatch(/one/);
     let b = await loadBoard(sup);
     expect(b.reviews).toHaveLength(2);
@@ -261,7 +261,7 @@ describe('Supervisor', () => {
     // A past month is its own review.
     expect((await call(db, sup, 'eom_set_review', ['2026-11-01', vehicle('SO-50'), null, true])).error).toBeUndefined();
     expect((await loadBoard(sup, '2026-11-01')).reviews).toHaveLength(1);
-    await call(db, sup, 'eom_set_review', [m, null, kit('MS111'), false]);
+    await call(db, sup, 'eom_set_review', [m, null, kit('MS123'), false]);
     b = await loadBoard(sup);
     expect(b.reviews).toHaveLength(1);
     expect((await loadBoard()).reviews[0].name).toBeNull();

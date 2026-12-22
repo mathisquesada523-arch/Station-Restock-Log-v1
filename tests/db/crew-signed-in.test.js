@@ -9,8 +9,8 @@ const FNS = ['submit_usage', 'crew_bottle_numbers', 'submit_rig_check', 'rig_che
 const args = (badge) => ({
   submit_usage: [badge, L.station[21], j([{ item_id: item, qty: 1 }]), sid()],
   crew_bottle_numbers: [badge, sid(), j([{ size: 'D', full: '1' }])],
-  submit_rig_check: [badge, vehicle, 'MS111', j({}), null, null, sid(), null],
-  rig_check_conflicts: [badge, vehicle, 'MS111'],
+  submit_rig_check: [badge, vehicle, 'MS121', j({}), null, null, sid(), null],
+  rig_check_conflicts: [badge, vehicle, 'MS121'],
   submit_eom_check: [badge, 'driver_ext', vehicle, null, j([{ key: 'main', ok: true }]), '[]', '[]', null, sid(), null],
 });
 const total = async () => (await db.query(`select (select count(*) from public.stock_events) + (select count(*) from public.batches)

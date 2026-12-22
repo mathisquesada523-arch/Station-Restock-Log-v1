@@ -13,7 +13,7 @@ beforeAll(async () => {
   admin = await makeUser(db, { badge: '70504', role: 'admin' });
   director = await makeUser(db, { badge: '70505', role: 'director' });
   await db.query(`insert into public.vpm_profiles (vehicle, info)
-    select id, '{"unit":"MS111","transfer":{"unit":"MS213"},"status":"Reserve"}'::jsonb from public.eom_vehicles where label = 'SO-60'
+    select id, '{"unit":"MS121","transfer":{"unit":"MS213"},"status":"Reserve"}'::jsonb from public.eom_vehicles where label = 'SO-60'
     on conflict (vehicle) do update set info = excluded.info`);
 }, 120000);
 
@@ -52,12 +52,12 @@ test('crews see only what is on; editors always see everything', async () => {
   // The current unit (after a transfer), not the home one.
   expect((await page(emt)).units).toContainEqual(expect.objectContaining({ unit: 'MS213', vehicle: 'SO-60', status: 'Reserve', region: 'South' }));
   // Grouped by the unit's first digit, in region order; units without a region come last.
-  for (const [label, unit] of [['SO-61', 'Event 1'], ['SO-62', 'MS402'], ['SO-63', 'MS902'], ['SO-64', 'MS111']]) {
+  for (const [label, unit] of [['SO-61', 'Event 1'], ['SO-62', 'MS402'], ['SO-63', 'MS902'], ['SO-64', 'MS121']]) {
     await db.query(`insert into public.vpm_profiles (vehicle, info) select id, $2::jsonb from public.eom_vehicles where label = $1
       on conflict (vehicle) do update set info = excluded.info`, [label, JSON.stringify({ unit })]);
   }
   expect((await page(emt)).units.map((u) => [u.unit, u.region])).toEqual([
-    ['MS111', 'West'], ['MS213', 'South'], ['Event 1', null]]);
+    ['MS121', 'West'], ['MS213', 'South'], ['Event 1', null]]);
   await db.query(`update public.eom_vehicles set active = false where label = 'SO-60'`);
   expect((await page(emt)).units.map((u) => u.vehicle)).not.toContain('SO-60');
 
@@ -84,14 +84,16 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   const set = (who, ...changes) => call(db, who, 'set_unit_vehicles', [JSON.stringify(changes)]);
   const on = async () => Object.fromEntries((await page(sup)).units.map((u) => [u.unit, u.vehicle]));
   const before = await on();
-  expect(before).toEqual({ MS111: 'SO-64', MS213: 'SO-60', 'Event 1': 'SO-61' });
+  expect(before).toEqual({ MS121: 'SO-64', MS213: 'SO-60', 'Event 1': 'SO-61' });
 
   // Editors get everything to pick from; crews do not.
+  // MS111 is turned off (owner), so it is not offered.
   const p = await page(sup);
   expect(p.all_units).toContainEqual({ unit: 'MS311', suv: false, region: 'Central' });
   expect(p.all_units).toContainEqual({ unit: 'MS310', suv: true, region: 'Central' });
   // Supervisor units are left off; FTO units stay in their region; Other is only the Event units.
   const region = Object.fromEntries(p.all_units.map((u) => [u.unit, u.region]));
+  expect(region).not.toHaveProperty('MS111');
   for (const u of ['MS101', 'MS102', 'MS201', 'MS202', 'MS301', 'MS302', 'MS401', 'MS402', 'MS901', 'MS902']) expect(region).not.toHaveProperty(u);
   expect([region.MS110, region.MS210, region.MS310, region.MS410]).toEqual(['West', 'South', 'Central', 'Bayshore']);
   expect(p.all_units.filter((u) => !u.region).map((u) => u.unit)).toEqual(['Event 1', 'Event 2']);
@@ -99,14 +101,14 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   expect(p.vehicles.find((v) => v.label === 'SO-60')).toMatchObject({ id: id['SO-60'], status: 'Reserve' });
   expect(await page(emt)).not.toHaveProperty('vehicles');
 
-  const move = { unit: 'MS111', vehicle: id['SO-65'], was: [id['SO-64']] };
+  const move = { unit: 'MS121', vehicle: id['SO-65'], was: [id['SO-64']] };
   for (const who of [ANON, emt, fto, director]) {
     expect((await set(who, move)).error).toMatch(/Only supervisors and admins|permission denied/);
   }
   // One bad line refuses the whole save.
   for (const [bad, why] of [
     [{ unit: 'MS213', vehicle: id['SO-65'], was: [id['SO-60']] }, /same vehicle/],
-    [{ unit: 'ms111', vehicle: null, was: [] }, /listed once/],
+    [{ unit: 'ms121', vehicle: null, was: [] }, /listed once/],
     [{ unit: 'MS213', vehicle: id['SO-66'], was: [] }, /changed by someone else/],
     [{ unit: 'MS213', vehicle: id['SO-63'], was: [id['SO-60']] }, /cannot go on SO-63/],
     [{ unit: 'MS902', vehicle: id['SO-66'], was: [id['SO-63']] }, /cannot go on SO-66/],
@@ -117,15 +119,15 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   expect(await on()).toEqual(before);
 
   // Swap two, take one off, all in one save.
-  expect((await set(sup, { unit: 'MS111', vehicle: id['SO-60'], was: [id['SO-64']] },
+  expect((await set(sup, { unit: 'MS121', vehicle: id['SO-60'], was: [id['SO-64']] },
     { unit: 'MS213', vehicle: id['SO-64'], was: [id['SO-60']] }, { unit: 'Event 1', vehicle: null, was: [id['SO-61']] })).error).toBeFalsy();
-  expect(await on()).toEqual({ MS111: 'SO-60', MS213: 'SO-64' });
+  expect(await on()).toEqual({ MS121: 'SO-60', MS213: 'SO-64' });
   // Taking a vehicle another unit had leaves that unit without one.
   expect((await set(admin, { unit: 'MS311', vehicle: id['SO-64'], was: [] })).error).toBeFalsy();
-  expect(await on()).toEqual({ MS111: 'SO-60', MS311: 'SO-64' });
+  expect(await on()).toEqual({ MS121: 'SO-60', MS311: 'SO-64' });
 
   const form = (await call(db, emt, 'rig_check_form')).value;
-  expect(form.vehicles.find((v) => v.label === 'SO-60').unit).toBe('MS111');
+  expect(form.vehicles.find((v) => v.label === 'SO-60').unit).toBe('MS121');
   const log = (await db.query(`select author, details from public.vpm_events where vehicle = $1 and kind = 'Transfer'`, [id['SO-61']])).rows;
   expect(log).toMatchObject([{ author: 'Sue Super', details: { source: 'Announcement page' } }]);
   expect(log[0].details.note).toMatch(/Event 1 taken off this vehicle/);

@@ -25,11 +25,12 @@ beforeAll(async () => {
 }, 60000);
 
 describe('EOM roster seed and board', () => {
-  test('vehicles SO-50..87 plus SO-90/91 and the 27 unit kits, with home stations', async () => {
+  test('vehicles SO-50..87 plus SO-90/91 and the 26 active unit kits, with home stations', async () => {
     expect(board.vehicles).toHaveLength(40);
     expect(board.vehicles[0].label).toBe('SO-50');
     expect(board.vehicles.at(-1).label).toBe('SO-91');
-    expect(board.kits).toHaveLength(27);
+    expect(board.kits).toHaveLength(26);
+    expect(board.kits.some((k) => k.label === 'MS111')).toBe(false); // turned off (owner)
     const ms321 = board.kits.find((k) => k.label === 'MS321');
     expect(ms321.home_location_id).toBe(L.station[32]);
     const st = (label) => board.kits.find((k) => k.label === label).home_location_id;
@@ -107,9 +108,9 @@ describe('crew sends pieces with a badge', () => {
   });
 
   test('refusals: unknown badge, wrong target for the piece, no sections, bad dates, kit date on a vehicle only', async () => {
-    expect((await send(CREW, 'jump_bag', vehicle('SO-61'), kit('MS111'), { badge: '79999' })).error).toMatch(/not on the active roster/);
+    expect((await send(CREW, 'jump_bag', vehicle('SO-61'), kit('MS121'), { badge: '79999' })).error).toMatch(/not on the active roster/);
     expect((await send(CREW, 'jump_bag', vehicle('SO-61'), null)).error).toMatch(/unit kit/);
-    expect((await send(CREW, 'driver_ext', null, kit('MS111'))).error).toMatch(/vehicle/);
+    expect((await send(CREW, 'driver_ext', null, kit('MS121'))).error).toMatch(/vehicle/);
     expect((await send(CREW, 'driver_ext', null, null)).error).toBeDefined();
     expect((await send(CREW, 'nope', vehicle('SO-61'), null)).error).toBeDefined();
     expect((await send(CREW, 'driver_ext', vehicle('SO-61'), null, { sections: '[]' })).error).toMatch(/section/);

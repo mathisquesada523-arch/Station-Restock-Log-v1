@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 22 (owner: remove MS111 from West), LOCAL, NOT pushed; migration `20261222000700_v2_ms111_off.sql` (one row, `active` false) applied to Docker 5175 ONLY (psql, no history entry), NOT live.** MS111 is turned off, not deleted (it had no checks or vehicle records on 5175): gone from the announcement page, the rig check unit picker and EOM; EOM > Roster can turn it back on. 26 active units. 411 tests, lint, build OK; checked on 5175. **Go live:** apply 0700 after 0600, before the push (steps below, owner yes needed); check first whether live has anything saved under MS111 or a vehicle on it. **Next:** unchanged, see the save entry below.
+
 **Claude, Dec 22 (owner: order units on the announcement page), LOCAL, NOT pushed, front end only.** In each region, for crews and in Edit page: units lowest to highest, then the spare, then the FTO unit (MS110 / 210 / 310 / 410) last (`byUnit` in `src/lib/announcements.js`). 411 tests, lint, build OK; read on 5175 in both views, nothing saved. Owner: this order is for the announcement page ONLY; EOM, Rig checks and the rig check unit picker keep theirs. Then (owner: spares must not stick out): on this page a spare shows as its number with a small "Spare" under it (`src/components/UnitTag.jsx`; the region heading says which one), all boxes the same height and a little shorter; the full name stays in messages, dropdowns and everywhere else. Checked: Edit page on desktop, crew list on desktop + 375px. **Next:** unchanged, see the save entry right below.
 
 **Claude, Dec 22 (save, spare unit names + MS352):** nothing half-done. Live still = `3f408fe` + migrations through `20261222000100`. Local only, NOT pushed: official sign-in, crew entry lock, top bar, announcement page, editable units and vehicles, in-page "are you sure?" boxes, spare unit names, MS352; migrations 0200 to 0600 on Docker 5175 only. Test copy is running with the owner's entries; no throwaway people left. **Next:** owner reloads 5175 and keeps looking through the units (megaphone > Edit page); owner decides on the offered rig check warning (crew picks a different truck than the one their unit is on; not built); then Codex finishes the roster import; then go live (steps below: 0200, 0400, 0500 and 0600 before the push, 0300 after; owner yes needed).
@@ -405,6 +407,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 22, 2026 (local, not pushed): MS111 turned off everywhere (migration 20261222000700 on Docker only).
 
 - Dec 22, 2026 (local, not pushed): announcement page units lowest to highest, then the spare, then the FTO unit; spares fit the same box as other units.
 
