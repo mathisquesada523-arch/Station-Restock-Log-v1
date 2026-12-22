@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Oxygen By station collapsed on admin demo and 5175. Await live approval.
+
 [Codex] Demo Oxygen updated on Netlify only. Owner trial continues. No live deploy.
 
 [Codex] Dec 22 admin demo. Live app unchanged at 3f408fe. Do not push or migrate restock-v2. Old Station Restock Log v1 deleted with explicit approval after restoring its public schema and data locally (backups/v1-dec22, Docker v1_archive_check). Demo published and verified at https://stayatpar-admin-demo.netlify.app. Next owner trial. Keep live separate.
@@ -433,6 +435,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] By station disclosure verified 375/1440 hosted and local fixture. Print still includes 11 stations when collapsed.
 
 [Codex] Demo Oxygen By station and print verified at 375/1440, 11 stations all zero, 379 unassigned bottles. QA user removed.
 

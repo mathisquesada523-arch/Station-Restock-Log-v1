@@ -929,6 +929,9 @@ details.card[open] > summary { margin-bottom: 10px; }
 .invoice-total.bad { color: var(--danger); font-size: 0.85rem; }
 
 /* Needs: station drop-offs as drop-downs */
+details.card.oxygen-stations { padding-block: 0; }
+details.oxygen-stations > summary { min-height: 46px; }
+details.oxygen-stations[open] > .table-wrap { padding-bottom: 10px; }
 details.stop-drop > summary.stop-summary { flex-wrap: wrap; justify-content: flex-start; }
 details.stop-drop > summary.stop-summary strong { font-size: 1.05rem; }
 details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight: 450; }

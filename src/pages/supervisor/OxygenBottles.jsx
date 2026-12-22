@@ -137,8 +137,11 @@ export default function OxygenBottles() {
       </div>
 
       {summary.rows.length > 0 && (
-        <section className="card stack-sm" aria-label="Bottles by station">
-          <h2>By station</h2>
+        <details className="card stop-drop oxygen-stations" aria-label="Bottles by station">
+          <summary className="stop-summary">
+            By station
+            <span className="small muted">{summary.rows.length} {summary.rows.length === 1 ? 'station' : 'stations'}</span>
+          </summary>
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Station</th><th>D full</th><th>D empty</th><th>M full</th><th>M empty</th></tr></thead>
@@ -152,7 +155,7 @@ export default function OxygenBottles() {
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
       )}
 
       <section className="stack-sm" aria-label="Bottle list">
