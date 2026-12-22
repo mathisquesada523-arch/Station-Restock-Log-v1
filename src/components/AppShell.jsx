@@ -66,11 +66,11 @@ export default function AppShell() {
               </span>
             </Link>
             {signedIn && profile && (
-              <span className="user-chip" title={`${profile.display_name} · ${jobTitle(profile)}`}>
+              <span className="user-chip" title={`${profile.display_name} · ${jobTitle(profile)} · ${profile.badge}`}>
                 <span className="avatar" aria-hidden>{initials(profile.display_name)}</span>
                 <span className="user-meta">
                   <span className="user-name">{profile.display_name}</span>
-                  <span className="user-role">{jobTitle(profile)}</span>
+                  <span className="user-role">{jobTitle(profile)} · {profile.badge}</span>
                 </span>
               </span>
             )}

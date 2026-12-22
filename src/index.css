@@ -152,7 +152,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; }
+.user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tabs { background: transparent; }
 .tabs-inner { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; }
