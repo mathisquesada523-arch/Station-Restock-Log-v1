@@ -1,6 +1,7 @@
 // The one Supabase client. Config comes from env vars only; the publishable key is
 // public by design (RLS protects the data). No service keys ever live in the client.
 import { createClient } from '@supabase/supabase-js';
+import { unitName } from './unitNames.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -35,7 +36,7 @@ export function friendlyError(error) {
   if (/violates foreign key constraint/i.test(msg)) {
     return 'Something else saved in the app still points at this, so it cannot be removed. Nothing was changed.';
   }
-  return msg;
+  return unitName(msg);
 }
 
 // Calls a database function and throws a plain-English Error on failure.

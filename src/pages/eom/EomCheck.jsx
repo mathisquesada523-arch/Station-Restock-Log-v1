@@ -11,6 +11,7 @@ import {
   expiryTone, parseMonthText, toMonthInput, unansweredDates,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
+import { unitName } from '../../lib/unitNames.js';
 
 const PAIR_KEY = 'restock.eom.pair';
 const NONE = 'none';
@@ -71,7 +72,7 @@ export default function EomCheck() {
       <span className="who-station">
         {vehicle ? vehicle.label : vehicleId === NONE ? 'No vehicle' : ''}
         {(vehicle || vehicleId === NONE) && (kit || kitId === NONE) ? ' · ' : ''}
-        {kit ? kit.label : kitId === NONE ? 'No kit' : ''}
+        {kit ? unitName(kit.label) : kitId === NONE ? 'No kit' : ''}
       </span>
     </div>
   );
@@ -165,7 +166,7 @@ export default function EomCheck() {
           </button>
           {list.map((x) => (
             <button key={x.id} type="button" className={x.id === suggested ? 'station-btn on' : 'station-btn'} onClick={() => pick(x.id)}>
-              {x.label}
+              {unitName(x.label)}
               <span className="small">
                 {isKit ? (x.home_name || '') : (x.in_service ? '' : 'Out of service')}
                 {tag(x.id)}
@@ -190,7 +191,7 @@ export default function EomCheck() {
         {whoBar}
         <h1>What are you checking?</h1>
         <p className="muted">
-          {done} of {available.length} pieces done this month for {[vehicle?.label, kit?.label].filter(Boolean).join(' + ')}.
+          {done} of {available.length} pieces done this month for {[vehicle?.label, unitName(kit?.label)].filter(Boolean).join(' + ')}.
           Tap the piece you are checking (more than one is fine).
         </p>
         <ul className="plain-list eom-progress">
@@ -263,7 +264,7 @@ export default function EomCheck() {
   if (step === 'dates') {
     const groups = [];
     if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES.filter((def) => !def.piece) });
-    if (kit && KIT_DATES.some((def) => !def.piece)) groups.push({ title: `${kit.label}: unitized items`, defs: KIT_DATES.filter((def) => !def.piece) });
+    if (kit && KIT_DATES.some((def) => !def.piece)) groups.push({ title: `${unitName(kit.label)}: unitized items`, defs: KIT_DATES.filter((def) => !def.piece) });
     const bad = unansweredDates(groups.flatMap(g => g.defs), dateValues);
     const next = () => {
       if (bad.length) return;
@@ -320,7 +321,7 @@ export default function EomCheck() {
           <h1>Saved</h1>
           <p>
             {pieces.map((k) => PIECES.find((p) => p.key === k).label).join(', ')} for{' '}
-            {[vehicle?.label, kit?.label].filter(Boolean).join(' with ')}.
+            {[vehicle?.label, unitName(kit?.label)].filter(Boolean).join(' with ')}.
           </p>
           {Object.values(sent).some(r => r.missing_dates > 0) && <p>Missing items sent to supervisors.</p>}
           {Object.values(sent).some((r) => r.used > 0) && <p className="small muted">Replacements taken from a station were logged as used there.</p>}

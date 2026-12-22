@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+import { spareTag, unitName } from '../../lib/unitNames.js';
 
 async function load() {
   const [board, locations] = await Promise.all([rpc('eom_board', {}), rpc('public_locations')]);
@@ -75,7 +76,7 @@ export default function EomRoster() {
           <tbody>
             {(view === 'vehicles' ? board.vehicles : board.kits).map((r) => (
               <tr key={r.id} className={r.active ? '' : 'row-inactive'}>
-                <td><strong>{r.label}</strong> {r.is_spare && <Badge>Spare</Badge>}</td>
+                <td><strong>{unitName(r.label)}</strong> {spareTag(r) && <Badge>Spare</Badge>}</td>
                 {view === 'kits' && <td>{r.home_name || '—'}</td>}
                 <td>
                   {!r.active ? <Badge>Off the list</Badge>
@@ -102,6 +103,7 @@ export default function EomRoster() {
             <label className="field">
               <span>{edit.type === 'vehicle' ? 'Vehicle number (like SO-62)' : 'Unit (like MS321 or Event 3)'}</span>
               <input value={edit.row.label} maxLength={30} onChange={(e) => set({ label: e.target.value })} />
+              {edit.type === 'kit' && unitName(edit.row.label) !== edit.row.label && <span className="muted small">Shown in the app as {unitName(edit.row.label)}</span>}
             </label>
             {edit.type === 'vehicle' ? (
               <>

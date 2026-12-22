@@ -25,13 +25,16 @@ beforeAll(async () => {
 }, 60000);
 
 describe('EOM roster seed and board', () => {
-  test('vehicles SO-50..87 plus SO-90/91 and the 26 unit kits, with home stations', async () => {
+  test('vehicles SO-50..87 plus SO-90/91 and the 27 unit kits, with home stations', async () => {
     expect(board.vehicles).toHaveLength(40);
     expect(board.vehicles[0].label).toBe('SO-50');
     expect(board.vehicles.at(-1).label).toBe('SO-91');
-    expect(board.kits).toHaveLength(26);
+    expect(board.kits).toHaveLength(27);
     const ms321 = board.kits.find((k) => k.label === 'MS321');
     expect(ms321.home_location_id).toBe(L.station[32]);
+    const st = (label) => board.kits.find((k) => k.label === label).home_location_id;
+    expect(st('MS352')).toBe(st('MS351'));
+    expect(st('MS352')).toBeTruthy();
     expect(board.kits.find((k) => k.label === 'MS124').is_spare).toBe(true);
     expect(board.kits.find((k) => k.label === 'Event 1').home_location_id).toBeNull();
     expect(board.staff).toBe(false);

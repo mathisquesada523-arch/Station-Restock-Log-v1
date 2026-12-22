@@ -8,6 +8,7 @@ import { nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/ann
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
 import { askConfirm } from '../lib/ask.js';
+import { unitName } from '../lib/unitNames.js';
 
 function OnOff({ label, hint, value, disabled, onChange }) {
   return (
@@ -136,7 +137,7 @@ export default function Announcements() {
                 <ul className="plain-list ann-units">
                   {rows.map((u) => (
                     <li key={`${u.unit} ${u.vehicle}`}>
-                      <strong>{u.unit}</strong><span>{u.vehicle}</span>
+                      <strong>{unitName(u.unit)}</strong><span>{u.vehicle}</span>
                       {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
                     </li>
                   ))}

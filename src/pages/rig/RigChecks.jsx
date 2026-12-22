@@ -9,6 +9,7 @@ import { fleetTime } from '../../lib/vpm.js';
 import { NUMBERS, YES_NO, oxygenAlert, outOfRange } from '../../lib/rigcheck.js';
 import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 import './rig.css';
+import { unitName } from '../../lib/unitNames.js';
 
 // The shift holding "now", in fleet time: day 7am-7pm, night 7pm-7am (the night belongs to its start date).
 function currentShift() {
@@ -73,7 +74,7 @@ function Reassign({ check, data, close, saved }) {
     } catch (e) { setError(e.message); setBusy(false); }
   }
   return (
-    <Modal open onClose={() => !busy && close()} title={'Reassign ' + check.vehicle + ' · ' + check.unit}
+    <Modal open onClose={() => !busy && close()} title={'Reassign ' + check.vehicle + ' · ' + unitName(check.unit)}
       actions={<><button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button>
         <button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></>}>
       <p className="muted">Fixes a wrong pick. The unit becomes current on the chosen vehicle in VPM (and comes off any other);
@@ -81,10 +82,10 @@ function Reassign({ check, data, close, saved }) {
       <label className="field"><span>Vehicle</span>
         <select value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
           {!vehicles.some(v => v.id === vehicle) && <option value={vehicle} disabled>Pick a vehicle</option>}
-          {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}{v.unit ? ' · now ' + v.unit : ''}</option>)}
+          {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}{v.unit ? ' · now ' + unitName(v.unit) : ''}</option>)}
         </select></label>
       <label className="field"><span>Unit</span>
-        <select value={unit} onChange={(e) => setUnit(e.target.value)}>{!units.includes(unit) && <option value={unit} disabled>Pick a unit</option>}{units.map((u) => <option key={u}>{u}</option>)}</select></label>
+        <select value={unit} onChange={(e) => setUnit(e.target.value)}>{!units.includes(unit) && <option value={unit} disabled>Pick a unit</option>}{units.map((u) => <option key={u} value={u}>{unitName(u)}</option>)}</select></label>
       {error && <Notice kind="error">{error}</Notice>}
     </Modal>
   );
@@ -180,15 +181,15 @@ export default function RigChecks() {
         {shown.map((c) => (
           <div key={c.id} className="rig-row">
             <div className="rig-row-head">
-              <span><b>{c.vehicle} · {c.unit}</b> <span className="muted">{formatTime(c.at)} · {c.name} ({c.badge})</span></span>
+              <span><b>{c.vehicle} · {unitName(c.unit)}</b> <span className="muted">{formatTime(c.at)} · {c.name} ({c.badge})</span></span>
               <span className="rig-row-actions">
                 {c.problems.length ? <Badge kind="warn">{c.problems.length} problem{c.problems.length > 1 ? 's' : ''}</Badge> : <Badge kind="ok">All good</Badge>}
                 {c.reviewed_at && <Badge kind="ok" title={formatDateTime(c.reviewed_at)}>Reviewed by {c.reviewed_by}</Badge>}
               </span>
             </div>
             {c.reason && <p className="small">{REASON[c.reason]}{c.switch_reason ? ': ' + c.switch_reason : ''}</p>}
-            {c.problems.length > 0 && <ul className="rig-problems">{c.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-            {c.changes.map((x) => <p key={x.at} className="muted small">Reassigned from {x.from} to {x.to} by {x.by}, {formatDateTime(x.at)}</p>)}
+            {c.problems.length > 0 && <ul className="rig-problems">{c.problems.map((p) => <li key={p}>{unitName(p)}</li>)}</ul>}
+            {c.changes.map((x) => <p key={x.at} className="muted small">Reassigned from {unitName(x.from)} to {unitName(x.to)} by {x.by}, {formatDateTime(x.at)}</p>)}
             <details><summary className="small">All answers</summary><Answers a={c.answers} /></details>
             <div className="rig-row-actions">
               <button type="button" className="btn" onClick={() => review(c, !c.reviewed_at)}>{c.reviewed_at ? 'Undo reviewed' : 'Mark reviewed'}</button>

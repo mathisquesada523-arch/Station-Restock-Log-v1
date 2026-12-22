@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { CategoryList, Notice } from '../components/ui.jsx';
 import { unitPlan, unitRows, unitsByRegion, vehiclesFor } from '../lib/announcements.js';
+import { unitName } from '../lib/unitNames.js';
 
 const SEVERAL = 'several';
 
@@ -11,7 +12,7 @@ export default function AnnouncementUnits({ page, draft, setDraft, busy, error, 
   const vehicle = Object.fromEntries(page.vehicles.map((v) => [v.id, v]));
   const names = (list) => list.map((id) => vehicle[id]?.label).filter(Boolean).join(' and ');
   const option = (v, row) => {
-    const other = v.unit && !row.now.includes(v.id) && `now ${v.unit}`;
+    const other = v.unit && !row.now.includes(v.id) && `now ${unitName(v.unit)}`;
     return [v.label, other, v.status && v.status !== 'In service' && v.status].filter(Boolean).join(' · ');
   };
 
@@ -36,8 +37,8 @@ export default function AnnouncementUnits({ page, draft, setDraft, busy, error, 
                   const offered = groups.some((g) => g.list.some((v) => v.id === row.now[0]));
                   const changed = changes.some((c) => c.unit === row.unit);
                   return (
-                    <li key={row.unit}>
-                      <label><strong>{row.unit}</strong>
+                    <li key={row.unit} className={unitName(row.unit).length > 9 ? 'long-unit' : undefined}>
+                      <label><strong>{unitName(row.unit)}</strong>
                         <select disabled={busy} value={draft[row.unit] ?? (row.now.length > 1 ? SEVERAL : row.now[0] || '')}
                           onChange={(e) => setDraft({ ...draft, [row.unit]: e.target.value })}>
                           {row.now.length > 1 && <option value={SEVERAL} disabled>{names(row.now)}: pick one</option>}
@@ -59,8 +60,8 @@ export default function AnnouncementUnits({ page, draft, setDraft, busy, error, 
       {changes.length > 0 && (
         <div className="submit-bar">
           {error && <Notice kind="error">{error}</Notice>}
-          {clash && <Notice kind="error">{clash.units.join(' and ')} are both on {vehicle[clash.vehicle]?.label}. Change one of them.</Notice>}
-          {!clash && lost.length > 0 && <Notice kind="warn">{lost.join(', ')} will have no vehicle. Pick another one if needed.</Notice>}
+          {clash && <Notice kind="error">{clash.units.map(unitName).join(' and ')} are both on {vehicle[clash.vehicle]?.label}. Change one of them.</Notice>}
+          {!clash && lost.length > 0 && <Notice kind="warn">{lost.map(unitName).join(', ')} will have no vehicle. Pick another one if needed.</Notice>}
           <div className="modal-actions">
             <button type="button" className="btn" disabled={busy} onClick={() => setDraft({})}>Undo changes</button>
             <button type="button" className="btn btn-primary" disabled={busy || !!clash} onClick={() => save(changes)}>

@@ -2,6 +2,7 @@
 import { KIT_DATES } from './eom.js';
 import { fleetTab } from './vpm.js';
 import { compareValues } from './sort.js';
+import { unitName } from './unitNames.js';
 
 // good = the answer that needs nothing more; the other answer asks what is wrong or missing.
 export const YES_NO = {
@@ -167,5 +168,5 @@ export function vehicleGroups(vehicles) {
 
 // "SO-50 was already checked at 7:12 AM (MS311, badge 70123)."
 export function conflictText(c, time) {
-  return `${c.vehicle} was already checked at ${time} (${c.unit}, badge ${c.badge}).`;
+  return `${c.vehicle} was already checked at ${time} (${unitName(c.unit)}, badge ${c.badge}).`;
 }

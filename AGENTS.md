@@ -4,6 +4,10 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 22 (owner: spare unit names + missing MS352), LOCAL, NOT pushed; migration `20261222000600_v2_ms352.sql` (one new row) applied to Docker 5175 ONLY (psql, no history entry), NOT live.** Everywhere in the app MS124 shows as "West Spare / MS129", MS313 as "Central Spare / MS313", MS422 as "Bayshore Spare / MS422" (announcement page, rig check, Rig checks, EOM incl. roster and print, VPM, error messages). Display only: the database, history and what the app sends keep MS124 / MS313 / MS422, so nothing already saved changed. Names live in `src/lib/unitNames.js`: **show units with `unitName()` from now on**; the VPM unit box turns the name (or MS129) back into the number (`unitCode`). MS352 added at Station 35 like MS351. 410 tests, lint, build OK; checked on 5175 (desktop + 375px) as a throwaway admin, removed after; not tried: saving a unit from VPM's Edit vehicle.
+- **To confirm with the owner:** the West spare is saved as MS124 but shown as MS129, as the owner wrote it (the other two keep their own number).
+- **Go live:** apply 0600 after 0500, before the push (steps below, owner yes needed).
+
 **Claude, Dec 22 (save, editable units + in-page confirms):** nothing half-done. Live still = `3f408fe` + migrations through `20261222000100`. Local only, NOT pushed: official sign-in, crew entry lock, top bar, announcement page, editable units and vehicles, in-page "are you sure?" boxes; migrations 0200, 0300, 0400, 0500 on Docker 5175 only. Test copy is running with the owner's entries (announcement page and units list are ON there, by the owner); no throwaway people left. **Next:** owner deletes "fv" and tries changing a unit's vehicle on 5175 (megaphone > Edit page); owner decides on the offered rig check warning (crew picks a different truck than the one their unit is on; not built); then Codex finishes the roster import; then go live (steps below: 0200, 0400 and 0500 before the push, 0300 after; owner yes needed).
 
 **Claude, Dec 22 (owner: "why can't I delete my Fv announcement?"), LOCAL, NOT pushed, front end only.** Cause: Delete asked with the browser's own `window.confirm`, which the app's built-in browser pane silently answers Cancel (the database delete worked). Every `window.confirm` / `window.prompt` in the app (about 20 places) now uses an in-page box: `askConfirm` / `askText` in `src/lib/ask.js`, drawn by `src/components/AskHost.jsx` in AppShell. **Use those from now on (always `await`), never window.confirm / prompt**; tests in the pane no longer need the override. 406 tests, lint, build OK; checked on 5175 as a throwaway admin (announcement delete and cancel, leave without saving, Delete for good and Reset password opened then cancelled), removed after; the only other difference was the owner's own On/Off changes on the page meanwhile, kept. The owner's "fv" announcement was left for the owner to delete.
@@ -397,6 +401,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 22, 2026 (local, not pushed): spare units shown as West / Central / Bayshore Spare everywhere; MS352 added (migration 20261222000600 on Docker only).
 
 - Dec 22, 2026 (local, not pushed): "are you sure?" questions are in-page boxes everywhere, so Delete and similar buttons work in every browser.
 

@@ -6,6 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
 import { SECTIONS, formatMonth, summaryFor } from '../../lib/eom.js';
 import { Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { spareTag, unitName } from '../../lib/unitNames.js';
 
 // Admin print: one page per vehicle / unit kit for one month.
 // /eom/print?month=2026-12-01            -> every active vehicle and kit
@@ -33,7 +34,7 @@ export default function EomPrint() {
   if (!b) return <Notice kind="error" title="Could not load the EOM checklist">{board.error}</Notice>;
 
   const single = Boolean(vehicleId || kitId);
-  const kitLabel = (id) => b.kits.find((k) => k.id === id)?.label;
+  const kitLabel = (id) => unitName(b.kits.find((k) => k.id === id)?.label);
   const vehicleLabel = (id) => b.vehicles.find((v) => v.id === id)?.label;
 
   return (
@@ -62,7 +63,7 @@ export default function EomPrint() {
           <header className="eom-sheet-head">
             <div>
               <div className="tiny muted">End of month checklist · {s.type === 'vehicle' ? 'Vehicle' : 'Unitized items'}</div>
-              <h2>{s.row.label}{s.type === 'kit' && s.row.is_spare ? ' (spare)' : ''}</h2>
+              <h2>{unitName(s.row.label)}{s.type === 'kit' && spareTag(s.row) ? ' (spare)' : ''}</h2>
               {s.type === 'kit' && <div className="small">Home station: {s.row.home_name || '—'}</div>}
               {s.type === 'vehicle' && !s.row.in_service && <div className="small">Out of service{s.row.note ? `: ${s.row.note}` : ''}</div>}
             </div>

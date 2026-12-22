@@ -10,6 +10,7 @@ import {
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
+import { unitName } from '../../lib/unitNames.js';
 
 const DRAFT = 'restock.rig.draft';
 
@@ -127,7 +128,7 @@ export default function RigCheck() {
       <div className="stack narrow">
         <div className="card stack">
           <h1 className="rig-done"><CircleCheck size={26} aria-hidden /> Rig check saved</h1>
-          <p>{done.vehicle} · {done.unit} · badge {badge}</p>
+          <p>{done.vehicle} · {unitName(done.unit)} · badge {badge}</p>
           {done.duplicate ? <p>This check was already saved. Review the original submission for flags.</p> : <>
             <p className="muted">{done.reading ? 'Mileage and engine hours were sent to VPM.' : 'Readings were kept on the check; a supervisor will look at them.'}</p>
             {done.problems.some(p => p.startsWith('Glucometer control ')) &&
@@ -194,8 +195,8 @@ export default function RigCheck() {
   }
 
   const conflictLine = (c) => c.same === 'badge'
-    ? `You already did a rig check this shift on ${c.vehicle} (${c.unit}) at ${formatTime(c.at)}.`
-    : `${c.same === 'unit' ? c.unit : c.vehicle} was already checked at ${formatTime(c.at)} (${c.vehicle}, ${c.unit}, badge ${c.badge}).`;
+    ? `You already did a rig check this shift on ${c.vehicle} (${unitName(c.unit)}) at ${formatTime(c.at)}.`
+    : `${c.same === 'unit' ? unitName(c.unit) : c.vehicle} was already checked at ${formatTime(c.at)} (${c.vehicle}, ${unitName(c.unit)}, badge ${c.badge}).`;
   const canSaveAgain = reason === 'early' || (reason === 'switch' && why && (why !== 'Other' || other.trim()));
 
   return (
@@ -218,11 +219,11 @@ export default function RigCheck() {
           <select id="unit" value={unitOk ? unit : ''} onChange={(e) => setUnit(e.target.value)}>
             <option value="">Pick your unit</option>
             {unitGroups(vehicle, units, lists).map((g) => g.label
-              ? <optgroup key={g.label} label={g.label}>{g.list.map((u) => <option key={u}>{u}</option>)}</optgroup>
-              : g.list.map((u) => <option key={u}>{u}</option>))}
+              ? <optgroup key={g.label} label={g.label}>{g.list.map((u) => <option key={u} value={u}>{unitName(u)}</option>)}</optgroup>
+              : g.list.map((u) => <option key={u} value={u}>{unitName(u)}</option>))}
           </select>
         </label>
-        {vehicle && unit && unitOk && vehicle.unit !== unit && <p className="muted small">Saving makes {unit} the current unit of {vehicle.label} in VPM.</p>}
+        {vehicle && unit && unitOk && vehicle.unit !== unit && <p className="muted small">Saving makes {unitName(unit)} the current unit of {vehicle.label} in VPM.</p>}
       </section>
 
       {vehicle && <>

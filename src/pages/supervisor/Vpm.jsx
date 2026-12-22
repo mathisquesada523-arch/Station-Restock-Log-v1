@@ -9,11 +9,12 @@ import { compareValues } from '../../lib/sort.js';
 import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, unusual, entered, readingIssue, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
 import './vpm.css';
 import { askConfirm } from '../../lib/ask.js';
+import { unitCode, unitName } from '../../lib/unitNames.js';
 
 const regions = ['West','South','Central','Bayshore'];
 const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
 const unique = values => [...new Set(values.filter(Boolean))].sort();
-const place = i => [i.region,i.station && 'Station '+i.station,i.unit].filter(Boolean).join(' · ') || 'Unassigned';
+const place = i => [i.region,i.station && 'Station '+i.station,unitName(i.unit)].filter(Boolean).join(' · ') || 'Unassigned';
 const when = t => fleetTime(new Date(t)).replace('T',' ');
 const checkStamp = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -226,7 +227,7 @@ function Details({v,admin,launch}) {
     </details>
     <details name="vp-history"><summary>All changes · {events.length}</summary>
       {events.map(e=><details key={e.id}><summary>{e.kind} · {when(e.entered)} · {e.author}</summary>
-        {Object.entries(e.details).map(([k,val])=><p key={k}>{k} · {String(val)}</p>)}</details>)}
+        {Object.entries(e.details).map(([k,val])=><p key={k}>{k} · {unitName(String(val))}</p>)}</details>)}
     </details>
   </>;
 }
@@ -336,10 +337,10 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
   const [data,set]=useState(()=>{
     if(kind==='Profile') {
       const {type,fuel,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis,interval,warning,meter,target,review,custom}=i;
-      return {label:v.label,type,fuel,barcode,manufacturer,height,extinguisher,expires,region,station,unit,basis:basis||'hours',
+      return {label:v.label,type,fuel,barcode,manufacturer,height,extinguisher,expires,region,station,unit:unitName(unit),basis:basis||'hours',
         interval:interval??450,warning:warning??50,meter:meter!==false,target,review,custom,active:v.active};
     }
-    if(kind==='Transfer') return {region:'',...i.transfer};
+    if(kind==='Transfer') return {region:'',...i.transfer,...(i.transfer?.unit && {unit:unitName(i.transfer.unit)})};
     if(kind==='Ticket') return {ticket:i.ticket==='Not Started'?'In Progress':'Not Started'};
     if(kind==='Damage update') return {damage:v.damage};
     if(bulk||kind==='Reading'||pickup||availability) return {
@@ -395,7 +396,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
     }
     lock(true);fail('');
     try{
-      let payload={...data};
+      let payload={...data,...(data.unit && {unit:unitCode(data.unit)})};
       if(kind==='Profile'){
         if(data.meter===false && data.basis==='hours') throw new Error('Choose mileage or turn tracking off for a vehicle without an hour meter.');
         if(data.target==='' || data.target==null) delete payload.target;

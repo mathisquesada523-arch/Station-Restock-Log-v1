@@ -11,6 +11,7 @@ import {
 } from '../../lib/eom.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 import { askConfirm } from '../../lib/ask.js';
+import { spareTag, unitName } from '../../lib/unitNames.js';
 
 function shiftMonth(month, delta) {
   const [y, m] = month.slice(0, 7).split('-').map(Number);
@@ -34,7 +35,7 @@ export default function Eom() {
   const b = board.data;
   const labelOf = useMemo(() => {
     const v = new Map((b?.vehicles || []).map((x) => [x.id, x.label]));
-    const k = new Map((b?.kits || []).map((x) => [x.id, x.label]));
+    const k = new Map((b?.kits || []).map((x) => [x.id, unitName(x.label)]));
     const kitPiece = new Map((b?.checks || []).map((c) => [c.id, Boolean(PIECE[c.piece]?.kit)]));
     // A found item belongs to the kit for bag pieces, else to the vehicle.
     return (r) => {
@@ -180,7 +181,7 @@ export default function Eom() {
                 return (
                   <tr key={k.id} className={isStaff ? 'eom-row' : undefined} onClick={isStaff ? () => setOpen({ type: 'kit', row: k }) : undefined}>
                     <td>
-                      <strong>{k.label}</strong> {k.is_spare && <Badge>Spare</Badge>}
+                      <strong>{unitName(k.label)}</strong> {spareTag(k) && <Badge>Spare</Badge>}
                       <div className="tiny muted">{k.home_name || 'No home station'}</div>
                     </td>
                     {KIT_PIECES.map((p) => <Cell key={p.key} {...cellStatus(b.checks, p.key, 'kit_id', k.id, pastDue)} />)}
@@ -289,10 +290,10 @@ function Detail({ open, onClose, board, isSup, isAdmin, busy, reviewed, onReview
   const findings = board.findings.filter((f) => checks.some((c) => c.id === f.check_id));
   const defs = open.type === 'vehicle' ? VEHICLE_DATES : KIT_DATES;
   const dates = board.dates.filter((d) => d[field] === open.row.id);
-  const kitLabel = (id) => board.kits.find((k) => k.id === id)?.label;
+  const kitLabel = (id) => unitName(board.kits.find((k) => k.id === id)?.label);
   const vehicleLabel = (id) => board.vehicles.find((v) => v.id === id)?.label;
   return (
-    <Modal open onClose={onClose} title={`${open.row.label} · ${formatMonth(board.month)}`}
+    <Modal open onClose={onClose} title={`${unitName(open.row.label)} · ${formatMonth(board.month)}`}
       actions={(
         <>
           <button type="button" className="btn" onClick={onClose}>Close</button>
