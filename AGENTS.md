@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Reset Demo deployed to admin demo only. Refresh the demo to see it as an Admin. No hosted reset performed. Live hold unchanged.
+
 [Codex] Dec 22. Admin demo guide complete in Downloads (Stay-at-Par-Admin-Guide.pdf). Keep private, contains trial sign-in information. No deployment or live changes. Wait for owner feedback.
 
 [Codex] Oxygen By station collapsed on admin demo and 5175. Await live approval.
@@ -437,6 +439,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Admin-only reset in demo banner, typed RESET, last operator/time, refresh on generation change. scripts/admin-demo-reset.sql installed once on demo ONLY, never run on live or replay. Netlify demo 6b2afea76098090d5cad5c5c. Disposable database + simulated phone/desktop checks, 416 tests and lint passed. Existing PDF predates reset.
 
 [Codex] Dec 22. Rendered 82-page illustrated guide with role matrix, trial exercises, scorecard and linked button finder. Private source in %LOCALAPPDATA%/StayAtPar/GuideSource-20261222.zip. Disposable screenshot database and proxy removed.
 

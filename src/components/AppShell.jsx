@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+const DemoReset = import.meta.env.MODE === 'demo' ? lazy(() => import('./DemoReset.jsx')) : null;
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogOut, Megaphone, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
@@ -59,7 +60,11 @@ export default function AppShell() {
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
       {TEST_COPY && (
-        <div className="testcopy-banner" role="note">{import.meta.env.MODE === 'demo' ? 'ADMIN DEMO · Practice only' : 'TEST COPY: nothing here changes the live app'}</div>
+        <div className="testcopy-banner" role="note">{import.meta.env.MODE === 'demo' ? 'ADMIN DEMO · Practice only' : 'TEST COPY: nothing here changes the live app'}
+          {DemoReset && signedIn && !profile?.must_change_password && (
+            <Suspense fallback={null}><DemoReset key={profile?.badge} admin={profile?.role === 'admin'} /></Suspense>
+          )}
+        </div>
       )}
       <header className="topbar">
         <div className="topbar-inner">
