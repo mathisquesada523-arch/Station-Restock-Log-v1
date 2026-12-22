@@ -5,7 +5,7 @@
 // - On success it returns the account's internal email; the browser then signs in with Supabase
 //   Auth itself, so the normal per-device rate limits apply and RLS works as usual.
 //
-// Body: { username: string, password: string, new_password?: string }
+// Body: { username: string (username or badge number), password: string, new_password?: string }
 // Replies: 200 { email, badge } or 200 { need_new_password: true }, else { error }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   const password = String(body?.password ?? '');
   const newPassword = body?.new_password == null ? null : String(body.new_password);
   if (!username || !password || username.length > 60 || password.length > 200) {
-    return reply(400, { error: 'Enter your username and password.' });
+    return reply(400, { error: 'Enter your username or badge number, and your password.' });
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
   if (who.status === 'locked') return reply(429, { error: LOCKED });
   if (who.status === 'inactive') return reply(403, { error: 'This account is turned off. Ask an admin.' });
   if (who.status === 'ok' && who.email) return reply(200, { email: who.email, badge: who.badge });
-  if (who.status !== 'new') return reply(401, { error: 'Wrong username or password.' });
+  if (who.status !== 'new') return reply(401, { error: 'Wrong username, badge number or password.' });
 
   // First sign-in: they must choose their own password now.
   if (newPassword === null) return reply(200, { need_new_password: true });

@@ -10,7 +10,7 @@ import { cleanUsername, passwordProblem } from '../lib/password.js';
 const SUB = {
   login: 'Sign in to continue.',
   create: 'First time signing in. Choose your own password to continue.',
-  forgot: 'Enter your username and an admin will reset your password.',
+  forgot: 'Enter your username or badge number and an admin will reset your password.',
 };
 
 // The start page for everyone who is not signed in. Steps: login, create (first sign-in:
@@ -78,7 +78,7 @@ export default function SignIn() {
         )}
         {asked ? (
           <Notice kind="ok" title="Request sent">
-            If that username is on the roster, the admins can now see your request. Once they reset it, sign in with the starting password you were given.
+            If that person is on the roster, the admins can now see your request. Once they reset it, sign in with the starting password you were given.
           </Notice>
         ) : step === 'create' ? (
           <>
@@ -88,10 +88,9 @@ export default function SignIn() {
           </>
         ) : (
           <label className="field">
-            <span>Username</span>
+            <span>Username or badge number</span>
             <input key={step} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus
               value={username} onChange={(e) => setUsername(cleanUsername(e.target.value))} />
-            <span className="muted small">First initial and last name, no spaces.</span>
           </label>
         )}
         {step === 'login' && (

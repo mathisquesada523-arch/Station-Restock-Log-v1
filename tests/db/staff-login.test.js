@@ -66,6 +66,16 @@ test('first sign-in, own password, forgot password, admin reset', async () => {
   expect(await check('jsmith', PRESET)).toMatchObject({ status: 'new', auth_user_id: auth });
 });
 
+test('the badge number works in place of the username', async () => {
+  const p = await person('70811');
+  expect(await check('70811', PRESET)).toMatchObject({ status: 'new', user_id: p.id });
+  expect((await check('70811', 'nope')).status).toBe('wrong');
+  expect((await check('79999', PRESET)).status).toBe('wrong');
+  await call(db, ANON, 'request_password_reset', ['70811']);
+  expect((await db.query('select reset_requested_at from public.staff_logins where user_id = $1', [p.id])).rows[0].reset_requested_at).not.toBeNull();
+  await check('70811', PRESET); // a good try clears the wrong one
+});
+
 test('5 wrong tries lock the account, even for the right password', async () => {
   for (let i = 0; i < 4; i++) expect((await check('jsmith2', 'nope')).status).toBe('wrong');
   expect((await check('jsmith2', 'nope')).status).toBe('locked');

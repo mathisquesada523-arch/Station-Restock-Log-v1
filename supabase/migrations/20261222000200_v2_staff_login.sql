@@ -127,7 +127,8 @@ begin
   select preset_hash into v_preset from public.login_settings;
   if v_preset is null then return jsonb_build_object('status', 'off'); end if;
 
-  select * into v_user from public.app_users where username = lower(btrim(p_username));
+  -- Username or badge number (usernames start with a letter, badges are digits: never both).
+  select * into v_user from public.app_users where lower(btrim(p_username)) in (username, badge);
   if v_user.id is null then
     perform extensions.crypt(p_password, v_preset); -- same work as a real check
     return jsonb_build_object('status', 'wrong');
@@ -183,7 +184,7 @@ create function public.request_password_reset(p_username text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.staff_logins (user_id, reset_requested_at)
-  select id, now() from public.app_users where username = lower(btrim(p_username)) and active
+  select id, now() from public.app_users where lower(btrim(p_username)) in (username, badge) and active
   on conflict (user_id) do update set reset_requested_at = now();
 end $$;
 
