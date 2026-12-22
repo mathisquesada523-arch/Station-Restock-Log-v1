@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] LIVE verified at https://app.stayatpar.com, rebuild-v2 05788bb and migration 2200. After Netlify published, 37/37 live fingerprints still identical. Docker QA fully rolled back. No deployment pending. Wait for Mathis's next task. CLAUDE-HANDOFF.md updated locally.
+
 [Codex] Six audit fixes completed with Mathis's release approval. Migration 20261221002200_v2_audit_fixes applied to Docker and restock-v2, DO NOT replay. Live all 36 public table fingerprints and computed stock (1200 rows) unchanged, RPC bodies match Docker. Deploy only rebuild-v2. No retroactive data changes. See Completed fixes. Prior audit findings below superseded.
 
 [Codex] Docker findings only, audit ended, wait for owner selection. See (1)-(3) below. (4) Stations reports 0 Open needs while Needs shows 10 stops / 4,443 units in QA; replace old request total with same PAR-short station count. (5) MS213 stayed Reviewed after deleting only check and resubmitting a new finding. Invalidate review on changed checks. (6) EOM Print all preview 381px wide at 375px, wrap sheet table. No app edits, live writes or push.
