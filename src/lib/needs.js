@@ -1,3 +1,4 @@
+import { askConfirm } from './ask.js';
 // Turns station_needs() rows into region -> station -> items, plus a per-region total per item.
 export function rollupNeeds(rows) {
   const regions = new Map();
@@ -33,9 +34,9 @@ export function rollupNeeds(rows) {
 }
 
 // Asks before removing a station's open request. Returns the reason, or null if cancelled.
-export function removeNeedPrompt(stationName, itemName, qty) {
-  const ok = window.confirm(`Remove the open request for ${qty ? `${qty} × ` : ''}${itemName} at ${stationName}? `
-    + 'It stops showing in Needs and on the station. The record of who entered it is kept.');
+export async function removeNeedPrompt(stationName, itemName, qty) {
+  const ok = await askConfirm(`Remove the open request for ${qty ? `${qty} × ` : ''}${itemName} at ${stationName}? `
+    + 'It stops showing in Needs and on the station. The record of who entered it is kept.', 'Remove request');
   return ok ? 'Removed from Needs' : null;
 }
 

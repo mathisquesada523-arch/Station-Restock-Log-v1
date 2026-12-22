@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogOut, Megaphone, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
+import AskHost from './AskHost.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
 import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
@@ -146,6 +147,7 @@ export default function AppShell() {
         )}
         <Outlet context={{ setHideEomTab, announcements }} />
       </main>
+      <AskHost />
     </div>
   );
 }

@@ -1071,3 +1071,4 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .ann-units-edit strong { flex: 0 0 64px; }
 .ann-units-edit select { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--radius-sm); }
 .ann-was { color: var(--warn); }
+.ask-detail { white-space: pre-line; overflow-wrap: anywhere; }

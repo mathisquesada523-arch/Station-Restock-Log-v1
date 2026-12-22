@@ -9,6 +9,7 @@ import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../..
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
 // Named PAR templates: create from scratch (type down the item list) or from a station,
@@ -164,7 +165,7 @@ export default function Par() {
   };
 
   const deleteTemplate = async (template) => {
-    if (!window.confirm(`Delete the template "${template.name}"? Stations keep the targets they already have.`)) return;
+    if (!(await askConfirm(`Delete the template "${template.name}"? Stations keep the targets they already have.`, 'Delete template'))) return;
     setBusy(true);
     setTemplateError(null);
     try {
@@ -378,7 +379,7 @@ export default function Par() {
               {loc.par_template_id && templateById.get(loc.par_template_id)
                 ? <>Follows template <strong>{templateById.get(loc.par_template_id).name}</strong>. Editing that template updates {loc.name} too (only the items you change in it).{' '}
                   {!editing && <button type="button" className="link-btn" disabled={busy} onClick={async () => {
-                    if (!window.confirm(`Stop ${loc.name} following "${templateById.get(loc.par_template_id).name}"? Its PAR numbers stay as they are.`)) return;
+                    if (!(await askConfirm(`Stop ${loc.name} following "${templateById.get(loc.par_template_id).name}"? Its PAR numbers stay as they are.`, 'Stop following'))) return;
                     setBusy(true);
                     try { await rpc('admin_link_par_template', { p_location_id: locId, p_template_id: null }); base.reload(); }
                     catch (err) { setError(err.message); } finally { setBusy(false); }

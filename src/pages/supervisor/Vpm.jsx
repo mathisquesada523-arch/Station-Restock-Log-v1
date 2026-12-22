@@ -8,6 +8,7 @@ import { Modal, PageHeader } from '../../components/ui.jsx';
 import { compareValues } from '../../lib/sort.js';
 import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, unusual, entered, readingIssue, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
 import './vpm.css';
+import { askConfirm } from '../../lib/ask.js';
 
 const regions = ['West','South','Central','Bayshore'];
 const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
@@ -399,7 +400,7 @@ function Editor({kind,v,day,admin,launch,close,saved,stations,tab}) {
         if(data.meter===false && data.basis==='hours') throw new Error('Choose mileage or turn tracking off for a vehicle without an hour meter.');
         if(data.target==='' || data.target==null) delete payload.target;
         payload.label=vehicleNumber(data.label);
-        if(v.active && !data.active && !window.confirm('Retire this vehicle from VPM and EOM? History will remain.')) return;
+        if(v.active && !data.active && !(await askConfirm('Retire this vehicle from VPM and EOM? History will remain.', 'Retire vehicle'))) return;
       }
       if(kind==='Transfer' && !data.region) {
         if (!i.transfer) throw new Error('Choose a temporary region.');

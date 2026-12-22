@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
+import { askText } from '../../lib/ask.js';
 
 const EVENT_SORT = {
   time: (e) => e.occurred_at,
@@ -78,7 +79,7 @@ function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm
   const [busy, setBusy] = useState(false);
   if (!batchId) return null;
   const run = async () => {
-    const reason = window.prompt(`Delete this ${what} for good?\n\nEvery line saved with it, its reversals and any requests it made are removed from the app, and stock goes back to how it was before it. This cannot be undone here (a copy is kept in the admin log).\n\nType why (for example "Test entry"):`, 'Test entry');
+    const reason = await askText(`Delete this ${what} for good?\n\nEvery line saved with it, its reversals and any requests it made are removed from the app, and stock goes back to how it was before it. This cannot be undone here (a copy is kept in the admin log).`, 'Test entry', { label: 'Why', ok: 'Delete for good' });
     if (reason === null) return;
     setBusy(true);
     try {

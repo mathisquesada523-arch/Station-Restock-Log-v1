@@ -7,6 +7,7 @@ import AnnouncementUnits from './AnnouncementUnits.jsx';
 import { nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/announcements.js';
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
+import { askConfirm } from '../lib/ask.js';
 
 function OnOff({ label, hint, value, disabled, onChange }) {
   return (
@@ -64,14 +65,14 @@ export default function Announcements() {
     if (await run('set_unit_vehicles', { p_changes: changes })) setUnitDraft({});
     else reload();
   };
-  const toggleEditing = () => {
-    if (unsaved && !window.confirm('Your unit changes are not saved. Leave without saving them?')) return;
+  const toggleEditing = async () => {
+    if (unsaved && !(await askConfirm('Leave without saving? Your unit changes are not saved yet.', 'Leave without saving'))) return;
     setError(null);
     setUnitDraft({});
     setEditing(!editing);
   };
-  const remove = (a) => {
-    if (window.confirm(`Delete "${a.title}"? To hide it for now, turn it off instead.`)) run('delete_announcement', { p_id: a.id });
+  const remove = async (a) => {
+    if ((await askConfirm(`Delete "${a.title}"? To hide it for now, turn it off instead.`, 'Delete'))) run('delete_announcement', { p_id: a.id });
   };
 
   const editor = !!page?.can_edit;

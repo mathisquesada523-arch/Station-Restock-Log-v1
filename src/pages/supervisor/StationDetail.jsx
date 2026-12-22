@@ -12,6 +12,7 @@ import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { backToParLines, countDraftKey, draftItemCount } from '../../lib/walkthrough.js';
 import StockView, { WhenBy } from '../../components/StockView.jsx';
 import { Badge, InfoList, InfoRow, Loading, MapButtons, Modal, Notice, PageHeader, Stat } from '../../components/ui.jsx';
+import { askConfirm, askText } from '../../lib/ask.js';
 
 export default function StationDetail() {
   const { id } = useParams();
@@ -36,7 +37,7 @@ export default function StationDetail() {
   const oxygen = useAsync(() => rpc('oxygen_status', { p_location: id }).catch(() => []), `oxygen-${id}`);
   const oxyRows = loc?.type === 'hub' ? [] : (oxygen.data || []);
   const fixEmpties = async (r) => {
-    const raw = window.prompt(`How many empty ${tankSize(r.item_name)} tanks are at ${loc?.name || 'this station'} right now?`, String(r.empties));
+    const raw = await askText(`How many empty ${tankSize(r.item_name)} tanks are at ${loc?.name || 'this station'} right now?`, String(r.empties), { label: 'Empty tanks', inputMode: 'numeric' });
     if (raw === null) return;
     const n = Number.parseInt(raw, 10);
     if (!Number.isFinite(n) || n < 0) { setNeedMsg({ kind: 'error', text: 'Enter 0 or more.' }); return; }
@@ -105,7 +106,7 @@ export default function StationDetail() {
   };
   const [needMsg, setNeedMsg] = useState(null);
   const makeMain = async () => {
-    if (!window.confirm(`Make ${loc.name} the main station of the ${loc.region_name || ''} region?\n\nThe current main becomes a sub, and every sub in the region restocks from ${loc.name}. You can switch back any time.`)) return;
+    if (!(await askConfirm(`Make ${loc.name} the main station of the ${loc.region_name || ''} region?\n\nThe current main becomes a sub, and every sub in the region restocks from ${loc.name}. You can switch back any time.`, 'Make main'))) return;
     setBusy(true);
     setNeedMsg(null);
     try {
@@ -120,7 +121,7 @@ export default function StationDetail() {
   };
   const [busy, setBusy] = useState(false);
   const removeNeed = async (n) => {
-    const reason = removeNeedPrompt(loc?.name || 'this station', n.item_name, n.remaining);
+    const reason = await removeNeedPrompt(loc?.name || 'this station', n.item_name, n.remaining);
     if (reason === null) return;
     setBusy(true);
     setNeedMsg(null);
@@ -237,8 +238,8 @@ export default function StationDetail() {
           {loc && (
             <div className="tool-row">
               {draftItems > 0 && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => {
-                  if (!window.confirm(`Throw away the unfinished count (${draftItems} item${draftItems === 1 ? '' : 's'}) and start a new one? Nothing saved to stock is affected.`)) return;
+                <button type="button" className="btn btn-sm btn-ghost" onClick={async () => {
+                  if (!(await askConfirm(`Throw away the unfinished count (${draftItems} item${draftItems === 1 ? '' : 's'}) and start a new one? Nothing saved to stock is affected.`, 'Throw away'))) return;
                   writeLocal(draftKey, null);
                   setDraftItems(0);
                 }}><RotateCcw size={15} aria-hidden /> Start a new count instead</button>

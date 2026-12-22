@@ -10,6 +10,7 @@ import {
   cellStatus, expiringList, expiryTone, formatMonth, isPastDue,
 } from '../../lib/eom.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 function shiftMonth(month, delta) {
   const [y, m] = month.slice(0, 7).split('-').map(Number);
@@ -261,8 +262,8 @@ export default function Eom() {
           p_month: b.month, p_vehicle_id: open.type === 'vehicle' ? open.row.id : null,
           p_kit_id: open.type === 'kit' ? open.row.id : null, p_reviewed: on,
         }))}
-        onDelete={(id) => {
-          if (!window.confirm('Delete this check for good? Anything it took from station stock stays; reverse that in Activity.')) return;
+        onDelete={async (id) => {
+          if (!(await askConfirm('Delete this check for good? Anything it took from station stock stays; reverse that in Activity.', 'Delete check'))) return;
           act(() => rpc('eom_delete_check', { p_id: id }));
         }} />
     </div>

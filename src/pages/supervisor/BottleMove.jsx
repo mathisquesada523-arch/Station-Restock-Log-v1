@@ -5,6 +5,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { BOTTLE_STATUS, parseBottles } from '../../lib/bottles.js';
 import { Loading, Notice, PageHeader } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 const MODES = {
   move: { title: 'Move bottles', sub: 'Fulls go from one station to another; empties picked up there go back (or to Station 32).' },
@@ -146,9 +147,9 @@ function BottleJob({ mode, station, setParams }) {
       <div className="segmented" role="radiogroup" aria-label="What are you doing">
         {Object.entries(MODES).map(([k, m]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? 'seg on' : 'seg'}
-            disabled={busy} onClick={() => {
+            disabled={busy} onClick={async () => {
               if (mode === k) return;
-              if ((text.a || text.b || note) && !window.confirm('Switch tasks and clear the unsaved bottle entries and note?')) return;
+              if ((text.a || text.b || note) && !(await askConfirm('Switch tasks and clear the unsaved bottle entries and note?', 'Switch and clear'))) return;
               setParams({ mode: k });
             }}>{m.title}</button>
         ))}

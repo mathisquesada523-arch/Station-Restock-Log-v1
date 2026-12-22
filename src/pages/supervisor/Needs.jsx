@@ -36,7 +36,7 @@ export default function Needs() {
     return next;
   });
   const removeNeed = async (station, item) => {
-    const reason = removeNeedPrompt(station.name, item.item_name, item.requested);
+    const reason = await removeNeedPrompt(station.name, item.item_name, item.requested);
     if (reason === null) return;
     setBusyKey(`${station.id}:${item.item_id}`);
     setRemoveMsg(null);

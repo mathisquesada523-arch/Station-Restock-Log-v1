@@ -8,6 +8,7 @@ import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import { UNIT_CHOICES, unitPlural } from '../../lib/units.js';
+import { askConfirm } from '../../lib/ask.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
 // the database, so a change here shows everywhere on the next load.
@@ -70,7 +71,7 @@ export default function Supplies() {
   const closeItem = () => { if (!busy) { setError(null); setItemEdit(null); } };
   const closeOrder = () => { if (!busy) { setError(null); setOrderEdit(null); } };
   const closeReview = () => { if (!busy) { setError(null); setReview(null); } };
-  const confirmHide = name => window.confirm(`Deactivate ${name}? This hides it from crew logs and counts.`);
+  const confirmHide = name => askConfirm(`Deactivate ${name}? This hides it from crew logs and counts.`, 'Deactivate');
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -105,7 +106,7 @@ export default function Supplies() {
   const saveItem = async () => {
     const it = itemEdit;
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
-    if (items.some(i => i.id === it.id && i.active) && !it.active && !confirmHide(it.name)) return;
+    if (items.some(i => i.id === it.id && i.active) && !it.active && !(await confirmHide(it.name))) return;
     const done = await run(() => rpc('admin_save_supply', {
       p_item: {
         id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
@@ -120,7 +121,7 @@ export default function Supplies() {
 
   const removeItem = async () => {
     const it = itemEdit;
-    if (!window.confirm(`Remove ${it.name} for good? This only works if it was never logged.`)) return;
+    if (!(await askConfirm(`Remove ${it.name} for good? This only works if it was never logged.`, 'Remove'))) return;
     const done = await run(() => rpc('admin_delete_item', { p_id: it.id }), `${it.name} removed.`);
     if (done) {
       setItemEdit(null);
@@ -128,7 +129,7 @@ export default function Supplies() {
     }
   };
 
-  const setActive = (it, active) => (active || confirmHide(it.name)) && run(() => rpc('admin_save_item', { p_item: { id: it.id, active } }),
+  const setActive = async (it, active) => (active || await confirmHide(it.name)) && run(() => rpc('admin_save_item', { p_item: { id: it.id, active } }),
     `${it.name} ${active ? 'is active again' : 'is hidden from every list'}.`);
 
   const moveSelected = async () => {

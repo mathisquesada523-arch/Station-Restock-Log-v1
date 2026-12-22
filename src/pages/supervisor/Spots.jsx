@@ -5,6 +5,7 @@ import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 // Storage spots for one location (any station or the hub): named places like "Front Closet",
 // in walking order, each holding a list of items in shelf order. The count page can then
@@ -65,8 +66,8 @@ export default function Spots() {
       await rpc('save_storage_spot', { p_id: other.id, p_location_id: id, p_name: other.name, p_sort_order: b });
     }, `Moved ${me.name} ${dir < 0 ? 'up' : 'down'}.`);
   };
-  const remove = (spot) => {
-    if (!window.confirm(`Delete ${spot.name}? Its ${spot.item_ids.length} item${spot.item_ids.length === 1 ? '' : 's'} stay on the list under "Not in a spot yet".`)) return;
+  const remove = async (spot) => {
+    if (!(await askConfirm(`Delete ${spot.name}? Its ${spot.item_ids.length} item${spot.item_ids.length === 1 ? '' : 's'} stay on the list under "Not in a spot yet".`, 'Delete spot'))) return;
     run(() => rpc('delete_storage_spot', { p_id: spot.id }), `Deleted ${spot.name}. Its items are now "Not in a spot yet".`);
   };
   const setItems = (spot, ids, ok) => run(() => rpc('set_storage_spot_items', { p_spot_id: spot.id, p_item_ids: ids }), ok);

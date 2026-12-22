@@ -6,6 +6,7 @@ import { sortRows } from '../../lib/sort.js';
 import { useAuth, ROLE_LABELS } from '../../auth/context.js';
 import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
 import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 // Test rows can hold a placeholder email (never mailed).
 const isPlaceholder = (email) => /@restock\.invalid$/i.test(email || '');
@@ -80,8 +81,8 @@ export default function People() {
   };
 
   // Forgot password: back to the starting password, and they choose a new one when they sign in.
-  const resetLogin = (p) => {
-    if (!window.confirm(`Reset the password for ${p.display_name} (${p.username})? Their current password stops working and they are signed out.`)) return;
+  const resetLogin = async (p) => {
+    if (!(await askConfirm(`Reset the password for ${p.display_name} (${p.username})? Their current password stops working and they are signed out.`, 'Reset password'))) return;
     return act(p, async () => {
       await rpc('admin_reset_login', { p_user_id: p.id });
       setExpanded(null);
@@ -91,7 +92,7 @@ export default function People() {
   };
 
   const setActive = (p, active) => act(p, async () => {
-    if (!active && !window.confirm(`Deactivate ${p.display_name} (${p.badge})? They will lose access until reactivated.`)) return;
+    if (!active && !(await askConfirm(`Deactivate ${p.display_name} (${p.badge})? They will lose access until reactivated.`, 'Deactivate'))) return;
     await rpc('admin_set_user_active', { p_user_id: p.id, p_active: active });
     setExpanded(null);
     setMessage(`${p.display_name} is now ${active ? 'active' : 'deactivated'}.`);
@@ -262,7 +263,7 @@ function RosterImport({ onDone }) {
   };
 
   const doImport = async () => {
-    if (deactivateMissing && !window.confirm(`Import ${fileName} and deactivate everyone missing from it except yourself?`)) return;
+    if (deactivateMissing && !(await askConfirm(`Import ${fileName} and deactivate everyone missing from it except yourself?`, 'Import'))) return;
     setBusy(true);
     setError(null);
     try {

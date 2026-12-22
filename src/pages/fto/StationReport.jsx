@@ -8,6 +8,7 @@ import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). Every item opens at the station's live on-hand (last count,
@@ -69,10 +70,10 @@ export default function StationReport() {
   };
 
   // Numbers belong to one station: switching starts a clean count (asks first if any were typed).
-  const changeStation = (id) => {
+  const changeStation = async (id) => {
     if (id === station) return;
     const typed = lines.length > 0;
-    if (typed && !window.confirm('Switch station? The numbers you typed will be cleared.')) return;
+    if (typed && !(await askConfirm('Switch station? The numbers you typed will be cleared.', 'Switch station'))) return;
     setStationId(id);
     setEntries({});
     setOnlyEntered(false);

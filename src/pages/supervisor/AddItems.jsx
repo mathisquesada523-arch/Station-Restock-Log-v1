@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/context.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
 import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, EmptyState } from '../../components/ui.jsx';
+import { askConfirm } from '../../lib/ask.js';
 
 const TANKS = 'Oxygen Tanks';
 
@@ -64,7 +65,7 @@ export default function AddItems() {
   };
 
   const removeFromList = async (a) => {
-    if (!window.confirm(`Take ${a.qty_left} ${a.item_name} (set aside from ${a.from_location_name}) off the list? Stock does not change anywhere.`)) return;
+    if (!(await askConfirm(`Take ${a.qty_left} ${a.item_name} (set aside from ${a.from_location_name}) off the list? Stock does not change anywhere.`, 'Take off the list'))) return;
     try {
       await rpc('close_set_aside', { p_id: a.id, p_reason: 'Removed from the list' });
       data.reload();
