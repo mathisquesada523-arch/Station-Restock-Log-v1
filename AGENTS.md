@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 21 (phone leftovers), LOCAL, NOT pushed, front end only.** The 4 small items left from the mobile check: rig check "Which radios?" has no made-up "324A, 324B" placeholder (message now "Say which portable radios you have."); People search placeholder "Search people" (was cut off at 375); small links taller to tap (Edit address 32px, eyebrow links like VPM 32px, links inside notices such as My station > Station report get padding); Oxygen table at 320px no longer scrolls sideways ("Last changed" arrow drops below). 367 tests, lint, build OK; checked on 5175 at 320/375 (nothing saved). **Next:** owner says push, or picks new work.
+**Claude, Dec 21 (phone leftovers), LIVE (owner "Push it"): `rebuild-v2` pushed at `4ae6db6`, test site serves the new CSS, `main` 200; front end only.** The 4 small items left from the mobile check: rig check "Which radios?" has no made-up "324A, 324B" placeholder (message now "Say which portable radios you have."); People search placeholder "Search people" (was cut off at 375); small links taller to tap (Edit address 32px, eyebrow links like VPM 32px, links inside notices such as My station > Station report get padding); Oxygen table at 320px no longer scrolls sideways ("Last changed" arrow drops below). 367 tests, lint, build OK; checked on 5175 at 320/375 (nothing saved). **Next:** owner tries it on a phone, or picks new work.
 
 **Claude, Dec 21 (save):** nothing half-done. Live test site = `f7d4f4a` (phone fixes) + migrations through 2100 + `pin-login`. Notes commits after `f7d4f4a` are local only. **Next:** owner tries the test site on a phone, or picks new work / the full system test.
 
@@ -328,7 +328,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
-- Dec 21, 2026 (local, not pushed): phone leftovers: no fake radio example, People placeholder fits, taller small links, Oxygen table fits 320px.
+- Dec 21, 2026 (live, pushed `4ae6db6`): phone leftovers: no fake radio example, People placeholder fits, taller small links, Oxygen table fits 320px.
 - Dec 21, 2026 (live, pushed `f7d4f4a`): phone fixes from a full mobile check: pages open at the top, two-row staff tab bar, rig check error above Save, segmented choices wrap, 320px header, Same/Oxygen/Supplies/EOM grid tweaks.
 - Dec 21, 2026 (live data, owner asked): SO-53..80, SO-90/91 barcode, fuel, manufacturer and height filled in VPM from D4H; Codex handoff for the full all-roles test written.
 - Dec 21, 2026 (live, pushed `fce0792`): small polish 5, 6, 7, 9, 10, 15, 17 (search ×, page width, rig check order, note-only message, note label, no fake example, 0 not blank, Supplies/People tidy, EOM suggests rig check unit).
