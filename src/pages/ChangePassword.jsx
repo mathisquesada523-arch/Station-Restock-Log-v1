@@ -27,7 +27,8 @@ export default function ChangePassword() {
       if (upErr) throw new Error(friendlyError(upErr));
       await rpc('clear_password_flag');
       await refreshProfile();
-      navigate(location.state?.from && location.state.from !== '/change-password' ? location.state.from : '/', { replace: true });
+      const from = location.state?.from;
+      navigate('/', { replace: true, state: { next: from === '/change-password' ? null : from } });
     } catch (err) {
       setError(err.message);
       setBusy(false);

@@ -6,6 +6,7 @@ import RequireAccess from './components/RequireAccess.jsx';
 import Home from './pages/Home.jsx';
 import SignIn from './pages/SignIn.jsx';
 import ChangePassword from './pages/ChangePassword.jsx';
+import Announcements from './pages/Announcements.jsx';
 import NotFound from './pages/NotFound.jsx';
 import UsageLog from './pages/emt/UsageLog.jsx';
 import { Loading } from './components/ui.jsx';
@@ -50,6 +51,7 @@ export default function App() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
+            <Route path="announcements" element={guard(null, <Announcements />)} />
             <Route path="log" element={guard(null, <UsageLog />)} />
             <Route path="signin" element={<SignIn />} />
             <Route path="eom" element={guard(null, <Eom />)} />

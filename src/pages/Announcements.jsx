@@ -1,0 +1,147 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../auth/context.js';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
+import { nextStop, showing } from '../lib/announcements.js';
+import { rpc } from '../lib/supabase.js';
+import { formatDateTime } from '../lib/time.js';
+
+function OnOff({ label, hint, value, disabled, onChange }) {
+  return (
+    <div className="ann-switch">
+      <div><strong>{label}</strong><p className="muted small">{hint}</p></div>
+      <div className="segmented" role="group" aria-label={label}>
+        {[true, false].map((v) => (
+          <button key={String(v)} type="button" className={`seg${value === v ? ' on' : ''}`} aria-pressed={value === v}
+            disabled={disabled} onClick={() => value !== v && onChange(v)}>{v ? 'On' : 'Off'}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Shown right after sign-in while it is on. Supervisors and admins edit it in place.
+export default function Announcements() {
+  const { can } = useAuth();
+  const { announcements } = useOutletContext();
+  const { page, error: loadError, ready, reload } = announcements;
+  const navigate = useNavigate();
+  const next = useLocation().state?.next;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(null); // { id, title, body, active }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Opened later in a shift: show what is on now, not what was on at sign-in.
+  useEffect(() => { reload(); }, [reload]);
+
+  if (!ready) return <Loading />;
+
+  const run = async (fn, args) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc(fn, args);
+      reload();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = async (e) => {
+    e.preventDefault();
+    if (await run('save_announcement', { p_id: draft.id, p_title: draft.title, p_body: draft.body, p_active: draft.active })) setDraft(null);
+  };
+  const remove = (a) => {
+    if (window.confirm(`Delete "${a.title}"? To hide it for now, turn it off instead.`)) run('delete_announcement', { p_id: a.id });
+  };
+
+  const editor = !!page?.can_edit;
+  const all = page?.announcements || [];
+  const list = editing ? all : page?.on ? all.filter((a) => a.active) : [];
+  const units = page?.units || [];
+  const showUnits = !!page?.show_units && (editing || page.on);
+
+  return (
+    <div className="stack-lg ann-page">
+      <PageHeader title="Announcements">
+        {editor && <button type="button" className="btn" onClick={() => { setError(null); setEditing(!editing); }}>
+          {editing ? 'Done editing' : <><Pencil size={16} aria-hidden /> Edit page</>}</button>}
+        {!editing && <button type="button" className="btn btn-primary" onClick={() => navigate(nextStop(next, can))}>
+          Continue <ArrowRight size={18} aria-hidden /></button>}
+      </PageHeader>
+      {loadError && <Notice kind="error">{loadError}</Notice>}
+      {error && !draft && <Notice kind="error">{error}</Notice>}
+
+      {editing && (
+        <section className="card stack">
+          <OnOff label="Announcement page" hint="On: everyone sees this page right after signing in." value={page.on} disabled={busy}
+            onChange={(v) => run('set_announcement_page', { p_on: v, p_show_units: page.show_units })} />
+          <OnOff label="Units and vehicles" hint="Shows which vehicle each unit is on. Comes from VPM and rig checks." value={page.show_units} disabled={busy}
+            onChange={(v) => run('set_announcement_page', { p_on: page.on, p_show_units: v })} />
+          {page.on && !showing(page) && <p className="muted small">Nothing is turned on to show yet, so people still go straight to their usual page.</p>}
+          <div><button type="button" className="btn btn-primary" onClick={() => { setError(null); setDraft({ id: null, title: '', body: '', active: true }); }}>
+            <Plus size={18} aria-hidden /> Add announcement</button></div>
+        </section>
+      )}
+
+      {list.map((a) => (
+        <article key={a.id} className={`card stack-sm${a.active ? '' : ' ann-off'}`}>
+          <h2 className="ann-title">{a.title}</h2>
+          {a.body && <p className="ann-body">{a.body}</p>}
+          <p className="muted small">{[a.by, formatDateTime(a.updated_at)].filter(Boolean).join(' · ')}</p>
+          {editing && <div className="row-wrap">
+            <Badge kind={a.active ? 'ok' : 'neutral'}>{a.active ? 'On' : 'Off'}</Badge>
+            <button type="button" className="btn btn-sm" disabled={busy}
+              onClick={() => run('save_announcement', { p_id: a.id, p_title: a.title, p_body: a.body, p_active: !a.active })}>Turn {a.active ? 'off' : 'on'}</button>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy}
+              onClick={() => { setError(null); setDraft({ id: a.id, title: a.title, body: a.body, active: a.active }); }}><Pencil size={16} aria-hidden /> Edit</button>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => remove(a)}><Trash2 size={16} aria-hidden /> Delete</button>
+          </div>}
+        </article>
+      ))}
+
+      {showUnits && (units.length > 0 || editing) && (
+        <section className="card stack-sm">
+          <h2 className="ann-title">Units and vehicles</h2>
+          {units.length === 0 ? <p className="muted small">No unit is on a vehicle yet. Rig checks and VPM fill this in.</p> : (
+            <ul className="plain-list ann-units">
+              {units.map((u) => (
+                <li key={`${u.unit} ${u.vehicle}`}>
+                  <strong>{u.unit}</strong><span>{u.vehicle}</span>
+                  {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {page && !editing && !showing(page) && (
+        <EmptyState title="No announcements right now">
+          {!editor ? null : page.on ? 'The page is on, but nothing is turned on to show. Press Edit page.' : 'The page is off. Press Edit page to write one and turn it on.'}
+        </EmptyState>
+      )}
+
+      <Modal open={Boolean(draft)} onClose={() => { if (!busy) setDraft(null); }} title={draft?.id ? 'Edit announcement' : 'Add announcement'}>
+        {draft && <form className="stack" onSubmit={save}>
+          <label className="field"><span>Title</span>
+            <input value={draft.title} maxLength={80} required autoFocus onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
+          <label className="field"><span>Message (optional)</span>
+            <textarea rows={5} value={draft.body} maxLength={2000} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>
+          <label className="check"><input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} /> <span>Turned on</span></label>
+          {draft.active && !page?.on && <p className="muted small">The announcement page is off, so nobody sees this until you turn the page on.</p>}
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="modal-actions">
+            <button type="button" className="btn" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
+            <button className="btn btn-primary" disabled={busy || !draft.title.trim()}>{busy ? 'Saving…' : 'Save'}</button>
+          </div>
+        </form>}
+      </Modal>
+    </div>
+  );
+}

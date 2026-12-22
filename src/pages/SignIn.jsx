@@ -28,7 +28,10 @@ export default function SignIn() {
   const [error, setError] = useState(null);
   const [asked, setAsked] = useState(false);
 
-  if (status === 'signed_in') return <Navigate to={profile?.must_change_password ? '/change-password' : from} replace />;
+  if (status === 'signed_in') {
+    // Home shows the announcement page first when it is on, then goes on to `from`.
+    return <Navigate replace to={profile?.must_change_password ? '/change-password' : '/'} state={profile?.must_change_password ? { from } : { next: from }} />;
+  }
 
   const go = (next) => {
     setStep(next);

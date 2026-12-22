@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
+import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogOut, Megaphone, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
@@ -8,6 +8,7 @@ import { applyTheme, loadTheme, nextTheme } from '../lib/theme.js';
 import { configured } from '../lib/supabase.js';
 import { Notice } from './ui.jsx';
 import { navGroups } from '../lib/nav.js';
+import { showing, useAnnouncements } from '../lib/announcements.js';
 
 
 // Set by `npm run dev:test` (.env.testcopy.local): the app is on the local test database.
@@ -30,6 +31,9 @@ export default function AppShell() {
   // The crew station step shows its own EOM link, so it hides the EOM tab.
   const [hideEomTab, setHideEomTab] = useState(false);
   const { crew, fto, staff, admin } = navGroups(can, signedIn, profile?.role);
+  const announcements = useAnnouncements(signedIn && !profile?.must_change_password ? profile?.badge : null);
+  // Crews can reopen the page while it is on; supervisors and admins always can (that is where they edit it).
+  const announcementLink = showing(announcements.page) || announcements.page?.can_edit;
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
   const { pathname, search } = useLocation();
   const navType = useNavigationType();
@@ -76,6 +80,9 @@ export default function AppShell() {
             )}
           </div>
           <div className="topbar-actions">
+            {signedIn && announcementLink && (
+              <NavLink to="/announcements" className="icon-btn" title="Announcements" aria-label="Announcements"><Megaphone size={19} aria-hidden /></NavLink>
+            )}
             <FeedbackButton />
             <button
               type="button"
@@ -137,7 +144,7 @@ export default function AppShell() {
             Supply records are unavailable until this app is connected to its database.
           </Notice>
         )}
-        <Outlet context={{ setHideEomTab }} />
+        <Outlet context={{ setHideEomTab, announcements }} />
       </main>
     </div>
   );

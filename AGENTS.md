@@ -4,6 +4,10 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 22 (owner idea: announcement page), LOCAL, NOT pushed; migration `20261222000400_v2_announcements.sql` applied to Docker 5175 ONLY (psql, no history entry), NOT live.** `/announcements` (`src/pages/Announcements.jsx`, `src/lib/announcements.js`): while it is ON and has something to show, everyone sees it right after signing in, then Continue goes to the page they were heading to (Rig check etc.). OFF or empty = sign-in works as before. Supervisors and admins (`walkthrough.write`) press Edit page: page On/Off, "Units and vehicles" On/Off (current unit per active vehicle from VPM, kept current by rig checks, nothing typed twice), and add / edit / turn on or off / delete announcements. Megaphone button in the top bar reopens it (crews only while it is showing; supervisors and admins always). Starts OFF and empty. Two locked tables (`announcements`, `announcement_settings`), functions only, changes kept in config_changes. If the function is missing or there is no signal, sign-in carries on after at most 5 seconds. 400 tests, lint, build OK; checked on 5175 (desktop, 375px, 320px) with two throwaway people, deleted after, all 38 earlier tables identical.
+- **Go live:** apply 0400 to `restock-v2` together with 0200, before the push (steps below, owner yes needed).
+- **Next:** owner tries it on 5175 signed in: megaphone > Edit page. Not built: an automatic end date (announcements stay on until someone turns them off).
+
 **Claude, Dec 22 (save):** nothing half-done. Live still = `3f408fe` + migrations through `20261222000100`. Local only, NOT pushed: official sign-in, crew entry lock (`44aa69a`), top bar with name, role and badge on the left (`b352317`, `d66348a`); migrations 0200 and 0300 on Docker 5175 only. Test copy is running and holds the owner's entries; no throwaway people left. **Next:** owner looks at the top bar and logs one supply signed in on 5175, then Codex finishes the roster import, then go live (steps below, owner yes needed).
 
 **Claude, Dec 22 (owner "Build it": crew entries tied to the signed-in account), LOCAL, NOT pushed; migration `20261222000300_v2_crew_signed_in.sql` applied to Docker 5175 ONLY (psql, no history entry; all 38 tables identical before and after), NOT live.** Supplies, bottle numbers, rig checks and EOM checks need a sign-in and save only under that person's own badge, checked in the database (`_crew_badge`): signed out, someone else's badge (admins too), off the roster or turned off = refused. The function bodies moved unchanged to `_submit_usage`, `_crew_bottle_numbers`, `_submit_rig_check`, `_rig_check_conflicts`, `_submit_eom_check`: **change those from now on**, not the public wrappers. `crew_badge_ready` is gone (signed-out callers could add roster rows). Screens: no badge step any more; who you are shows only in the top bar: logo, Stay at Par, initials, full name, role and badge number on the left; Feedback, theme and Sign out on the right (owner; on a phone the logo stands for the brand so the name fits); a half-filled rig check stays on the device only for the person who started it; feedback uses the signed-in badge. 394 tests, lint, build OK; checked on 5175 (desktop + 375px) with two throwaway people, deleted after, data = baseline.
@@ -382,6 +386,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 22, 2026 (local, not pushed): announcement page after sign-in, turned on/off and edited by supervisors and admins, with an optional unit and vehicle list (migration 20261222000400 on Docker only).
 
 - Dec 22, 2026 (local, not pushed): name and role moved next to Stay at Par in the top bar; no second name or sign-out inside crew pages.
 
