@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 save. Live release 3f408fe complete. Claude handoff updated in 7d66ebb. Nothing unfinished. Wait for Mathis to choose the next task. Preserve existing Docker experiments.
+
 [Codex] Dec 22 LIVE · 3f408fe + 20261222000100 deployed and verified. All four count conflict fixes complete. No pending deploy. See CLAUDE-HANDOFF.md first.
 
 [Codex] Dec 22 LIVE · 57c7c7e deployed, migrations 2300 and 2400 applied. All 37 live data checks unchanged. No pending deploy or unfinished work. Wait for Mathis’s next request. See the release summary in CLAUDE-HANDOFF.md. Older pending-release notes below superseded.
@@ -364,6 +366,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 22 · Supervisor counts, saved drafts, Back up to PAR and FTO reports check for conflicting stock changes. Stale approval and restock controls replaced. Docker retest and 380 automated tests passed. Migration 20261222000100 applied. All 37 data checks matched on both live and Docker.
 
 - [Codex] Dec 22 LIVE · Published b103beb and 57c7c7e together on rebuild-v2. Both migrations recorded. Verified public pages and read RPCs on app.stayatpar.com. All 37 live data checks matched. No test submissions on live. Local handoff updated.
 
