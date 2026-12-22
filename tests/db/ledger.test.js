@@ -1,6 +1,6 @@
 // Ledger maths, PAR, and EMT submission rules, against the real SQL (TEST-PLAN.md §1).
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, sup, admin, emt;
 let nextItem = 0;
@@ -15,7 +15,7 @@ const lines = (arr) => JSON.stringify(arr);
 const walk = (loc, arr, confirm = true) => call(db, sup, 'record_walkthrough', [loc, lines(arr), confirm, sid('w'), null]);
 const transfer = (from, to, arr) => call(db, sup, 'record_transfer', [from, to, lines(arr), sid('t'), null]);
 const usage = (badge, loc, arr, extra = {}) =>
-  call(db, ANON, 'submit_usage', [badge, loc, lines(arr), extra.id ?? sid('u'), extra.device ?? null, extra.earlier ?? false]);
+  call(db, CREW, 'submit_usage', [badge, loc, lines(arr), extra.id ?? sid('u'), extra.device ?? null, extra.earlier ?? false]);
 
 beforeAll(async () => {
   db = await freshDb();

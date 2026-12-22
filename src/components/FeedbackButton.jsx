@@ -3,12 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { MessageSquareWarning } from 'lucide-react';
 import { Modal, Notice } from './ui.jsx';
 import { rpc } from '../lib/supabase.js';
-import { deviceInfo, deviceLabel, readLocal } from '../lib/device.js';
+import { useAuth } from '../auth/context.js';
+import { deviceInfo, deviceLabel } from '../lib/device.js';
 
 const useNetlifyForms = import.meta.env.PROD && import.meta.env.VITE_FEEDBACK_BACKEND === 'netlify';
 
 // "Report a problem / suggest an improvement" — in the header on every screen.
 export default function FeedbackButton() {
+  const { profile } = useAuth();
   const location = useLocation();
   const feedbackHintId = useId();
   const [open, setOpen] = useState(false);
@@ -45,7 +47,7 @@ export default function FeedbackButton() {
         p_category: category,
         p_page: location.pathname,
         p_device_info: deviceInfo(),
-        p_badge: readLocal('restock.badge', null),
+        p_badge: profile?.badge ?? null,
         p_device_label: deviceLabel(),
       });
       setMessage('');

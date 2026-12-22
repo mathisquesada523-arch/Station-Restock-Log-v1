@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, CircleCheck, ClipboardCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
-import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
   damageLocations, medications, oxygenAlert, NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
-import { crewBadgeReady } from '../../lib/crewBadge.js';
+import CrewMe from '../../components/CrewMe.jsx';
 
 const DRAFT = 'restock.rig.draft';
 
@@ -90,14 +89,11 @@ function Num({ k, a, set }) {
 
 export default function RigCheck() {
   const { profile } = useAuth();
+  const badge = profile.badge;
   const data = useAsync(() => rpc('rig_check_form'), 'rig-form');
-  const [badge, setBadge] = useState(() => {
-    const saved = readLocal('restock.badge', '');
-    return isValidBadge(saved) ? saved : '';
-  });
-  const [badgeDraft, setBadgeDraft] = useState('');
-  const [editingBadge, setEditingBadge] = useState(false);
-  const draft = readLocal(DRAFT, null);
+  // A half-filled check is kept on the device, but only for the person who started it.
+  const saved = readLocal(DRAFT, null);
+  const draft = saved?.badge === badge ? saved : null;
   const [vehicleId, setVehicleId] = useState(draft?.vehicleId || '');
   const [unit, setUnit] = useState(draft?.unit || '');
   const [a, setA] = useState(draft?.answers || {});
@@ -111,41 +107,8 @@ export default function RigCheck() {
   const [done, setDone] = useState(null);
 
   useEffect(() => {
-    if (!done) writeLocal(DRAFT, { vehicleId, unit, answers: a, subId });
-  }, [vehicleId, unit, a, subId, done]);
-
-  const effectiveBadge = badge || (isValidBadge(profile?.badge) ? profile.badge : '');
-
-  if (!effectiveBadge || editingBadge) {
-    const save = (e) => {
-      e.preventDefault();
-      if (!isValidBadge(badgeDraft)) return;
-      setBadge(badgeDraft);
-      writeLocal('restock.badge', badgeDraft);
-      setEditingBadge(false);
-      setBadgeDraft('');
-    };
-    return (
-      <form className="stack narrow card badge-cover" onSubmit={save}>
-        <div className="cover-head">
-          <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
-          <h1>Rig check</h1>
-          <p>Check your vehicle and unit at the start of every shift.</p>
-        </div>
-        <div className="cover-body">
-          <label className="field">
-            <span>Badge number <span className="muted small">(5 digits)</span></span>
-            <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
-              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} />
-          </label>
-          <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
-            Continue <ChevronRight size={20} aria-hidden />
-          </button>
-          {effectiveBadge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {effectiveBadge}</button>}
-        </div>
-      </form>
-    );
-  }
+    if (!done) writeLocal(DRAFT, { badge, vehicleId, unit, answers: a, subId });
+  }, [badge, vehicleId, unit, a, subId, done]);
 
   if (!data.data && data.loading) return <Loading label="Loading vehicles…" />;
   if (!data.data) return <Notice kind="error" title="Could not load">{data.error}</Notice>;
@@ -165,7 +128,7 @@ export default function RigCheck() {
       <div className="stack narrow">
         <div className="card stack">
           <h1 className="rig-done"><CircleCheck size={26} aria-hidden /> Rig check saved</h1>
-          <p>{done.vehicle} · {done.unit} · badge {effectiveBadge}</p>
+          <p>{done.vehicle} · {done.unit} · badge {badge}</p>
           {done.duplicate ? <p>This check was already saved. Review the original submission for flags.</p> : <>
             <p className="muted">{done.reading ? 'Mileage and engine hours were sent to VPM.' : 'Readings were kept on the check; a supervisor will look at them.'}</p>
             {done.problems.some(p => p.startsWith('Glucometer control ')) &&
@@ -192,9 +155,8 @@ export default function RigCheck() {
     setBusy(true); setError(null);
     try {
       const switchWhy = r === 'switch' ? (why === 'Other' ? 'Other: ' + other.trim() : why) : null;
-      await crewBadgeReady(effectiveBadge);
       const res = await rpc('submit_rig_check', {
-        p_badge: effectiveBadge, p_vehicle_id: vehicle.id, p_unit: unit, p_answers: rigPayload(vehicle, a),
+        p_badge: badge, p_vehicle_id: vehicle.id, p_unit: unit, p_answers: rigPayload(vehicle, a),
         p_reason: r, p_switch_reason: switchWhy, p_client_submission_id: subId, p_device_label: deviceLabel(),
       });
       writeLocal(DRAFT, null);
@@ -222,8 +184,7 @@ export default function RigCheck() {
     setBusy(true); setError(null);
     let found;
     try {
-      await crewBadgeReady(effectiveBadge);
-      found = await rpc('rig_check_conflicts', { p_badge: effectiveBadge, p_vehicle_id: vehicle.id, p_unit: unit });
+      found = await rpc('rig_check_conflicts', { p_badge: badge, p_vehicle_id: vehicle.id, p_unit: unit });
     } catch (err) {
       setBusy(false);
       return setError(err.message);
@@ -242,10 +203,7 @@ export default function RigCheck() {
     <form className="stack narrow rig" onSubmit={submit} noValidate>
       <div className="who-bar">
         <span className="who-station">{vehicle ? vehicle.label + (unit ? ' · ' + unit : '') : 'Rig check'}</span>
-        <span className="who-me">
-          <span>Badge <strong className="who-badge">{effectiveBadge}</strong></span>
-          <button type="button" className="link-btn" onClick={() => setEditingBadge(true)}>Not you?</button>
-        </span>
+        <CrewMe />
       </div>
 
       <section className="card stack">

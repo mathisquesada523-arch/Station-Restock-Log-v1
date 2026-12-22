@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { CalendarCheck, ChevronRight, CircleCheck, ClipboardList, Plus, Search, X } from 'lucide-react';
+import { CalendarCheck, ChevronRight, CircleCheck, Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { bumpRecents, cartLines, clampQty, groupBy, loadRecents, matchesSearch, orderItems, saveRecents, supplyGroups } from '../../lib/usage.js';
 import { formatTime } from '../../lib/time.js';
 import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
-import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import { tankSize } from '../../lib/oxygen.js';
 import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
-import { crewBadgeReady } from '../../lib/crewBadge.js';
+import CrewMe from '../../components/CrewMe.jsx';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -27,16 +26,11 @@ export default function UsageLog() {
   const catalog = useAsync(loadCatalog, 'catalog');
   const data = catalog.data || cached;
 
-  const [badge, setBadge] = useState(() => {
-    const saved = readLocal('restock.badge', '');
-    return isValidBadge(saved) ? saved : '';
-  });
-  const [badgeDraft, setBadgeDraft] = useState('');
-  const [editingBadge, setEditingBadge] = useState(false);
   // A signed-in FTO starts at their home station; others at this device's last station.
   const { profile } = useAuth();
+  const badge = profile.badge;
   const [pickedId, setStationId] = useState(null);
-  const stationId = pickedId ?? profile?.home_location_id ?? readLocal('restock.station', null);
+  const stationId = pickedId ?? profile.home_location_id ?? readLocal('restock.station', null);
   const [pickingStation, setPickingStation] = useState(false);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
@@ -76,17 +70,6 @@ export default function UsageLog() {
     setCart((c) => ({ ...c, [id]: clampQty(q, HARD_MAX) }));
   };
 
-  const saveBadge = (e) => {
-    e.preventDefault();
-    const b = badgeDraft.trim();
-    if (!isValidBadge(b)) return;
-    touch();
-    setBadge(b);
-    writeLocal('restock.badge', b);
-    setEditingBadge(false);
-    setBadgeDraft('');
-  };
-
   const chooseStation = (id) => {
     touch();
     setStationId(id);
@@ -95,13 +78,12 @@ export default function UsageLog() {
   };
 
   const submit = async () => {
-    if (!badge || !station || lines.length === 0) return;
+    if (!station || lines.length === 0) return;
     const sid = submissionId || newSubmissionId();
     setSubmissionId(sid);
     setBusy(true);
     setError(null);
     try {
-      await crewBadgeReady(badge);
       const r = await rpc('submit_usage', {
         p_badge: badge,
         p_location_id: station.id,
@@ -132,34 +114,6 @@ export default function UsageLog() {
       setBusy(false);
     }
   };
-
-  if (editingBadge || !badge) {
-    return (
-      <form className="stack narrow card badge-cover" onSubmit={saveBadge}>
-        <div className="cover-head">
-          <span className="cover-icon" aria-hidden><ClipboardList size={24} /></span>
-          <h1>Log supplies</h1>
-          <p>Record what you took from a station. About 30 seconds.</p>
-          <div className="cover-steps" aria-hidden>
-            <span className="now"><b>1</b>Badge</span>
-            <span><b>2</b>Station</span>
-            <span><b>3</b>Items</span>
-          </div>
-        </div>
-        <div className="cover-body">
-          <label className="field">
-            <span>Badge number <span className="muted small">(5 digits)</span></span>
-            <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
-              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} />
-          </label>
-          <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
-            Continue <ChevronRight size={20} aria-hidden />
-          </button>
-          {badge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {badge}</button>}
-        </div>
-      </form>
-    );
-  }
 
   if (!data && catalog.loading) return <Loading label="Loading stations and items…" />;
   if (!data && catalog.error) {
@@ -209,7 +163,7 @@ export default function UsageLog() {
     const byRegion = groupBy(stations, (s) => s.region_name || 'Other');
     return (
       <div className="stack-lg">
-        <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
+        <WhoBar>
           <HideEomTab />
           <Link to="/eom" className="who-eom">
             <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
@@ -222,7 +176,6 @@ export default function UsageLog() {
         </WhoBar>
         <div className="page-header">
           <div>
-            {!profile && <span className="page-eyebrow">Step 2 of 3</span>}
             <h1>Which station?</h1>
             <p className="muted">Pick the station you took supplies from.</p>
           </div>
@@ -233,7 +186,7 @@ export default function UsageLog() {
             <div className="station-grid">
               {[...list].sort((a, b) => (a.type === 'main' ? 0 : 1) - (b.type === 'main' ? 0 : 1)).map((s) => (
                 <button key={s.id} type="button" className={s.id === stationId ? 'station-btn on' : 'station-btn'} onClick={() => chooseStation(s.id)}>
-                  <span className="small">{s.id === profile?.home_location_id ? 'Home' : s.type === 'main' ? 'Main' : 'Sub'}</span>
+                  <span className="small">{s.id === profile.home_location_id ? 'Home' : s.type === 'main' ? 'Main' : 'Sub'}</span>
                   {s.station_number ?? s.name}
                 </button>
               ))}
@@ -252,7 +205,7 @@ export default function UsageLog() {
 
   return (
     <div className="usage stack">
-      <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
+      <WhoBar>
         <button type="button" className="who-station" onClick={() => setPickingStation(true)}>
           <strong>{station.name}</strong> <span className="who-change">Change</span>
         </button>
@@ -323,14 +276,11 @@ export default function UsageLog() {
   );
 }
 
-function WhoBar({ badge, onChange, children }) {
+function WhoBar({ children }) {
   return (
     <div className="who-bar">
       {children}
-      <span className="who-me">
-        <span>Badge <strong className="who-badge">{badge}</strong></span>
-        <button type="button" className="link-btn" onClick={onChange}>Not you?</button>
-      </span>
+      <CrewMe />
     </div>
   );
 }

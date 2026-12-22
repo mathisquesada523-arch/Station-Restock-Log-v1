@@ -52,12 +52,24 @@ export async function makeUser(db, { badge, name = badge, role = 'emt', email = 
 }
 
 export const ANON = { role: 'anon', uid: null };
+// For the crew functions: signed in as whoever has the badge in the first argument
+// (someone not on the roster is signed in with an account that belongs to nobody).
+export const CREW = { role: 'authenticated', crew: true };
+
+async function crewUid(db, badge) {
+  const person = (await db.query('select id, auth_user_id from public.app_users where badge = $1', [String(badge ?? '').trim()])).rows[0];
+  if (person?.auth_user_id) return person.auth_user_id;
+  const uid = (await db.query('insert into auth.users default values returning id')).rows[0].id;
+  if (person) await db.query('update public.app_users set auth_user_id = $1 where id = $2', [uid, person.id]);
+  return uid;
+}
 
 // Runs fn inside a transaction as the given API role. Never throws: returns { ok, rows, error }.
 export async function as(db, who, sql, params = []) {
   try {
+    const uid = who.crew ? await crewUid(db, params[0]) : who.uid;
     const rows = await db.transaction(async (tx) => {
-      await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [who.uid ?? '']);
+      await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [uid ?? '']);
       await tx.exec(`set local role ${who.role}`);
       const result = await tx.query(sql, params);
       return result.rows;

@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, CircleCheck, ClipboardCheck, Plus, X } from 'lucide-react';
+import { ChevronRight, CircleCheck, Plus, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
-import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
   INTERIOR_LIST, KIT_DATES, PIECE, PIECES, SECTIONS, VEHICLE_DATES, currentShiftPiece, datesPayload,
   expiryTone, parseMonthText, toMonthInput, unansweredDates,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
-import { crewBadgeReady } from '../../lib/crewBadge.js';
+import CrewMe from '../../components/CrewMe.jsx';
 
 const PAIR_KEY = 'restock.eom.pair';
 const NONE = 'none';
@@ -29,12 +28,6 @@ async function load() {
 export default function EomCheck() {
   const { profile, can } = useAuth();
   const data = useAsync(load, 'eom-check');
-  const [badge, setBadge] = useState(() => {
-    const saved = readLocal('restock.badge', '');
-    return isValidBadge(saved) ? saved : '';
-  });
-  const [badgeDraft, setBadgeDraft] = useState('');
-  const [editingBadge, setEditingBadge] = useState(false);
   // Read fresh each time so "Check another" sees the pairing just saved.
   const pair = readLocal(PAIR_KEY, {});
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
@@ -53,48 +46,11 @@ export default function EomCheck() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const effectiveBadge = badge || (isValidBadge(profile?.badge) ? profile.badge : '');
   const d = data.data;
   const vehicles = useMemo(() => (d?.board.vehicles || []).filter((v) => v.active), [d]);
   const kits = useMemo(() => (d?.board.kits || []).filter((k) => k.active), [d]);
   const vehicle = vehicles.find((v) => v.id === vehicleId) || null;
   const kit = kits.find((k) => k.id === kitId) || null;
-
-  if (!effectiveBadge || editingBadge) {
-    const save = (e) => {
-      e.preventDefault();
-      if (!isValidBadge(badgeDraft)) return;
-      setBadge(badgeDraft);
-      writeLocal('restock.badge', badgeDraft);
-      setEditingBadge(false);
-      setBadgeDraft('');
-    };
-    return (
-      <form className="stack narrow card badge-cover" onSubmit={save}>
-        <div className="cover-head">
-          <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
-          <h1>EOM check</h1>
-          <p>Check a vehicle or unitized items for expired and missing items.</p>
-          <div className="cover-steps" aria-hidden>
-            <span className="now"><b>1</b>Badge</span>
-            <span><b>2</b>Vehicle + unitized items</span>
-            <span><b>3</b>Check</span>
-          </div>
-        </div>
-        <div className="cover-body">
-          <label className="field">
-            <span>Badge number <span className="muted small">(5 digits)</span></span>
-            <input className="input-xl" inputMode="numeric" autoComplete="off" maxLength={5} autoFocus
-              value={badgeDraft} onChange={(e) => setBadgeDraft(cleanBadge(e.target.value))} />
-          </label>
-          <button className="btn btn-primary btn-xl" disabled={!isValidBadge(badgeDraft)}>
-            Continue <ChevronRight size={20} aria-hidden />
-          </button>
-          {effectiveBadge && <button type="button" className="btn" onClick={() => setEditingBadge(false)}>Keep {effectiveBadge}</button>}
-        </div>
-      </form>
-    );
-  }
 
   if (!d && data.loading) return <Loading label="Loading vehicles and kits…" />;
   if (!d) return <Notice kind="error" title="Could not load">{data.error}</Notice>;
@@ -118,10 +74,7 @@ export default function EomCheck() {
         {(vehicle || vehicleId === NONE) && (kit || kitId === NONE) ? ' · ' : ''}
         {kit ? kit.label : kitId === NONE ? 'No kit' : ''}
       </span>
-      <span className="who-me">
-        <span>Badge <strong className="who-badge">{effectiveBadge}</strong></span>
-        <button type="button" className="link-btn" onClick={() => setEditingBadge(true)}>Not you?</button>
-      </span>
+      <CrewMe />
     </div>
   );
 
@@ -429,14 +382,13 @@ export default function EomCheck() {
     const pieceDates = (pk) => datesPayload(pieceDefs(pk), dateValues);
     const nextIds = { ...ids };
     try {
-      await crewBadgeReady(effectiveBadge);
       let first = true;
       for (const pk of pieces) {
         if (sent[pk]) { first = false; continue; }
         nextIds[pk] = nextIds[pk] || newSubmissionId();
         setIds({ ...nextIds });
         const r = await rpc('submit_eom_check', {
-          p_badge: effectiveBadge,
+          p_badge: profile.badge,
           p_piece: pk,
           p_vehicle_id: vehicle?.id ?? null,
           p_kit_id: kit?.id ?? null,

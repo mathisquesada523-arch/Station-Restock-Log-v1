@@ -1,7 +1,7 @@
 // Access matrix (RLS-MATRIX.md): try every cell as anon and as each role, print a grid.
 // A cell PASSES when what happened matches what the matrix says should happen.
 import { beforeAll, expect, test } from 'vitest';
-import { ANON, as, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, freshDb, ids, makeUser, sid } from './harness.js';
 
 const ROLES = ['anon', 'fto', 'supervisor', 'admin', 'director'];
 let db, L, who;
@@ -46,7 +46,8 @@ const CHECKS = [
   ['items: edit', `update public.items set pack_note = 'edited' where id = $1 returning id`, (l) => [l.items[1].id], okRows(), ['admin']],
   ['par_overrides: set', 'insert into public.par_overrides (location_id, item_id, par) values ($1, $2, 7) on conflict (location_id, item_id) do update set par = 7 returning par', (l) => [l.station[12], l.items[2].id], okRows(), ['admin']],
   ['role_permissions: grant', `insert into public.role_permissions (role, permission) values ('fto', 'test.perm') on conflict do nothing`, () => [], okCall, ['admin']],
-  ['submit_usage() with a valid badge', 'select public.submit_usage($1, $2, $3, $4)', (l) => ['70044', l.station[32], JSON.stringify([{ item_id: l.items[3].id, qty: 1 }]), sid('rls')], okValue, ROLES],
+  ['submit_usage() under your own badge', `select public.submit_usage(public.my_profile() ->> 'badge', $1, $2, $3)`, (l) => [l.station[32], JSON.stringify([{ item_id: l.items[3].id, qty: 1 }]), sid('rls')], okValue, ['fto', 'supervisor', 'admin', 'director']],
+  ['submit_usage() under someone else\'s badge', 'select public.submit_usage($1, $2, $3, $4)', (l) => ['70044', l.station[32], JSON.stringify([{ item_id: l.items[3].id, qty: 1 }]), sid('rls')], okValue, []],
   ['submit_feedback()', `select public.submit_feedback('Button is small', 'idea', '/log')`, () => [], okValue, ROLES],
   ['record_walkthrough()', 'select public.record_walkthrough($1, $2, true, $3)', (l) => [l.station[32], JSON.stringify([{ item_id: l.items[4].id, count: 5 }]), sid('rls')], okValue, ['supervisor', 'admin']],
   ['record_transfer()', 'select public.record_transfer($1, $2, $3, $4)', (l) => [l.station[31], l.station[32], JSON.stringify([{ item_id: l.items[4].id, qty: 1 }]), sid('rls')], okValue, ['supervisor', 'admin']],
@@ -71,7 +72,7 @@ beforeAll(async () => {
   // Make sure every table has rows to (not) see.
   const sup = who.supervisor;
   await as(db, sup, 'select public.record_walkthrough($1, $2, true)', [L.station[32], JSON.stringify([{ item_id: L.items[0].id, count: 9, need: 4 }])]);
-  await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[32], JSON.stringify([{ item_id: L.items[0].id, qty: 1 }]), sid('seed')]);
+  await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[32], JSON.stringify([{ item_id: L.items[0].id, qty: 1 }]), sid('seed')]);
   await as(db, ANON, `select public.submit_feedback('Seed feedback')`);
   await db.query('insert into public.par_overrides (location_id, item_id, par) values ($1, $2, 5)', [L.station[32], L.items[0].id]);
   await db.query('update public.app_settings set max_submissions_per_badge_per_hour = 1000, max_submissions_per_device_per_hour = 1000');

@@ -1,6 +1,6 @@
 // "Freehold only" items: kept and counted only at the hub, hidden from crews and stations.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup, jumpBag, gloves;
 const j = (v) => JSON.stringify(v);
@@ -36,7 +36,7 @@ describe('Freehold only items', () => {
   });
 
   test('crews cannot log a Freehold-only item, but the hub can count it', async () => {
-    const u = await call(db, ANON, 'submit_usage', ['70300', L.station[12], j([{ item_id: jumpBag, qty: 1 }]), sid('u'), null, false]);
+    const u = await call(db, CREW, 'submit_usage', ['70300', L.station[12], j([{ item_id: jumpBag, qty: 1 }]), sid('u'), null, false]);
     expect(u.ok).toBe(false);
     const w = await call(db, sup, 'record_walkthrough', [L.hub, j([{ item_id: jumpBag, count: 12 }]), true, sid(), null]);
     expect(w.ok, w.error).toBe(true);

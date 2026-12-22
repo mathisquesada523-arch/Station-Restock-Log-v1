@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { env } from 'node:process';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup1, sup2, fto32, director;
 const emts = [];
@@ -36,7 +36,7 @@ const needsRows = async (who = sup1) => {
   if (!r.ok) throw new Error(r.error);
   return r.rows;
 };
-const use = (badge, loc, lines, opts = {}) => call(db, ANON, 'submit_usage', [
+const use = (badge, loc, lines, opts = {}) => call(db, CREW, 'submit_usage', [
   badge, loc, j(lines.map(([n, qty]) => ({ item_id: item[n], qty }))), opts.sid ?? sid('u'), opts.device ?? null, opts.earlier ?? false]);
 const walk = (who, loc, lines, confirm = false, csid = null) => call(db, who, 'record_walkthrough', [
   loc, j(lines.map(([n, v]) => ({ item_id: item[n], ...v }))), confirm, csid, null]);
@@ -186,7 +186,7 @@ describe('3. Busy shift: 30 EMTs logging usage', () => {
 
   test('same item tapped twice in a cart is combined', async () => {
     const before = (await stock(sup1, L.station[23])).Glucose.on_hand;
-    const r = await call(db, ANON, 'submit_usage', ['70301', L.station[23], j([{ item_id: item.Glucose, qty: 1 }, { item_id: item.Glucose, qty: 2 }]), sid(), null, false]);
+    const r = await call(db, CREW, 'submit_usage', ['70301', L.station[23], j([{ item_id: item.Glucose, qty: 1 }, { item_id: item.Glucose, qty: 2 }]), sid(), null, false]);
     expect(r.value.lines).toBe(1);
     expect((await stock(sup1, L.station[23])).Glucose.on_hand).toBe(before - 3);
   });
@@ -198,7 +198,7 @@ describe('3. Busy shift: 30 EMTs logging usage', () => {
       ['hub as station', () => use('70302', L.hub, [['Aspirin', 1]])],
       ['quantity 0', () => use('70302', L.station[12], [['Aspirin', 0]])],
       ['quantity 101', () => use('70302', L.station[12], [['Aspirin', 101]])],
-      ['empty cart', () => call(db, ANON, 'submit_usage', ['70302', L.station[12], '[]', sid(), null, false])],
+      ['empty cart', () => call(db, CREW, 'submit_usage', ['70302', L.station[12], '[]', sid(), null, false])],
     ];
     for (const [label, fn] of cases) {
       const r = await fn();

@@ -1,7 +1,7 @@
 import { checkDates } from './eom-fixture.js';
 // Admin "Delete for good" on Activity: a whole saved entry goes, with its reversals and requests.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup, item;
 const j = (v) => JSON.stringify(v);
@@ -77,8 +77,8 @@ describe('admin delete entry', () => {
     expect((await call(db, sup, 'mark_oxygen_bottles', [L.station[21], j([{ number: 'D201', status: 'full' }]), null])).ok).toBe(true);
     const before201 = await bottle('D0201');
     const s = sid('crew');
-    expect((await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[21], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
-    const c = await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '201', empty: '202' }])]);
+    expect((await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[21], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
+    const c = await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '201', empty: '202' }])]);
     expect(c.ok, c.error).toBe(true);
     expect((await bottle('D0201')).status).toBe('truck');
     const b = await lastBatch('usage');
@@ -94,8 +94,8 @@ describe('admin delete entry', () => {
   test('a bottle moved again later stays where it is; only the link goes', async () => {
     const dTank = (await db.query(`select id from public.items where name = '(D) Portable Tank'`)).rows[0].id;
     const s = sid('crew');
-    expect((await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[22], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
-    expect((await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '210' }])])).ok).toBe(true);
+    expect((await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70360', L.station[22], j([{ item_id: dTank, qty: 1 }]), s])).ok).toBe(true);
+    expect((await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3)', ['70360', s, j([{ size: 'D', full: '210' }])])).ok).toBe(true);
     const b = await lastBatch('usage');
     expect((await call(db, sup, 'mark_oxygen_bottles', [L.station[23], j([{ number: 'D210', status: 'empty' }]), null])).ok).toBe(true);
     const r = await call(db, admin, 'admin_delete_entry', [b, 'Test entry']);
@@ -112,7 +112,7 @@ describe('admin delete entry', () => {
     const v = board.vehicles.find((x) => x.label === 'SO-60').id;
     const it = L.items[3];
     const before = await onHand(L.station[31], it.id);
-    const e = await call(db, ANON, 'submit_eom_check', ['70361', 'driver_int', v, null,
+    const e = await call(db, CREW, 'submit_eom_check', ['70361', 'driver_int', v, null,
       j([{ key: 'main', ok: false }]), j([{ item: it.name, item_id: it.id, replaced: true, from_location_id: L.station[31] }]),
       j(checkDates('driver_int', v)), null, sid('eom'), null]);
     expect(e.ok, e.error).toBe(true);
@@ -136,9 +136,9 @@ test('void restores crew bottles without overwriting a later move, then admin de
   await makeUser(db, { badge:'70369', role:'emt', signIn:false });
   const tank = (await db.query("select id from items where name='(D) Portable Tank'")).rows[0].id;
   const key = sid('crew');
-  const log = await as(db, ANON, 'select public.submit_usage($1,$2,$3,$4) r', ['70369',L.station[21],j([{item_id:tank,qty:1}]),key]);
+  const log = await as(db, CREW, 'select public.submit_usage($1,$2,$3,$4) r', ['70369',L.station[21],j([{item_id:tank,qty:1}]),key]);
   const batch = log.rows[0].r.batch_id;
-  await as(db, ANON, 'select public.crew_bottle_numbers($1,$2,$3)', ['70369',key,j([{size:'D',full:'215',empty:'216'}])]);
+  await as(db, CREW, 'select public.crew_bottle_numbers($1,$2,$3)', ['70369',key,j([{size:'D',full:'215',empty:'216'}])]);
   await call(db, sup, 'mark_oxygen_bottles', [L.station[23],j([{number:'D216',status:'full'}]),null]);
   const event = (await db.query("select id from stock_events where batch_id=$1 and event_type='usage'", [batch])).rows[0];
   const undo = await call(db,sup,'void_event',[event.id,'wrong bottle']);

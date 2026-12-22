@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './context.js';
 import { friendlyError, supabase } from '../lib/supabase.js';
-import { writeLocal } from '../lib/device.js';
 
 // Roles and permissions come from the database (my_profile → app_users + role_permissions),
 // never from editable auth metadata. The UI uses them only to show the right screens;
@@ -68,7 +67,6 @@ export default function AuthProvider({ children }) {
     }
     if (data?.need_new_password) return { needNewPassword: true };
     if (!data?.email) throw new Error('Could not sign in. Try again.');
-    writeLocal('restock.badge', data.badge); // crew forms start on this person's badge
     const { error: inErr } = await supabase.auth.signInWithPassword({ email: data.email, password: newPassword ?? password });
     if (inErr) throw new Error(friendlyError(inErr));
     return { needNewPassword: false };

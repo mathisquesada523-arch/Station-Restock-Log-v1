@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'vitest';
-import { ANON, call, freshDb, makeUser, sid } from './harness.js';
+import { CREW, ANON, call, freshDb, makeUser, sid } from './harness.js';
 
 let db, admin, sup, emt, emt2, fto, vehicles, units;
 const good = {
@@ -8,7 +8,7 @@ const good = {
   o2_main: 2000, o2_jump: 1800, o2_stretcher: 1900, spares: true, meds: true, cabinet: true,
 };
 const send = (badge, vehicle, unit, answers = good, reason = null, why = null, id = sid('rig')) =>
-  call(db, ANON, 'submit_rig_check', [badge, vehicle, unit, JSON.stringify(answers), reason, why, id, 'test device']);
+  call(db, CREW, 'submit_rig_check', [badge, vehicle, unit, JSON.stringify(answers), reason, why, id, 'test device']);
 const vid = (label) => vehicles.find((v) => v.label === label).id;
 const info = async (label) => (await db.query(`select p.info from public.vpm_profiles p join public.eom_vehicles v on v.id = p.vehicle where v.label = $1`, [label])).rows[0]?.info;
 const events = async (label, kind) => (await db.query(`select e.* from public.vpm_events e join public.eom_vehicles v on v.id = e.vehicle
@@ -38,11 +38,11 @@ test('crew rig check saves, sets the current unit and sends the reading to VPM',
   expect(Number(reading.details.miles)).toBe(20000);
   expect(reading.details.source).toBe('Rig check');
   // Retry with the same submission id is not saved twice.
-  const again = await call(db, ANON, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), null, null, 'same-id-123', null]);
-  const twice = await call(db, ANON, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), 'early', null, 'same-id-123', null]);
+  const again = await call(db, CREW, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), null, null, 'same-id-123', null]);
+  const twice = await call(db, CREW, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), 'early', null, 'same-id-123', null]);
   expect(again.ok, again.error).toBe(false); // already checked this shift, no reason
   expect(twice.ok, twice.error).toBe(true);
-  const thrice = await call(db, ANON, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), 'early', null, 'same-id-123', null]);
+  const thrice = await call(db, CREW, 'submit_rig_check', [emt.badge, vid('SO-50'), units[0], JSON.stringify(good), 'early', null, 'same-id-123', null]);
   expect(thrice.value.duplicate).toBe(true);
 });
 
@@ -109,7 +109,7 @@ test('a unit moves to the new vehicle and off the old one; switching needs a rea
   const crew = await makeUser(db, { role: 'emt', badge: '72030', signIn: false });
   expect((await send(crew.badge, vid('SO-60'), units[10])).ok).toBe(true);
   expect((await info('SO-60')).transfer.unit).toBe(units[10]);
-  const conflicts = await call(db, ANON, 'rig_check_conflicts', [crew.badge, vid('SO-61'), units[10]]);
+  const conflicts = await call(db, CREW, 'rig_check_conflicts', [crew.badge, vid('SO-61'), units[10]]);
   expect(conflicts.value[0]).toMatchObject({ vehicle: 'SO-60', unit: units[10], same: 'unit' });
   expect((await send(crew.badge, vid('SO-61'), units[10], good, 'switch')).ok).toBe(false);
   const r = await send(crew.badge, vid('SO-61'), units[10], good, 'switch', 'Broke down');

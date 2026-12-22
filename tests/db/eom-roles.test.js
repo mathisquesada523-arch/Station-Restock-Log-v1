@@ -2,7 +2,7 @@ import { checkDates } from './eom-fixture.js';
 // EOM by role (owner, Dec 19, 2026): EMT (badge only, no sign-in), FTO, Supervisor, Director, Admin.
 // Complements eom.test.js with the edge cases each role can hit.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, emtBadge, fto, sup, director, admin, board;
 const j = (v) => JSON.stringify(v);
@@ -33,9 +33,9 @@ beforeAll(async () => {
 
 describe('EMT (badge, no sign-in)', () => {
   test('every piece can be sent for an active vehicle or kit', async () => {
-    for (const p of ['oxygen_bag', 'jump_bag']) expect((await send(ANON, p, null, kit('MS111'))).error).toBeUndefined();
+    for (const p of ['oxygen_bag', 'jump_bag']) expect((await send(CREW, p, null, kit('MS111'))).error).toBeUndefined();
     for (const p of ['driver_ext', 'driver_int', 'passenger_ext', 'passenger_int']) {
-      expect((await send(ANON, p, vehicle('SO-50'), null)).error).toBeUndefined();
+      expect((await send(CREW, p, vehicle('SO-50'), null)).error).toBeUndefined();
     }
     const b = await loadBoard();
     expect(b.checks.filter((c) => c.vehicle_id === vehicle('SO-50'))).toHaveLength(4);
@@ -50,7 +50,7 @@ describe('EMT (badge, no sign-in)', () => {
         'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3']
         .map((key) => ({ key, month: '2027-02' })),
     ];
-    const r = await send(ANON, 'jump_bag', vehicle('SO-51'), kit('MS121'), { dates });
+    const r = await send(CREW, 'jump_bag', vehicle('SO-51'), kit('MS121'), { dates });
     expect(r.error).toBeUndefined();
     expect(r.value.dates).toBe(17);
     const b = await loadBoard();
@@ -60,13 +60,13 @@ describe('EMT (badge, no sign-in)', () => {
   });
 
   test('badge with spaces is trimmed; inactive or unknown badge is refused', async () => {
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS122'), { badge: '  70200 ' })).error).toBeUndefined();
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS122'), { badge: '70201' })).error).toMatch(/not on the active roster/);
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS122'), { badge: '' })).error).toMatch(/not on the active roster/);
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS122'), { badge: '  70200 ' })).error).toBeUndefined();
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS122'), { badge: '70201' })).error).toMatch(/not on the active roster/);
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS122'), { badge: '' })).error).toMatch(/not on the active roster/);
   });
 
   test('names, notes, sections and who resolved stay hidden from the public board', async () => {
-    await send(ANON, 'driver_int', vehicle('SO-52'), null, {
+    await send(CREW, 'driver_int', vehicle('SO-52'), null, {
       note: 'private note', sections: j([{ key: 'interior', ok: false }]),
       findings: [{ item: 'Epi Pen', needs_supervisor: true }],
     });
@@ -99,7 +99,7 @@ describe('EMT (badge, no sign-in)', () => {
       // First line is fine and takes stock; the second is bad: the first must roll back too.
       [{ item: item.name, item_id: item.id, replaced: true, from_location_id: L.station[21] }, { item: 'Tape', exp: '2027-13' }],
     ]) {
-      expect((await send(ANON, 'driver_int', vehicle('SO-53'), null, { findings })).error).toBeDefined();
+      expect((await send(CREW, 'driver_int', vehicle('SO-53'), null, { findings })).error).toBeDefined();
     }
     expect(await usageAt(L.station[21])).toBe(before);
     expect((await loadBoard()).checks.length).toBe(checksBefore);
@@ -108,7 +108,7 @@ describe('EMT (badge, no sign-in)', () => {
   test('"Needs a supervisor" wins over "Replaced": no stock taken', async () => {
     const item = L.items[2];
     const before = await usageAt(L.station[22]);
-    const r = await send(ANON, 'driver_int', vehicle('SO-54'), null, {
+    const r = await send(CREW, 'driver_int', vehicle('SO-54'), null, {
       findings: [{ item: item.name, item_id: item.id, replaced: true, from_location_id: L.station[22], needs_supervisor: true }],
     });
     expect(r.value).toMatchObject({ findings: 1, used: 0 });
@@ -119,7 +119,7 @@ describe('EMT (badge, no sign-in)', () => {
 
   test('replaced with a typed name (not from Supplies) is noted but takes no stock', async () => {
     const before = await usageAt(L.station[22]);
-    const r = await send(ANON, 'driver_int', vehicle('SO-55'), null, {
+    const r = await send(CREW, 'driver_int', vehicle('SO-55'), null, {
       findings: [{ item: 'Some odd thing', replaced: true, from_location_id: L.station[22] }],
     });
     expect(r.value).toMatchObject({ findings: 1, used: 0 });
@@ -132,12 +132,12 @@ describe('EMT (badge, no sign-in)', () => {
       select id from public.items where active and not hub_only and empty_of is null and supply_location_id is null
       order by sort_order desc limit 1) returning id, name`)).rows[0];
     const empty = (await db.query(`select id, name from public.items where empty_of is not null and active limit 1`)).rows[0];
-    expect((await send(ANON, 'driver_int', vehicle('SO-56'), null, {
+    expect((await send(CREW, 'driver_int', vehicle('SO-56'), null, {
       findings: [{ item: item.name, item_id: item.id, replaced: true, from_location_id: L.hub }] })).error).toMatch(/station/i);
-    expect((await send(ANON, 'driver_int', vehicle('SO-56'), null, {
+    expect((await send(CREW, 'driver_int', vehicle('SO-56'), null, {
       findings: [{ item: hubOnly.name, item_id: hubOnly.id, replaced: true, from_location_id: L.station[22] }] })).error).toBeDefined();
     if (empty) {
-      expect((await send(ANON, 'driver_int', vehicle('SO-56'), null, {
+      expect((await send(CREW, 'driver_int', vehicle('SO-56'), null, {
         findings: [{ item: empty.name, item_id: empty.id, replaced: true, from_location_id: L.station[22] }] })).error).toBeDefined();
     }
     await db.query(`update public.items set hub_only = false where id = $1`, [hubOnly.id]);
@@ -150,7 +150,7 @@ describe('EMT (badge, no sign-in)', () => {
     const empties = () => count(`select coalesce(sum(quantity), 0)::int n from public.stock_events
       where item_id = $1 and location_id = $2 and not is_void`, [full.empty_id, L.station[23]]);
     const before = await empties();
-    const r = await send(ANON, 'passenger_int', vehicle('SO-57'), null, {
+    const r = await send(CREW, 'passenger_int', vehicle('SO-57'), null, {
       findings: [{ item: full.name, item_id: full.id, replaced: true, from_location_id: L.station[23] }] });
     expect(r.error).toBeUndefined();
     expect(await empties()).toBe(before + 1);
@@ -159,20 +159,20 @@ describe('EMT (badge, no sign-in)', () => {
   test('out-of-service (but listed) trucks can still be checked; removed ones cannot', async () => {
     const v = await call(db, sup, 'eom_save_vehicle', [vehicle('SO-58'), 'SO-58', false, true, 'In the shop']);
     expect(v.error).toBeUndefined();
-    expect((await send(ANON, 'driver_ext', vehicle('SO-58'), null)).error).toBeUndefined();
+    expect((await send(CREW, 'driver_ext', vehicle('SO-58'), null)).error).toBeUndefined();
     const k = await call(db, sup, 'eom_save_kit', [kit('MS123'), 'MS123', null, false, false]);
     expect(k.error).toBeUndefined();
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS123'))).error).toMatch(/not on the list/);
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS123'))).error).toMatch(/not on the list/);
     expect((await loadBoard()).kits.find((x) => x.label === 'MS123')).toBeUndefined();
     await call(db, sup, 'eom_save_kit', [kit('MS123'), 'MS123', null, false, true]);
   });
 
   test('rate limit: 60 checks per badge per hour', async () => {
     await db.query(`insert into public.submission_guard (fn, badge) select 'submit_eom', '70200' from generate_series(1, 60)`);
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS211'))).error).toMatch(/Too many checks/);
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS211'))).error).toMatch(/Too many checks/);
     // Crew supply logging uses its own counter.
     await db.query(`delete from public.submission_guard where fn = 'submit_eom' and badge = '70200'`);
-    expect((await send(ANON, 'oxygen_bag', null, kit('MS211'))).error).toBeUndefined();
+    expect((await send(CREW, 'oxygen_bag', null, kit('MS211'))).error).toBeUndefined();
   });
 
   test('another month is empty and older months stay readable', async () => {
@@ -289,7 +289,7 @@ describe('Admin', () => {
 
   test('deletes a check: its found items go, its stock use stays (reverse in Activity)', async () => {
     const item = L.items[4];
-    const r = await send(ANON, 'driver_int', vehicle('SO-60'), null, {
+    const r = await send(CREW, 'driver_int', vehicle('SO-60'), null, {
       findings: [{ item: item.name, item_id: item.id, qty: 3, replaced: true, from_location_id: L.station[31] }] });
     expect(r.value.used).toBe(1);
     const batch = (await db.query(`select batch_id from public.eom_findings where check_id = $1`, [r.value.id])).rows[0].batch_id;
@@ -304,7 +304,7 @@ describe('Admin', () => {
 
   test('a replacement can be reversed in Activity like any crew use', async () => {
     const item = L.items[5];
-    const r = await send(ANON, 'driver_int', vehicle('SO-61'), null, {
+    const r = await send(CREW, 'driver_int', vehicle('SO-61'), null, {
       findings: [{ item: item.name, item_id: item.id, qty: 1, replaced: true, from_location_id: L.station[31] }] });
     const ev = (await db.query(`select e.id from public.stock_events e join public.eom_findings f on f.batch_id = e.batch_id
       where f.check_id = $1 and e.event_type = 'usage'`, [r.value.id])).rows[0];

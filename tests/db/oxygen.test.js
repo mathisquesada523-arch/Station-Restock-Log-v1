@@ -1,6 +1,6 @@
 // Oxygen tanks: supplied from Station 32, empties counted but hidden from the crew log.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, admin, sup, tanks;
 beforeAll(async () => {
@@ -46,7 +46,7 @@ describe('oxygen tanks', () => {
 
   test('a crew using a full tank leaves an empty for pickup; voiding the use takes it back off', async () => {
     await makeUser(db, { badge: '70150', role: 'emt', signIn: false });
-    const r = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[22],
+    const r = await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[22],
       JSON.stringify([{ item_id: tanks['(D) Portable Tank'].id, qty: 2 }, { item_id: tanks['(M) Main Tank'].id, qty: 1 }]), sid('oxy')]);
     expect(r.ok, r.error).toBe(true);
     let s = await status(L.station[22]);
@@ -93,7 +93,7 @@ describe('oxygen tanks', () => {
   });
 
   test('admin deletes a crew entry with a tank in it: its empties go too', async () => {
-    const r = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[23],
+    const r = await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4) as v', ['70150', L.station[23],
       JSON.stringify([{ item_id: tanks['(D) Portable Tank'].id, qty: 1 }]), sid('oxy')]);
     expect((await status(L.station[23]))['(D) Portable Tank'].empties).toBe(1);
     const d = await call(db, admin, 'admin_delete_entry', [r.rows[0].v.batch_id, 'test entry']);

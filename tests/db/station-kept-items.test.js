@@ -131,8 +131,8 @@ describe('finding 12: below-zero stock is listed so a count can clear it', () =>
     const listed = async () => (await as(db, fto, 'select item_id from public.station_kept_items($1)', [st])).rows.map((x) => x.item_id);
     expect(await listed()).not.toContain(notKept);
     await makeUser(db, { badge: '70304', role: 'emt', signIn: false });
-    const { ANON } = await import('./harness.js');
-    const u = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70304', st, JSON.stringify([{ item_id: notKept, qty: 1 }]), sid()]);
+    const { CREW } = await import('./harness.js');
+    const u = await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70304', st, JSON.stringify([{ item_id: notKept, qty: 1 }]), sid()]);
     expect(u.ok, u.error).toBe(true);
     expect(await listed()).toContain(notKept);
   });

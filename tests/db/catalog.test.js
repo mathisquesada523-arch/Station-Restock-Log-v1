@@ -1,7 +1,7 @@
 // Owner requests of Dec 14, 2026: Station 11 = hub, supplies editor, PAR per station,
 // station needs, delivery maths note. Runs against the real SQL.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, sup, admin, fto;
 const j = (v) => JSON.stringify(v);
@@ -104,7 +104,7 @@ describe('supplies editor', () => {
     expect((await call(db, admin, 'admin_delete_item', [id])).error).toBeUndefined();
 
     const used = L.items[0].id;
-    await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[32], j([{ item_id: used, qty: 1 }]), sid('u')]);
+    await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[32], j([{ item_id: used, qty: 1 }]), sid('u')]);
     expect((await call(db, admin, 'admin_delete_item', [used])).error).toMatch(/Deactivate it instead/);
   });
 
@@ -142,14 +142,14 @@ describe('PAR per station and needs', () => {
     await call(db, sup, 'record_walkthrough', [L.station[23], j([{ item_id: i, count: 10 }]), true, sid('w'), null]);
     let n = (await as(db, sup, 'select * from public.station_needs() where location_id = $1 and item_id = $2', [L.station[23], i])).rows;
     expect(n).toHaveLength(0); // at PAR: nothing needed
-    await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[23], j([{ item_id: i, qty: 3 }]), sid('u')]);
+    await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[23], j([{ item_id: i, qty: 3 }]), sid('u')]);
     n = (await as(db, sup, 'select * from public.station_needs() where location_id = $1 and item_id = $2', [L.station[23], i])).rows;
     expect(n[0]).toMatchObject({ on_hand: 7, par: 10, needed: 3, region_name: 'South', check_flag: false });
   });
 
   test('usage with no PAR and no count is shown as a check, not hidden', async () => {
     const i = L.items[13].id;
-    await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[35], j([{ item_id: i, qty: 2 }]), sid('u')]);
+    await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4)', ['70044', L.station[35], j([{ item_id: i, qty: 2 }]), sid('u')]);
     const n = (await as(db, sup, 'select * from public.station_needs() where location_id = $1 and item_id = $2', [L.station[35], i])).rows[0];
     expect(n).toMatchObject({ on_hand: -2, par_set: false, needed: 0, check_flag: true });
   });

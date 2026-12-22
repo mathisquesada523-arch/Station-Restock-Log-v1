@@ -1,6 +1,6 @@
 // Oxygen bottles tracked by number (owner, Dec 20, 2026): D0001-D0326, M001-M053.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
+import { CREW, ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, sup, fto, director, tanks;
 const j = (v) => JSON.stringify(v);
@@ -149,10 +149,10 @@ describe('oxygen bottles', () => {
 
   test('crew: bottle taken goes on the truck, the empty left is placed at the station; never blocks', async () => {
     const s = sid('crew');
-    const u = await as(db, ANON, 'select public.submit_usage($1, $2, $3, $4) as v', ['70350', L.station[23],
+    const u = await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4) as v', ['70350', L.station[23],
       j([{ item_id: tanks['(D) Portable Tank'], qty: 1 }]), s]);
     expect(u.ok, u.error).toBe(true);
-    const r = await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3) as v', ['70350', s,
+    const r = await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3) as v', ['70350', s,
       j([{ size: 'D', full: '2', empty: '0040' }, { size: 'M', full: '9' }, { size: 'D', full: '9999' }])]);
     expect(r.ok, r.error).toBe(true);
     // M was not used in this log: ignored. 9999 is not a bottle: returned, not an error.
@@ -163,8 +163,8 @@ describe('oxygen bottles', () => {
 
     // someone else's log, or no log: refused
     await makeUser(db, { badge: '70351', role: 'emt', signIn: false });
-    expect((await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70351', s, j([{ size: 'D', full: '3' }])])).ok).toBe(false);
-    expect((await as(db, ANON, 'select public.crew_bottle_numbers($1, $2, $3)', ['70350', 'no-such-log-123', j([{ size: 'D', full: '3' }])])).ok).toBe(false);
+    expect((await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3)', ['70351', s, j([{ size: 'D', full: '3' }])])).ok).toBe(false);
+    expect((await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3)', ['70350', 'no-such-log-123', j([{ size: 'D', full: '3' }])])).ok).toBe(false);
   });
 
   test('anon runs only the crew function', async () => {
