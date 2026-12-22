@@ -74,16 +74,16 @@ function YesNo({ k, a, set, children }) {
 function Num({ k, a, set }) {
   const n = NUMBERS[k];
   const alert = oxygenAlert(k, a[k]);
-  const bad = outOfRange(k, a[k]);
+  const bad = !n.flag && outOfRange(k, a[k]);
   return (
     <label className={'field' + (bad ? ' rig-bad' : '')}>
-      <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''}{!n.unit && <span className="muted small">{n.min + '-' + n.max}</span>}</span>
+      <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''}</span>
       <input id={k} inputMode="numeric" value={a[k] ?? ''} aria-invalid={bad}
         onChange={(e) => set({ ...a, [k]: e.target.value.replace(/[^\d.]/g, '') })} />
       {alert && <small role="status" className={alert === 'Replace' ? 'rig-err' : 'rig-low'}>
-        {alert === 'Replace' ? 'Replace tank. Saving flags this for a supervisor.' : 'Low pressure. Saving flags this for review.'}
+        {alert === 'Replace' ? 'Replace' : 'Change soon'}
       </small>}
-      {bad && <small className="rig-err">{n.flag ? `Outside ${n.min}-${n.max}. You can still save; a supervisor will see it.` : `Must be ${n.min} to ${n.max}.`}</small>}
+      {bad && <small className="rig-err">Must be {n.min} to {n.max}.</small>}
     </label>
   );
 }
@@ -168,6 +168,8 @@ export default function RigCheck() {
           <p>{done.vehicle} · {done.unit} · badge {effectiveBadge}</p>
           {done.duplicate ? <p>This check was already saved. Review the original submission for flags.</p> : <>
             <p className="muted">{done.reading ? 'Mileage and engine hours were sent to VPM.' : 'Readings were kept on the check; a supervisor will look at them.'}</p>
+            {done.problems.some(p => p.startsWith('Glucometer control ')) &&
+              <Notice kind="warn">Glucometer control failed. Follow your equipment protocol. Sent to supervisors for review.</Notice>}
             {done.problems.some(p => p.startsWith('Replace oxygen:')) &&
               <Notice kind="warn">Supervisor notified in Rig checks. Replace tanks marked “Replace oxygen” below.</Notice>}
             {done.problems.length > 0

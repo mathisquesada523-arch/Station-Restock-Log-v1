@@ -9,7 +9,7 @@ import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/d
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
   INTERIOR_LIST, KIT_DATES, PIECE, PIECES, SECTIONS, VEHICLE_DATES, currentShiftPiece, datesPayload,
-  expiryTone, parseMonthText, toMonthInput,
+  expiryTone, parseMonthText, toMonthInput, unansweredDates,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
 import { crewBadgeReady } from '../../lib/crewBadge.js';
@@ -103,7 +103,8 @@ export default function EomCheck() {
   const available = PIECES.filter((p) => (p.kit ? kit : vehicle));
   const latest = (field, id, key) => board.dates.find((x) => x[field] === id && x.key === key);
   // Key dates are asked once a month per vehicle / kit: skip them when already on file this month.
-  const datesSet = (defs, field, id) => defs.filter((def) => !def.piece).every((def) => board.dates.some((x) => x[field] === id && x.key === def.key && x.this_month));
+  const datesSet = (defs, field, id) => defs.filter((def) => !def.piece).every((def) => board.dates.some((x) => x[field] === id && x.key === def.key && x.this_month
+    && (def.bool ? typeof x.value_bool === 'boolean' : x.value_month || x.value_bool === false)));
   const datesDoneFor = (vid, kid) => (!vid || vid === NONE || datesSet(VEHICLE_DATES, 'vehicle_id', vid))
     && (!kid || kid === NONE || datesSet(KIT_DATES, 'kit_id', kid));
   const skipDates = datesDoneFor(vehicleId, kitId);
@@ -165,7 +166,8 @@ export default function EomCheck() {
         const fill = (defs, field, targetId) => {
           for (const def of defs) {
             const v = latest(field, targetId, def.key);
-            if (!v) continue;
+            // Recheck piece dates each month. Never silently carry over a Missing report.
+            if (!v || (!v.this_month && (def.piece || v.value_bool === false))) continue;
             if (def.bool) values[def.key] = v.value_bool;
             else if (def.canMiss && v.value_bool === false) values[def.key] = 'missing';
             else if (v.value_month) {
@@ -311,9 +313,9 @@ export default function EomCheck() {
     const groups = [];
     if (vehicle) groups.push({ title: `${vehicle.label}: vehicle`, defs: VEHICLE_DATES.filter((def) => !def.piece) });
     if (kit && KIT_DATES.some((def) => !def.piece)) groups.push({ title: `${kit.label}: unitized items`, defs: KIT_DATES.filter((def) => !def.piece) });
-    const pieceKeys = new Set([...VEHICLE_DATES, ...KIT_DATES].filter((def) => def.piece).map((def) => def.key));
-    const bad = Object.entries(dateText).filter(([k, t]) => !pieceKeys.has(k) && parseMonthText(t) === null);
+    const bad = unansweredDates(groups.flatMap(g => g.defs), dateValues);
     const next = () => {
+      if (bad.length) return;
       const byVehicle = { ...(pair.byVehicle || {}) };
       if (vehicle) byVehicle[vehicle.id] = kit?.id ?? NONE;
       writeLocal(PAIR_KEY, { vehicleId: vehicle?.id ?? null, kitId: kit?.id ?? null, byVehicle });
@@ -347,6 +349,7 @@ export default function EomCheck() {
             })}
           </section>
         ))}
+        {bad.length > 0 && <p className="small muted">Enter each date or choose Missing. Answer the insurance question too.</p>}
         <div className="row-wrap">
           <button type="button" className="btn" onClick={() => setStep('kit')}>Back</button>
           <button type="button" className="btn btn-primary" disabled={bad.length > 0} onClick={next}>
@@ -368,6 +371,7 @@ export default function EomCheck() {
             {pieces.map((k) => PIECES.find((p) => p.key === k).label).join(', ')} for{' '}
             {[vehicle?.label, kit?.label].filter(Boolean).join(' with ')}.
           </p>
+          {Object.values(sent).some(r => r.missing_dates > 0) && <p>Missing items sent to supervisors.</p>}
           {Object.values(sent).some((r) => r.used > 0) && <p className="small muted">Replacements taken from a station were logged as used there.</p>}
         </div>
         <div className="row-wrap">
@@ -402,7 +406,8 @@ export default function EomCheck() {
     if (f.outcome === 'replaced' && !f.from) out.push(`Pick the station the ${f.item.trim() ? `${f.item.trim()} ` : ''}replacement came from, or choose Not replaced.`);
     return out;
   }));
-  const badPieceDate = pieces.some((pk) => pieceDefs(pk).some((def) => parseMonthText(dateText[def.key] ?? '') === null));
+  const pendingDates = unansweredDates(pieces.flatMap(pieceDefs), dateValues);
+  const badPieceDate = pendingDates.length > 0;
   const badFinding = findingProblems.length > 0 || badPieceDate;
 
   const setFinding = (key, i, patch) => setFindings((s) => ({ ...s, [key]: s[key].map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
@@ -414,6 +419,7 @@ export default function EomCheck() {
   };
 
   const send = async () => {
+    if (busy || missing.length || badFinding) return;
     setBusy(true);
     setError(null);
     const dates = skipDates ? []
@@ -463,6 +469,7 @@ export default function EomCheck() {
   return (
     <div className="stack narrow">
       {whoBar}
+      {pieces.some(pk => pieceDefs(pk).length) && <p className="small muted">Enter each expiration as MM/YY. Choose Missing to flag an absent item for supervisors.</p>}
       {pieces.map((pk) => {
         const piece = PIECES.find((p) => p.key === pk);
         return (
@@ -471,9 +478,11 @@ export default function EomCheck() {
             {SECTIONS[pk].map((s) => {
               const key = `${pk}:${s.key}`;
               const a = answers[key];
+              const sectionDates = pieceDefs(pk).filter(def => def.section === s.key);
+              const absent = sectionDates.some(def => dateValues[def.key] === 'missing');
               const list = s.interior ? INTERIOR_LIST : [{ title: null, items: s.items }];
               return (
-                <div key={s.key} className={`card stack-sm eom-section ${a === true ? 'ok' : a === false ? 'found' : ''}`}>
+                <div key={s.key} className={`card stack-sm eom-section ${absent ? 'found' : a === true ? 'ok' : a === false ? 'found' : ''}`}>
                   <div className="row-wrap eom-section-head">
                     <strong>{s.title}</strong>
                     <details className="eom-list">
@@ -496,7 +505,7 @@ export default function EomCheck() {
                       onClick={() => {
                         setAnswers((x) => ({ ...x, [key]: true }));
                         setFindings((x) => ({ ...x, [key]: [] }));
-                      }}>All good</button>
+                      }}>{absent ? 'Other items OK' : 'All good'}</button>
                     <button type="button" className={a === false ? 'seg on' : 'seg'} disabled={Boolean(sent[pk])}
                       onClick={() => {
                         setAnswers((x) => ({ ...x, [key]: false }));
@@ -544,7 +553,7 @@ export default function EomCheck() {
                       <button type="button" className="btn btn-sm" onClick={() => addFinding(key)}><Plus size={16} aria-hidden /> Another item</button>
                     </div>
                   )}
-                  {pieceDefs(pk).filter((def) => def.section === s.key).map((def) => monthRow(def, Boolean(sent[pk])))}
+                  {sectionDates.map((def) => monthRow(def, Boolean(sent[pk])))}
                 </div>
               );
             })}
@@ -562,7 +571,7 @@ export default function EomCheck() {
       {error && <Notice kind="error">{error}</Notice>}
       {missing.length > 0 && <p className="small muted">Still to answer: {missing.join(', ')}.</p>}
       {[...new Set(findingProblems)].map((m) => <p key={m} className="small text-danger">{m}</p>)}
-      {badPieceDate && <p className="small text-danger">A date is not in MM/YY. Type it like 6/27, or leave it blank.</p>}
+      {badPieceDate && <p className="small text-danger">Enter MM/YY or choose Missing for {pendingDates.map(d => d.label).join(', ')}.</p>}
       <div className="row-wrap">
         <button type="button" className="btn" disabled={busy || Object.keys(sent).length > 0} onClick={() => setStep('progress')}>Back</button>
         <button type="button" className="btn btn-primary btn-xl" disabled={busy || missing.length > 0 || badFinding} onClick={send}>

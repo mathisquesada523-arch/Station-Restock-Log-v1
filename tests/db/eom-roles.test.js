@@ -1,3 +1,4 @@
+import { checkDates } from './eom-fixture.js';
 // EOM by role (owner, Dec 19, 2026): EMT (badge only, no sign-in), FTO, Supervisor, Director, Admin.
 // Complements eom.test.js with the edge cases each role can hit.
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -10,7 +11,7 @@ const loadBoard = async (who = ANON, month = null) => (await call(db, who, 'eom_
 const vehicle = (label) => board.vehicles.find((v) => v.label === label).id;
 const kit = (label) => board.kits.find((k) => k.label === label).id;
 const send = (who, piece, v, k, extra = {}) => call(db, who, 'submit_eom_check', [
-  extra.badge ?? emtBadge, piece, v, k, extra.sections ?? ok, j(extra.findings ?? []), j(extra.dates ?? []),
+  extra.badge ?? emtBadge, piece, v, k, extra.sections ?? ok, j(extra.findings ?? []), j(checkDates(piece, v, extra)),
   extra.note ?? null, extra.sid ?? sid(), extra.device ?? null,
 ]);
 const count = async (sql, params = []) => (await db.query(sql, params)).rows[0].n;
@@ -41,19 +42,19 @@ describe('EMT (badge, no sign-in)', () => {
     expect(b.checks.filter((c) => c.kit_id === kit('MS111'))).toHaveLength(2);
   });
 
-  test('all 16 key dates in one go (kit piece with its truck) are saved', async () => {
+  test('all 17 key dates in one go (kit piece with its truck) are saved', async () => {
     const dates = [
       { key: 'registration', month: '2027-06' }, { key: 'inspection', month: '2027-01' },
-      { key: 'insurance_card', present: false }, { key: 'ob_kit', month: '2026-12' },
+      { key: 'insurance_card', present: false }, { key: 'ob_kit', month: '2026-12' }, { key: 'ob_kit_2', month: '2027-03' },
       ...['narcan', 'narcan_2', 'epi_adult', 'epi_pedi', 'albuterol', 'glucose_1', 'glucose_2', 'aspirin',
         'leave_behind', 'aed_pads_1', 'aed_pads_2', 'aed_pads_3']
         .map((key) => ({ key, month: '2027-02' })),
     ];
     const r = await send(ANON, 'jump_bag', vehicle('SO-51'), kit('MS121'), { dates });
     expect(r.error).toBeUndefined();
-    expect(r.value.dates).toBe(16);
+    expect(r.value.dates).toBe(17);
     const b = await loadBoard();
-    expect(b.dates.filter((d) => d.vehicle_id === vehicle('SO-51'))).toHaveLength(4);
+    expect(b.dates.filter((d) => d.vehicle_id === vehicle('SO-51'))).toHaveLength(5);
     expect(b.dates.filter((d) => d.kit_id === kit('MS121'))).toHaveLength(12);
     expect(b.dates.find((d) => d.key === 'insurance_card' && d.vehicle_id === vehicle('SO-51')).value_bool).toBe(false);
   });

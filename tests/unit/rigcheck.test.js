@@ -30,7 +30,7 @@ test('rigIssue finds the first missing answer', () => {
   expect(rigIssue(v, 'MS311', { ...good, damage: true, damage_location: 'Rear', missing: { damage: 'Dent' } })).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, radio_ids: ' ' }).field).toBe('radio_ids');
   expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' })).toBeNull(); // out of range: saved and flagged
-  expect(rigIssue(v, 'MS311', { ...good, glucose1: '5000' }).message).toBe('Glucometer control 1 must be 87 to 109.');
+  expect(rigIssue(v, 'MS311', { ...good, glucose1: '5000' }).message).toBe('Check the number for Glucometer control 1.');
   // Gas, no hour meter: DEF and hours not asked.
   const { def, hours, ...rest } = good;
   void def; void hours;

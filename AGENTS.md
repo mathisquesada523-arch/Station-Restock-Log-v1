@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 · Docker review complete for required EOM dates and glucometer changes. See CLAUDE-HANDOFF.md. Live unchanged. Await owner approval for migrations 2300 then 2400 and rebuild-v2 push. Protect all live numbers and existing Docker checks.
+
 [Codex] Dec 22 · Review Rig check, Oxygen, VPM and Activity on Docker 5175. See CLAUDE-HANDOFF.md first. Migration 2300 Docker only. No live approval. Preserve Mathis's tests including SO-58.
 
 [Codex] Saved Dec 21. Resume manual bug review with Mathis on Docker Rig checks at http://127.0.0.1:5175/vpm/rig-checks (admin 70019). No pending fix. Confirm the orange TEST COPY banner and preserve any test entries. Findings only until requested.
@@ -358,6 +360,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 22 · Stay at Par, shorter oxygen prompts, post-save control failure alerts, separate OB expirations, required dates or supervisor Missing reports. 378 tests, lint, build, Docker crew/staff checks and 37 fingerprints passed.
 
 - [Codex] Dec 22 · Docker only. Added rig oxygen flags, medication dates, damage locations, hydro reminders, VPM setup hints and grouped answers. Activity selection now shows all selectable lines. 376 tests, lint, build and simulated role browser QA passed. Existing Docker data verified.
 

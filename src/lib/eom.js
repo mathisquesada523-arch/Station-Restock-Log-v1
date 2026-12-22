@@ -84,7 +84,8 @@ export const VEHICLE_DATES = [
   { key: 'inspection', label: 'Inspection exp', hint: 'Windshield sticker, bottom left', canMiss: true },
   { key: 'insurance_card', label: 'Insurance card in glove box', bool: true },
   // Asked inside the Driver side interior check (Cabinet 6), not on the Key dates page.
-  { key: 'ob_kit', label: 'OB kit exp', hint: 'Cabinet 6, Bin 1', piece: 'driver_int', section: 'interior' },
+  { key: 'ob_kit', label: 'OB kit 1 exp', canMiss: true, hint: 'Cabinet 6, Bin 1', piece: 'driver_int', section: 'interior' },
+  { key: 'ob_kit_2', label: 'OB kit 2 exp', canMiss: true, hint: 'Cabinet 6, Bin 1', piece: 'driver_int', section: 'interior' },
 ];
 // Asked inside the piece they live in: medications in the Jump bag (Pocket 1), AED pads in
 // Unitized items (on the AED). Nothing for unitized items is left on the Key dates page.
@@ -101,7 +102,7 @@ export const KIT_DATES = [
   { key: 'aed_pads_1', label: 'AED pads (on the AED)', piece: 'unitized', section: 'equipment' },
   { key: 'aed_pads_2', label: 'AED pads (adult spare)', piece: 'unitized', section: 'equipment' },
   { key: 'aed_pads_3', label: 'AED pads (pediatric)', piece: 'unitized', section: 'equipment' },
-];
+].map(def => ({ ...def, canMiss: true }));
 export const DATE_LABEL = Object.fromEntries([...VEHICLE_DATES, ...KIT_DATES].map((d) => [d.key, d.label]));
 
 // '2027-03-01' or Date -> '2027-03'. Bad -> ''.
@@ -212,6 +213,15 @@ export function expiringList(board, labelOf) {
 }
 
 // Dates to send: only those typed or confirmed. values = { key: '2027-03' | true/false }.
+export function unansweredDates(defs, values) {
+  return defs.filter(def => {
+    const value = values[def.key];
+    if (def.bool) return typeof value !== 'boolean';
+    if (def.canMiss && value === 'missing') return false;
+    return !parseMonthText(value);
+  });
+}
+
 export function datesPayload(defs, values) {
   const out = [];
   for (const d of defs) {

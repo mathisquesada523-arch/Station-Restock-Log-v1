@@ -1,3 +1,4 @@
+import { checkDates } from './eom-fixture.js';
 // Admin "Delete for good" on Activity: a whole saved entry goes, with its reversals and requests.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
@@ -113,7 +114,7 @@ describe('admin delete entry', () => {
     const before = await onHand(L.station[31], it.id);
     const e = await call(db, ANON, 'submit_eom_check', ['70361', 'driver_int', v, null,
       j([{ key: 'main', ok: false }]), j([{ item: it.name, item_id: it.id, replaced: true, from_location_id: L.station[31] }]),
-      j([]), null, sid('eom'), null]);
+      j(checkDates('driver_int', v)), null, sid('eom'), null]);
     expect(e.ok, e.error).toBe(true);
     const f = (await db.query('select id, batch_id from public.eom_findings where item_id = $1 and batch_id is not null', [it.id])).rows[0];
     expect(await onHand(L.station[31], it.id)).toBe(before - 1);

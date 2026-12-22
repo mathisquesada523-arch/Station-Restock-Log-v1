@@ -1,3 +1,4 @@
+import { checkDates } from './eom-fixture.js';
 // Owner request Dec 19, 2026: EOM (End of Month) checklist. See docs/eom-plan.md.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { ANON, as, call, freshDb, ids, makeUser, sid } from './harness.js';
@@ -9,7 +10,7 @@ const loadBoard = async (who = ANON) => (await call(db, who, 'eom_board', [null]
 const vehicle = (label) => board.vehicles.find((v) => v.label === label).id;
 const kit = (label) => board.kits.find((k) => k.label === label).id;
 const send = (who, piece, v, k, extra = {}) => call(db, who, 'submit_eom_check', [
-  extra.badge ?? '70100', piece, v, k, extra.sections ?? okSections, j(extra.findings ?? []), j(extra.dates ?? []),
+  extra.badge ?? '70100', piece, v, k, extra.sections ?? okSections, j(extra.findings ?? []), j(checkDates(piece, v, extra)),
   extra.note ?? null, extra.sid ?? sid(), null,
 ]);
 
@@ -49,7 +50,7 @@ describe('crew sends pieces with a badge', () => {
     const dates = [{ key: 'narcan', month: '2027-03' }, { key: 'aed_pads_1', month: '2027-01' }];
     const r = await send(ANON, 'jump_bag', vehicle('SO-60'), kit('MS321'), { dates, note: 'Zipper sticks' });
     expect(r.error).toBeUndefined();
-    expect(r.value).toMatchObject({ duplicate: false, dates: 2, name: 'Eli EMT' });
+    expect(r.value).toMatchObject({ duplicate: false, dates: 13, name: 'Eli EMT' });
     const pub = await loadBoard();
     const c = pub.checks.find((x) => x.piece === 'jump_bag');
     expect(c).toMatchObject({ badge: '70100', all_ok: true, name: null, note: null });
@@ -218,4 +219,40 @@ test('adding and deleting kit checks clear only the affected review', async () =
   expect((await loadBoard(sup)).reviews.some(r => r.kit_id === k)).toBe(true);
   expect((await call(db, admin, 'eom_delete_check', [check.value.id])).ok).toBe(true);
   expect((await loadBoard(sup)).reviews.some(r => r.kit_id === k)).toBe(false);
+});
+
+test('every piece date is required even on recheck, Missing alerts supervisors without touching stock', async () => {
+  const v = vehicle('SO-75'), k = kit('MS321');
+  const docs = checkDates('driver_ext',v);
+  const post = (piece,rawDates) => send(ANON,piece,v,k,{rawDates});
+  expect((await post('driver_ext',[])).error).toMatch(/key dates/);
+  const before = (await db.query('select count(*) from stock_events')).rows;
+  for (const piece of ['driver_int','unitized','jump_bag']) {
+    const dates = checkDates(piece,v);
+    for (const def of dates.slice(docs.length)) {
+      const without = dates.filter(d=>d.key !== def.key);
+      expect((await post(piece,without)).error).toMatch(/expiration/);
+      expect((await post(piece,[...without,{key:def.key,month:''}])).error).toMatch(/expiration/);
+    }
+  }
+  const one = {key:'ob_kit',month:'2028-04'};
+  const r = await post('driver_int',[...docs,one,{key:'ob_kit_2',present:false}]);
+  expect(r.ok,r.error).toBe(true);
+  expect(r.value.missing_dates).toBe(1);
+  const b = await loadBoard(sup);
+  expect(b.checks.find(c=>c.id===r.value.id).all_ok).toBe(false);
+  expect(b.findings.find(f=>f.check_id===r.value.id)).toMatchObject({needs_supervisor:true,item:'Missing: OB kit 2'});
+  expect((await post('driver_int',[one])).error).toMatch(/OB kit 2/);
+  expect((await post('driver_int',[one,{key:'ob_kit_2',month:'2029-05'}])).ok).toBe(true);
+  const saved = (await loadBoard(sup)).dates.filter(d=>d.vehicle_id===v && d.key.startsWith('ob_kit'));
+  expect(saved.map(d=>d.value_month).sort()).toEqual(['2028-04-01','2029-05-01']);
+  expect((await db.query('select count(*) from stock_events')).rows).toEqual(before);
+});
+
+test('missing documents belong to the truck even if a unitized check is sent first', async () => {
+  const v = vehicle('SO-60'), k = kit('MS321');
+  const result = await send(ANON, 'oxygen_bag', v, k, { dates: [{ key: 'registration', present: false }] });
+  expect(result.ok, result.error).toBe(true);
+  const row = (await loadBoard(sup)).findings.find(f=>f.check_id===result.value.id);
+  expect(row).toMatchObject({vehicle_id:v,kit_id:null,needs_supervisor:true,item:'Missing: Registration'});
 });

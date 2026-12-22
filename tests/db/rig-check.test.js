@@ -97,7 +97,9 @@ test('a glucometer control outside its range is saved and flagged (finding 3)', 
   const crew = await makeUser(db, { role: 'emt', badge: '72022', signIn: false });
   const r = await send(crew.badge, vid('SO-57'), units[7], { ...good, glucose1: 80, glucose2: 270 });
   expect(r.ok, r.error).toBe(true);
-  expect(r.value.problems).toEqual([
+  expect(r.value.problems).toEqual(['Glucometer control 1 out of range','Glucometer control 2 out of range']);
+  const saved = await db.query('select problems from rig_checks where id=$1',[r.value.id]);
+  expect(saved.rows[0].problems).toEqual([
     'Glucometer control 1 out of range: 80 (should be 87 to 109)',
     'Glucometer control 2 out of range: 270 (should be 215 to 269)',
   ]);

@@ -56,10 +56,10 @@ export default function AppShell() {
       )}
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="EMS supply log home">
+          <Link to="/" className="brand" aria-label="Stay at Par home">
             <span className="brand-mark" aria-hidden><Package size={19} strokeWidth={2.1} /></span>
             <span className="brand-text">
-              <span className="brand-name">EMS supply log</span>
+              <span className="brand-name">Stay at Par</span>
             </span>
           </Link>
           <div className="topbar-actions">

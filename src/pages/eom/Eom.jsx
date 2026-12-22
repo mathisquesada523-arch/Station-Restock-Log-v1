@@ -244,7 +244,7 @@ export default function Eom() {
                         </span>
                       ) : isSup ? (
                         <button type="button" className="btn btn-sm" disabled={busy}
-                          onClick={() => act(() => rpc('eom_resolve_finding', { p_id: f.id, p_resolved: true }))}>Replaced</button>
+                          onClick={() => act(() => rpc('eom_resolve_finding', { p_id: f.id, p_resolved: true }))}>{f.item.startsWith('Missing: ') ? 'Resolve' : 'Replaced'}</button>
                       ) : <Badge kind="warn">Waiting</Badge>}
                     </td>
                   </tr>
@@ -319,7 +319,9 @@ function Detail({ open, onClose, board, isSup, isAdmin, busy, reviewed, onReview
                 <li key={d.key}>
                   <span>{d.label}</span>
                   <span>
-                    {!v ? <span className="muted">—</span>
+                    {!v && d.piece && checks.some(c => c.piece === d.piece)
+                      ? <Badge kind="warn">Not recorded</Badge>
+                      : !v ? <span className="muted">—</span>
                       : d.bool ? (v.value_bool ? 'Yes' : <Badge kind="danger">Missing</Badge>)
                         : v.value_bool === false ? <Badge kind="danger">Missing</Badge>
                         : tone ? <Badge kind={tone === 'now' ? 'danger' : 'warn'}>{formatMonth(v.value_month)}</Badge>

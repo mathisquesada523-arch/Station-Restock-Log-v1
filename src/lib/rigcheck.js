@@ -125,7 +125,10 @@ export function rigIssue(vehicle, unit, a) {
   for (const key of numbersFor(vehicle)) {
     const n = NUMBERS[key];
     if (blank(a[key])) return { field: key, message: 'Enter ' + n.label + '.' };
-    if (outOfRange(key, a[key]) && !(n.flag && Number(a[key]) >= 0 && Number(a[key]) <= 1000)) {
+    if (n.flag) {
+      const value = Number(a[key]);
+      if (!Number.isFinite(value) || value < 0 || value > 1000) return { field: key, message: 'Check the number for ' + n.label + '.' };
+    } else if (outOfRange(key, a[key])) {
       return { field: key, message: `${n.label} must be ${n.min} to ${n.max}.` };
     }
   }
