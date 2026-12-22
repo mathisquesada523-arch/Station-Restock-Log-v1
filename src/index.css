@@ -384,6 +384,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- surfaces ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.roster-search { scroll-margin-top: 9rem; }
+.roster-page {
+  min-height: 40px; padding: 6px 10px; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .card-head-close { flex-wrap: nowrap; align-items: flex-start; }
 .card-head-close > div { flex: 1; min-width: 0; }

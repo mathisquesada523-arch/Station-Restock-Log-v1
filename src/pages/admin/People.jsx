@@ -1,5 +1,5 @@
-import { Fragment, useMemo, useState } from 'react';
-import { Download, Search, Upload } from 'lucide-react';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Search, Upload } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
@@ -13,7 +13,7 @@ const isPlaceholder = (email) => /@restock\.invalid$/i.test(email || '');
 const signInState = (p) => (!p.username ? 'No username' : p.login?.locked ? 'Locked 15 min' : p.login?.reset_requested_at ? 'Asked for reset'
   : p.login?.password_set ? 'Yes' : 'Not yet');
 const SIGN_IN_KIND = { Yes: 'ok', 'Locked 15 min': 'warn', 'Asked for reset': 'warn' };
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
 const PEOPLE_SORT = {
   badge: (p) => p.badge,
   name: (p) => p.display_name,
@@ -45,6 +45,8 @@ export default function People() {
   const [busyId, setBusyId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [page, setPage] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const controls = useRef(null);
   const [expanded, setExpanded] = useState(null);
   const changePage = (next) => {
     setPage(next);
@@ -64,8 +66,11 @@ export default function People() {
     (showInactive || p.active)
     && `${p.badge} ${p.display_name} ${p.username || ''} ${p.email || ''} ${p.position || ''} ${ROLE_LABELS[p.role]}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
 
-  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1)) * PAGE_SIZE;
-  const visible = sortRows(rows, PEOPLE_SORT, sort).slice(start, start + PAGE_SIZE);
+  const pages = Math.ceil(rows.length / PAGE_SIZE);
+  const current = Math.min(page, Math.max(0, pages - 1));
+  const start = showAll ? 0 : current * PAGE_SIZE;
+  const sorted = sortRows(rows, PEOPLE_SORT, sort);
+  const visible = showAll ? sorted : sorted.slice(start, start + PAGE_SIZE);
 
   const act = async (p, fn) => {
     setBusyId(p.id);
@@ -134,7 +139,7 @@ export default function People() {
             </ul>
           </Notice>
         )}
-        <div className="search-row">
+        <div className="search-row roster-search" ref={controls}>
           <Search size={20} aria-hidden className="search-icon" />
           <input type="search" className="search" placeholder="Search people" value={search} onChange={(e) => { changePage(0); setSearch(e.target.value); }} aria-label="Search people" />
         </div>
@@ -143,11 +148,21 @@ export default function People() {
         {!draft && error && <Notice kind="error">{error}</Notice>}
         {people.error && <Notice kind="error">{people.error}</Notice>}
         {people.loading && !people.data && <Loading />}
-        {rows.length > PAGE_SIZE && (
+        {roster && rows.length > 0 && (
           <nav className="card-head" aria-label="Roster pages">
-            <button type="button" className="btn btn-sm" disabled={!start} onClick={() => changePage(start / PAGE_SIZE - 1)}>Previous</button>
-            <span className="small" aria-live="polite">{start + 1}&ndash;{start + visible.length} of {rows.length}</span>
-            <button type="button" className="btn btn-sm" disabled={start + PAGE_SIZE >= rows.length} onClick={() => changePage(start / PAGE_SIZE + 1)}>Next</button>
+            <div className="row-wrap">
+              <span className="small" aria-live="polite">{start + 1}&ndash;{start + visible.length} of {rows.length}</span>
+              {pages > 1 && <button type="button" className="link-btn" onClick={() => { setShowAll(!showAll); changePage(0); }}>
+                {showAll ? '20 per page' : 'Show all'}
+              </button>}
+            </div>
+            {!showAll && pages > 1 && <div className="row-wrap">
+              <button type="button" className="btn btn-sm" aria-label="Previous page" disabled={!current} onClick={() => changePage(current - 1)}><ChevronLeft size={18} /></button>
+              <select className="roster-page" aria-label="Jump to page" value={current} onChange={e => changePage(Number(e.target.value))}>
+                {Array.from({ length: pages }, (_, i) => <option value={i} key={i}>Page {i + 1} of {pages}</option>)}
+              </select>
+              <button type="button" className="btn btn-sm" aria-label="Next page" disabled={current === pages - 1} onClick={() => changePage(current + 1)}><ChevronRight size={18} /></button>
+            </div>}
           </nav>
         )}
         {roster && !rows.length && <p role="status" className="muted">No people match. Try another search or show deactivated people.</p>}
@@ -194,6 +209,13 @@ export default function People() {
             </tbody>
           </table>
         </div>
+        {pages > 1 && <div className="card-head">
+          <button type="button" className="link-btn" onClick={() => controls.current.scrollIntoView()}>Back to search</button>
+          {!showAll && current < pages - 1 && <button type="button" className="btn btn-sm" onClick={() => {
+            changePage(current + 1);
+            controls.current.scrollIntoView();
+          }}>Next  {Math.min(PAGE_SIZE, rows.length - start - PAGE_SIZE)} <ChevronRight size={16} /></button>}
+        </div>}
       </section>
 
       <Modal open={Boolean(draft)} onClose={closeEditor} title={draft?.id ? 'Edit person' : 'Add person'}>
