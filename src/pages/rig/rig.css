@@ -43,3 +43,17 @@
   .rig-three { grid-template-columns: 1fr; }
   .rig-list { columns: 1; }
 }
+
+.report-sheet .rig-print-entry {
+  border-top: 1.5pt solid currentColor;
+  padding: 10pt 0 14pt;
+  font-size: 11pt;
+  line-height: 1.45;
+  break-inside: avoid;
+}
+.rig-print-entry header { display: flex; flex-wrap: wrap; gap: 4pt 16pt; align-items: baseline; break-after: avoid; }
+.rig-print-entry :is(strong, time) { white-space: nowrap; }
+.rig-print-entry header span { margin-left: auto; }
+.rig-print-entry ul { padding-left: 16pt; margin: 8pt 0; }
+.rig-print-entry li { margin: 3pt 0; white-space: pre-line; }
+.rig-print-entry footer { font-size: 10pt; border-top: 1px solid var(--border); padding-top: 6pt; }

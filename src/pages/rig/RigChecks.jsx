@@ -173,9 +173,18 @@ export default function RigChecks() {
       <PageHeader title="Rig checks" eyebrow={<Link to="/vpm">VPM</Link>}>
         <PrintReport title="Rig checks" disabled={!shown.length || !!data.error} reports={() => [
           { roomy: true, name: only ? 'Unreviewed problems' : 'Shift summary', note: shiftName,
-            columns: ['Vehicle / Unit','Crew / Time','Problems','Review'],
-            rows: shown.map(c => [[c.vehicle, unitName(c.unit)].join('\n'), c.name + ' · ' + c.badge + '\n' + formatTime(c.at),
-              c.problems.map(unitName).join('\n') || 'All good', reviewed(c)]) },
+            rows: shown,
+            content: shown.map(c => <article className="rig-print-entry" key={c.id}>
+              <header>
+                <strong>Vehicle {c.vehicle}</strong>
+                <strong>Unit {unitName(c.unit)}</strong>
+                <time dateTime={c.at}>{formatTime(c.at)}</time>
+                <span>{c.name} · {c.badge}</span>
+              </header>
+              {c.problems.length ? <ul>{c.problems.map((problem, i) =>
+                <li key={i}>{unitName(problem)}</li>)}</ul> : <p>All good</p>}
+              <footer>{reviewed(c)}</footer>
+            </article>) },
           { name: 'Full checklists', sheets: shown.map(sheet) },
         ]} />
         <button className="btn" title="Refresh" aria-label="Refresh" onClick={reload}><RefreshCw size={17} /></button>
