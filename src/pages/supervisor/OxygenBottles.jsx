@@ -27,13 +27,15 @@ export default function OxygenBottles() {
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
   const station = params.get('station') || '';
-  const bottles = useAsync(() => rpc('oxygen_bottles'), 'oxygen-bottles');
+  const bottles = useAsync(() => Promise.all([
+    rpc('oxygen_bottles'), rpc('location_summary'),
+  ]), 'oxygen-bottles');
   const [filters, setFilters] = useState({});
   const [column, setColumn] = useState(null);
   const [sort, setSort] = useState(null);
   const [search, setSearch] = useState('');
-  const all = useMemo(() => bottles.data || [], [bottles.data]);
-  const summary = useMemo(() => bottleSummary(all), [all]);
+  const all = useMemo(() => bottles.data?.[0] || [], [bottles.data]);
+  const summary = useMemo(() => bottleSummary(all, bottles.data?.[1]), [all, bottles.data]);
   const options = {
     number: [['D', 'D (portable)'], ['M', 'M (main)']],
     type: Object.entries(BOTTLE_TYPE),
@@ -94,9 +96,9 @@ export default function OxygenBottles() {
             ...(picked.length ? [report('Selected bottles', picked)] : []),
             { ...report('Current list', shown), note: [...labels, hydroLabels[hydro], search].filter(Boolean).join(' · ') },
             report('All bottles', all),
-            { name: 'Station totals', columns: ['Station','D full','D empty','M full','M empty'],
+            { name: 'By station', columns: ['Station','D full','D empty','M full','M empty'],
               rows: summary.rows.map(r => [r.name, r.D.full, r.D.empty, r.M.full, r.M.empty]) },
-            report('By station', all.filter(b => ['full','empty'].includes(b.status))
+            report('Assigned bottles by station', all.filter(b => ['full','empty'].includes(b.status))
               .sort((a,b) => (bottleWhere(a) || '').localeCompare(bottleWhere(b) || '', 'en', { numeric: true }))),
             ...Object.entries(hydroLabels).map(([key, label]) => report(key === 'soon' ? 'Due soon · 60 days' : label,
               all.filter(b => statusOf(b) === key).sort((a,b) => (a.hydro_due || '').localeCompare(b.hydro_due || '')))),

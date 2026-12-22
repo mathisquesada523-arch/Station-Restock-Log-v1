@@ -71,3 +71,13 @@ describe('oxygen table', () => {
     if (column === 'changed') for (const direction of [1, -1]) expect(find({}, '', { column, direction }).at(-1)).toBe('M001');
   });
 });
+
+test('all stations start at zero and only assigned bottles affect their own station', () => {
+  const stations = [42, 11].map(n => ({ location_id: String(n), station_number: n, name: 'Station ' + n }));
+  const { rows, other } = bottleSummary([{ status: 'unknown' }], stations);
+  expect(rows.map(r => r.station_number)).toEqual([11, 42]);
+  for (const r of rows) expect([r.D.full, r.D.empty, r.M.full, r.M.empty]).toEqual([0, 0, 0, 0]);
+  expect(other.unknown).toBe(1);
+  const next = bottleSummary([{ location_id: '42', size: 'D', status: 'full' }], stations);
+  expect(next.rows.map(r => r.D.full)).toEqual([0, 1]);
+});

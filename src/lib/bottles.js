@@ -47,14 +47,18 @@ export const BOTTLE_STATUS = {
 };
 
 // Per station: { D: {full, empty}, M: {full, empty} }, plus totals for the other statuses.
-export function bottleSummary(bottles) {
+export function bottleSummary(bottles, locations = []) {
   const places = new Map();
+  function addStation({ location_id, name, station_number }) {
+    places.set(location_id, { location_id, name, station_number,
+      D: { full: 0, empty: 0 }, M: { full: 0, empty: 0 } });
+  }
+  locations.forEach(addStation);
   const other = { truck: 0, vendor: 0, unknown: 0 };
   for (const b of bottles || []) {
     if (b.location_id && (b.status === 'full' || b.status === 'empty')) {
       if (!places.has(b.location_id)) {
-        places.set(b.location_id, { location_id: b.location_id, name: b.location_name, station_number: b.station_number,
-          D: { full: 0, empty: 0 }, M: { full: 0, empty: 0 } });
+        addStation({ location_id: b.location_id, name: b.location_name, station_number: b.station_number });
       }
       places.get(b.location_id)[b.size][b.status] += 1;
     } else if (b.status in other) {
