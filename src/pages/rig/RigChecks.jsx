@@ -32,29 +32,27 @@ const answerGroups = [
 ];
 const labels = { miles: 'Mileage', hours: 'Engine hours', radio_ids: 'Radio IDs', concerns: 'Concerns' };
 
-function Answers({ a }) {
-  return <div className="rig-answers">
-    {answerGroups.map(([title, keys]) => {
-      const present = keys.filter(k => k in a);
-      if (!present.length) return null;
-      return <section key={title}>
-        <h3>{title}{title === 'Vehicle' && a.form === 'suv' ? ' · SUV / QRV' : ''}</h3>
-        <dl>{present.map(k => {
-          const q = YES_NO[k], num = NUMBERS[k];
-          const pressure = oxygenAlert(k, a[k]);
-          const flagged = q ? a[k] !== q.good : num && outOfRange(k, a[k]);
-          const notes = [k === 'damage' && a.damage_location, a.missing?.[k]].filter(Boolean);
-          return <div key={k}>
-            <dt>{q?.label || num?.label || labels[k]}</dt>
-            <dd className={flagged || pressure === 'Replace' ? 'rig-err' : pressure ? 'rig-low' : ''}>
-              {q ? (a[k] ? 'Yes' : 'No') : a[k]}{num?.unit && ' ' + num.unit}{pressure && ' · ' + pressure}
-              {notes.length > 0 && <small>{notes.join(' · ')}</small>}
-            </dd>
-          </div>;
-        })}</dl>
-      </section>;
-    })}
-  </div>;
+function answerSections(a) {
+  return answerGroups.map(([title, keys]) => {
+    const present = keys.filter(k => k in a);
+    if (!present.length) return null;
+    return <section key={title}>
+      <h3>{title}{title === 'Vehicle' && a.form === 'suv' ? ' · SUV / QRV' : ''}</h3>
+      <dl>{present.map(k => {
+        const q = YES_NO[k], num = NUMBERS[k];
+        const pressure = oxygenAlert(k, a[k]);
+        const flagged = q ? a[k] !== q.good : num && outOfRange(k, a[k]);
+        const notes = [k === 'damage' && a.damage_location, a.missing?.[k]].filter(Boolean);
+        return <div key={k}>
+          <dt>{q?.label || num?.label || labels[k]}</dt>
+          <dd className={flagged || pressure === 'Replace' ? 'rig-err' : pressure ? 'rig-low' : ''}>
+            {q ? (a[k] ? 'Yes' : 'No') : a[k]}{num?.unit && ' ' + num.unit}{pressure && ' · ' + pressure}
+            {notes.length > 0 && <small>{notes.join(' · ')}</small>}
+          </dd>
+        </div>;
+      })}</dl>
+    </section>;
+  }).filter(Boolean);
 }
 
 function Reassign({ check, data, close, saved }) {
@@ -151,12 +149,14 @@ export default function RigChecks() {
   const sheet = c => ({
     roomy: true, heading: c.vehicle + ' · ' + unitName(c.unit),
     note: [shiftName, formatDateTime(c.at), c.name + ' (' + c.badge + ')', reviewed(c)].join(' · '),
-    content: <>
-      {c.reason && <p>{REASON[c.reason]} {c.switch_reason}</p>}
-      <strong>{c.problems.length ? c.problems.map(unitName).join(' · ') : 'All good'}</strong>
-      <Answers a={c.answers} />
-      {c.changes.map(x => <p key={x.at}>{unitName(x.from)} → {unitName(x.to)} · {x.by} · {formatDateTime(x.at)}</p>)}
-    </>,
+    sections: [
+      <div key="summary">
+        {c.reason && <p>{REASON[c.reason]} {c.switch_reason}</p>}
+        <strong>{c.problems.length ? c.problems.map(unitName).join(' · ') : 'All good'}</strong>
+      </div>,
+      ...answerSections(c.answers).map(section => <div key={section.key} className="rig-answers">{section}</div>),
+      ...c.changes.map(x => <p key={x.at}>{unitName(x.from)} → {unitName(x.to)} · {x.by} · {formatDateTime(x.at)}</p>),
+    ],
   });
 
   async function review(c, on) {
@@ -219,7 +219,7 @@ export default function RigChecks() {
             {c.reason && <p className="small">{REASON[c.reason]}{c.switch_reason ? ': ' + c.switch_reason : ''}</p>}
             {c.problems.length > 0 && <ul className="rig-problems">{c.problems.map((p) => <li key={p}>{unitName(p)}</li>)}</ul>}
             {c.changes.map((x) => <p key={x.at} className="muted small">Reassigned from {unitName(x.from)} to {unitName(x.to)} by {x.by}, {formatDateTime(x.at)}</p>)}
-            <details><summary className="small">All answers</summary><Answers a={c.answers} /></details>
+            <details><summary className="small">All answers</summary><div className="rig-answers">{answerSections(c.answers)}</div></details>
             <div className="rig-row-actions">
               <PrintReport title="Rig checks" label="Print check" reports={() => [{ name: 'Full checklist', ...sheet(c) }]} />
               <button type="button" className="btn" onClick={() => review(c, !c.reviewed_at)}>{c.reviewed_at ? 'Undo reviewed' : 'Mark reviewed'}</button>

@@ -153,6 +153,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 639px) {
+  .user-chip .avatar { display: none; }
+  .topbar-who .user-chip { padding-left: 0; border: 0; }
+  .user-meta { gap: 2px; }
+  .user-meta > span { white-space: normal; overflow-wrap: anywhere; }
+  .people-table, .people-table thead, .people-table tbody { display: block; }
+  .people-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .people-table thead tr { display: flex; }
+  .people-table thead th:last-child { display: none; }
+  .people-table tbody tr { border-top: 1px solid var(--border); padding: 10px; gap: 3px 8px; }
+  .people-table.table tbody td { border: none; padding: 0; overflow-wrap: anywhere; }
+  .people-table td.mono { font-size: .8rem; color: var(--muted); }
+  .people-table td:nth-child(2) { grid-column: 1; font-weight: 600; }
+  .people-table td .muted { font-weight: 400; }
+  .people-table td.num { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  .people-table td[colspan] { grid-column: 1 / -1; }
+}
 
 .tabs { background: transparent; }
 .tabs-inner { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; }
@@ -873,7 +890,8 @@ details.card[open] > summary { margin-bottom: 10px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab { padding: 0 6px; font-size: 0.86rem; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab.on::after { left: 6px; right: 6px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab-crew { padding: 0 8px; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) { margin-left: -6px; }
+  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) { margin-left: -4px; }
+  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) .tab { padding-inline: 4px; }
   .tabs-inner .tabs-admin { margin-left: 4px; padding-left: 8px; }
 }
 @media (max-width: 600px) {

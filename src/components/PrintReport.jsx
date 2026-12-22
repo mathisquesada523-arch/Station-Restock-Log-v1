@@ -22,6 +22,7 @@ export default function PrintReport({ title, reports, label = 'Print', disabled,
 export function CategoryPicker({ categories, picked, onChange }) {
   return <fieldset className="print-options">
     <legend>Categories to print</legend>
+    <div className="small" role="status">{picked.length ? picked.join(' · ') : 'All categories selected'}</div>
     <div className="print-categories">
       <label><input type="checkbox" checked={!picked.length} onChange={() => onChange([])} /> All categories</label>
       {categories.map(c => <label key={c}><input type="checkbox" checked={picked.includes(c)}
@@ -45,10 +46,10 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
   const sheets = !picked.length ? source : source.map(s => ({
     ...s, rows: s.rows.filter(row => picked.includes(row[0])),
   })).filter(s => s.rows.length);
-  const count = sheets.reduce((sum, s) => sum + (s.rows?.length ?? (s.content ? 1 : 0)), 0);
+  const count = sheets.reduce((sum, s) => sum + (s.rows?.length ?? (s.content || s.sections ? 1 : 0)), 0);
   const ready = !loading && !error && count > 0;
-  const output = ready && sheets.map((s, i) => (
-    <section className={'eom-sheet report-sheet' + (s.roomy || report.roomy ? ' report-roomy' : '')} key={i}>
+  const output = ready && sheets.map((s, i) => {
+    const heading = <>
       <header className="eom-sheet-head">
         <div>
           <div className="tiny muted">{import.meta.env.VITE_TEST_COPY === '1' && 'TEST COPY · '}Stay at Par · {title}</div>
@@ -61,22 +62,32 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
         </div>
       </header>
       {(s.note || report.note) && <p className="small">{s.note || report.note}</p>}
-      {s.content || (s.rows.length ? <table className="eom-sheet-table">
-        <thead>
-          <tr className="report-running"><th colSpan={(s.columns || report.columns).length}>
-            {s.heading || title} · {report.name} · {formatDate(opened)}
-            {import.meta.env.VITE_TEST_COPY === '1' && ' · TEST COPY'}
-          </th></tr>
-          <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
-        </thead>
-        {(s.groups || [{ rows: s.rows }]).map((group, index) => <tbody key={index}>
-          {group.name && <tr className="report-group"><th scope="rowgroup" colSpan={s.columns.length}>{group.name}</th></tr>}
-          {group.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
-            <td key={k}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}
-        </tbody>)}
-      </table> : <p>No matching entries.</p>)}
-    </section>
-  ));
+    </>;
+    return (
+      <section className={'eom-sheet report-sheet' + (s.roomy || report.roomy ? ' report-roomy' : '')} key={i}>
+        {s.sections ? (
+          <table className="rig-paper">
+            <thead><tr><th>{heading}</th></tr></thead>
+            <tbody>{s.sections.map(section => <tr key={section.key}><td>{section}</td></tr>)}</tbody>
+          </table>
+        ) : heading}
+        {!s.sections && (s.content || (s.rows.length ? <table className="eom-sheet-table">
+          <thead>
+            <tr className="report-running"><th colSpan={(s.columns || report.columns).length}>
+              {s.heading || title} · {report.name} · {formatDate(opened)}
+              {import.meta.env.VITE_TEST_COPY === '1' && ' · TEST COPY'}
+            </th></tr>
+            <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
+          </thead>
+          {(s.groups || [{ rows: s.rows }]).map((group, index) => <tbody key={index}>
+            {group.name && <tr className="report-group"><th scope="rowgroup" colSpan={s.columns.length}>{group.name}</th></tr>}
+            {group.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
+              <td key={k} data-label={(s.columns || report.columns)[k]}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}
+          </tbody>)}
+        </table> : <p>No matching entries.</p>))}
+      </section>
+    );
+  });
   return <div className="report-picker stack">
     {controls}
     {reports.length > 1 && <label className="field">Report

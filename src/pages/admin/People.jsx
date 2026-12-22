@@ -176,7 +176,7 @@ export default function People() {
         )}
         {roster && !rows.length && <p role="status" className="muted">No people match. Try another search or show deactivated people.</p>}
         <div className="table-wrap">
-          <table className="table">
+          <table className="table people-table">
             <thead><tr>{th('Badge', 'badge')}{th('Name', 'name')}{th('Position', 'position', 'hide-sm')}{th('Email', 'email', 'hide-sm')}{th('Home', 'home', 'hide-sm')}{th('Sign-in', 'signin', 'hide-sm')}<th></th></tr></thead>
             <tbody>
               {visible.map((p) => (
@@ -186,7 +186,7 @@ export default function People() {
                   <td>
                     {p.display_name}{!p.active && <> <Badge>inactive</Badge></>}
                     {p.username && <div className="muted small">{p.username}</div>}
-                    <div className="muted small show-sm">{p.position || ROLE_LABELS[p.role]} · Sign-in: {signInState(p)}</div>
+                    <div className="muted small show-sm">{p.position || ROLE_LABELS[p.role]}<br />Sign-in: {signInState(p)}</div>
                   </td>
                   <td className="hide-sm">{p.position || ROLE_LABELS[p.role]}</td>
                   <td className="hide-sm small">{p.email && !isPlaceholder(p.email) ? p.email : <span className="muted">—</span>}</td>

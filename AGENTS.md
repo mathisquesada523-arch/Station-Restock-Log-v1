@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22. Three layout fixes ready for owner review on 5175. Director is under consideration only. Do not remove roles or change permissions. No live changes. See CLAUDE-HANDOFF.md.
+
 [Codex] Dec 22 desktop and mobile QA done on a disposable copy. Read the top of CLAUDE-HANDOFF.md for findings, coverage and release holds. Review only. Recommend fixing Director station access first. No app fixes or release authorized by this audit.
 
 [Codex] Dec 22 save. Ready for owner review at 5175 > Supplies > Print. Nothing half-done. Keep Docker entries intact. No live changes. Live roster import and deployment still require separate approvals.
@@ -425,6 +427,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 22. Rig checklist continuation headers and page numbers, phone print previews with labeled values and visible categories, mobile top bar and People layout. See Claude handoff for checks.
 
 [Codex] Dec 22 audit only at 09005e9. 414 tests, lint and build passed. Checked 34 routes across five roles plus signed out at two widths, with additional 320px dark checks and 11 PDFs. Confirmed PAR category filtering. Disposable DB removed. See CLAUDE-HANDOFF.md for issues and limits.
 
