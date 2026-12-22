@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21, LIVE (owner asked): stayatpar.com connected.** The test app now lives at **https://app.stayatpar.com** (Netlify primary domain, HTTPS OK, serves `4ae6db6`; mcsoems.netlify.app still works). Cloudflare DNS: CNAME `app` -> mcsoems.netlify.app (DNS only, keep proxy off) + Netlify TXT `subdomain-owner-verification`. Supabase Site URL = https://app.stayatpar.com. Details in the top block of `CODEX-HANDOFF.md`. **Next:** owner tries it on a phone.
+
 **Claude, Dec 21 (save, handoff to Codex, Claude usage running out):** owner bought **stayatpar.com** (Cloudflare) as the product brand for reselling the app; not connected to anything yet. Everything since the last Codex section (phone fixes live, test site renamed to mcsoems.netlify.app, Supabase Site URL, domain) is in the new top block of `CODEX-HANDOFF.md`. Nothing half-done. **Next:** owner picks: connect stayatpar.com (ask first), full system test, or new work.
 
 **Test site address changed (owner renamed the Netlify project, Dec 21):** the v2 test site is now **https://mcsoems.netlify.app/** (serves the latest build, `4ae6db6`). The old https://restock-v2.netlify.app/ now returns 404; older entries below still say restock-v2. No app code points at the address. Supabase `restock-v2` Auth > URL Configuration: Site URL set to https://mcsoems.netlify.app (owner asked; was the default http://localhost:3000, so the old name was never there); no redirect URLs. The old app at stationrestocklogv1.netlify.app and the branch deploy are unchanged.
