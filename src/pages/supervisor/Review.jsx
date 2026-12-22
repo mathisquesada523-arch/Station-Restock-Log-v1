@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { useEffect, useState } from 'react';
 import { ArrowRightLeft, MinusCircle, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
@@ -300,6 +301,15 @@ function Activity({ can, hiddenKey }) {
   return (
     <div className="stack-lg activity-page">
       <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Latest 500 lines, including the rest of the last entry, from the last ${DAYS} days.`}>
+        {filter !== 'counts' && <PrintReport title="Supply activity" disabled={!rows.length} reports={() => [{
+          name: history && showRemoved ? 'Removed from history' : FILTERS.find(([key]) => key === filter)[1],
+          note: ['Latest 500 lines plus the last complete entry · Past ' + DAYS + ' days', search.trim()].filter(Boolean).join(' · '),
+          columns: ['When', 'Activity', 'Station', 'Supply', 'Qty', 'By', 'Notes'],
+          rows: rows.map(e => [formatDateTime(e.occurred_at), typeLabel(e),
+            [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, e.quantity,
+            [e.actor?.display_name, e.actor?.badge].filter(Boolean).join(' · '),
+            [e.flagged && (e.flag_reason || 'Flagged'), e.note, e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
+        }]} />}
         <RefreshButton source={events} />
       </PageHeader>
       <div className="segmented" role="radiogroup" aria-label="Show">
@@ -474,6 +484,11 @@ function CountsList({ can }) {
       {message && <Notice kind="ok">{message}</Notice>}
       {error && !undoing && <Notice kind="error">{error}</Notice>}
       {counts.error && <Notice kind="error">{counts.error}</Notice>}
+      {rows.length > 0 && <div><PrintReport title="Supply activity" label="Print counts" reports={() => [{
+        name: 'Counts · Past ' + DAYS + ' days', columns: ['Station','When','Counted by','Items','Needs','Open','Notes'],
+        rows: rows.map(c => [c.location_name, formatDateTime(c.counted_at), c.counted_by_name, c.count_lines,
+          c.need_lines, c.open_needs, [c.undone && 'Undone', c.note].filter(Boolean).join(' · ')]),
+      }]} /></div>}
       {counts.loading && !counts.data && <Loading />}
       {counts.data?.length === 0 && <EmptyState title="No counts yet">Counts appear here after a station or Freehold is counted.</EmptyState>}
       {rows.length > 1 && <SortBar sort={sort} onSort={onSort} options={[['time', 'Date'], ['station', 'Station'], ['by', 'Counted by']]} />}

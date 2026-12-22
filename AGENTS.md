@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Print previews ready to review on Docker 5175. Front end only. No live changes. Roster import to live and release still need separate approval as below.
+
 [Codex] People pagination ready for review on 5175. Live roster and release still pending separate approval as below.
 
 **[Codex] Docker 5175 roster imported and verified.** 161 active basic EMTs added, 19 matches skipped, six without required badges held. All 21 original rows identical. 182 total. One numbered username reported privately. Ask before live roster import. Recheck live People under lock and use the corrected Downloads CSV referenced below, excluding partial email and matches by badge, normalized name or email. Release remains separate and paused per CODEX-HANDOFF.md.
@@ -417,6 +419,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Local EOM-style PrintReport previews for People, Stations and details, Needs, Oxygen, VPM, Rig checks, Activity and counts, Supplies, PAR and templates. StationPrint matches latest nonvoid physical count per item to current PAR, ignores later movements and requests (use Needs for current delivery quantities). Checked local previews, including multi-page bottle selection. Chrome PDF tests with synthetic long table and rig checks, no physical printer. 414 tests, lint and build passed.
 
 [Codex] Local People page size 20, jump selector, Show all and Back to search. Verified first and last pages and all 182 on 5175. 411 tests passed, lint and build OK.
 

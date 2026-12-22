@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
@@ -135,16 +136,28 @@ export default function RigChecks() {
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(null);
-  const data = useAsync(() => rpc('rig_checks_list', { p_day: shift.day, p_night: shift.night }), 'rig-' + shift.day + shift.night);
+  const data = useAsync(async () => ({ shift, result: await rpc('rig_checks_list', { p_day: shift.day, p_night: shift.night }) }), 'rig-' + shift.day + shift.night);
   const admin = profile?.role === 'admin';
   if (!['admin', 'supervisor'].includes(profile?.role)) return <p>Not available for your role.</p>;
 
-  const d = data.data;
+  const d = data.data?.shift.day === shift.day && data.data.shift.night === shift.night ? data.data.result : null;
   const checks = d?.checks || [];
   const flagged = checks.filter((c) => c.problems.length);
   const shown = (only ? checks.filter((c) => c.problems.length && !c.reviewed_at) : checks)
     .slice().sort((x, y) => (y.problems.length > 0) - (x.problems.length > 0));
   const reload = data.reload;
+  const shiftName = shift.day + (shift.night ? ' · Night 7p–7a' : ' · Day 7a–7p');
+  const reviewed = c => c.reviewed_at ? 'Reviewed by ' + c.reviewed_by + ' · ' + formatDateTime(c.reviewed_at) : 'Not reviewed';
+  const sheet = c => ({
+    heading: c.vehicle + ' · ' + unitName(c.unit),
+    note: [shiftName, formatDateTime(c.at), c.name + ' (' + c.badge + ')', reviewed(c)].join(' · '),
+    content: <>
+      {c.reason && <p>{REASON[c.reason]} {c.switch_reason}</p>}
+      <strong>{c.problems.length ? c.problems.map(unitName).join(' · ') : 'All good'}</strong>
+      <Answers a={c.answers} />
+      {c.changes.map(x => <p key={x.at}>{unitName(x.from)} → {unitName(x.to)} · {x.by} · {formatDateTime(x.at)}</p>)}
+    </>,
+  });
 
   async function review(c, on) {
     setError(null);
@@ -158,6 +171,13 @@ export default function RigChecks() {
   return (
     <div className="stack rig-page">
       <PageHeader title="Rig checks" eyebrow={<Link to="/vpm">VPM</Link>}>
+        <PrintReport title="Rig checks" disabled={!shown.length || !!data.error} reports={() => [
+          { name: only ? 'Unreviewed problems' : 'Shift summary', note: shiftName,
+            columns: ['Vehicle','Unit','Time','Crew','Problems','Review'],
+            rows: shown.map(c => [c.vehicle, unitName(c.unit), formatTime(c.at), c.name + ' · ' + c.badge,
+              c.problems.map(unitName).join('\n') || 'All good', reviewed(c)]) },
+          { name: 'Full checklists', sheets: shown.map(sheet) },
+        ]} />
         <button className="btn" title="Refresh" aria-label="Refresh" onClick={reload}><RefreshCw size={17} /></button>
         {admin && <button className="btn" disabled={!d} onClick={() => setDialog({ kind: 'lists' })}>Edit lists</button>}
       </PageHeader>
@@ -192,6 +212,7 @@ export default function RigChecks() {
             {c.changes.map((x) => <p key={x.at} className="muted small">Reassigned from {unitName(x.from)} to {unitName(x.to)} by {x.by}, {formatDateTime(x.at)}</p>)}
             <details><summary className="small">All answers</summary><Answers a={c.answers} /></details>
             <div className="rig-row-actions">
+              <PrintReport title="Rig checks" label="Print check" reports={() => [{ name: 'Full checklist', ...sheet(c) }]} />
               <button type="button" className="btn" onClick={() => review(c, !c.reviewed_at)}>{c.reviewed_at ? 'Undo reviewed' : 'Mark reviewed'}</button>
               <button type="button" className="btn" onClick={() => setDialog({ kind: 'reassign', check: c })}>Reassign unit / vehicle</button>
             </div>

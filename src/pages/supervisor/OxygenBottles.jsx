@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Search } from 'lucide-react';
@@ -15,6 +16,11 @@ const titles = { number: 'Bottle', type: 'Type', status: 'Status', where: 'Where
 const hydroLabels = { expired: 'Expired', today: 'Due today', soon: 'Due within 60 days', current: 'Current', missing: 'Dates missing' };
 const todayInNJ = () => fleetTime().slice(0,10);
 const displayDate = value => value ? formatDate(value + 'T12:00:00Z') : 'Not set';
+const bottleReport = (name, list, today) => ({
+  name, columns: ['Bottle','Type','Status','Location','Last test','Due','Hydro status'],
+  rows: list.map(b => [b.number, bottleType(b), BOTTLE_STATUS[b.status], bottleWhere(b),
+    displayDate(b.hydro_last), displayDate(b.hydro_due), hydroLabels[hydroStatus(b.hydro_due, today)]]),
+});
 
 // Every oxygen bottle by number: where it is, full or empty, and its history.
 export default function OxygenBottles() {
@@ -41,6 +47,9 @@ export default function OxygenBottles() {
   const active = { ...filters, where: station || params.get('where') || '' };
   const activeKeys = Object.keys(titles).filter(key => key !== 'number' && active[key]);
   const [hydro, setHydro] = useState('');
+  const [picks, setPicks] = useState([]);
+  const picked = all.filter(b => picks.includes(b.id));
+  const togglePick = id => setPicks(ids => ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);
   const [today, setToday] = useState(todayInNJ);
   useEffect(() => {
     const id = setInterval(() => setToday(todayInNJ()), 60000);
@@ -77,6 +86,23 @@ export default function OxygenBottles() {
       <PageHeader eyebrow="Oxygen" title="Oxygen bottles"
         sub="Every bottle by number: mark, move, vendor swap.">
         <RefreshButton source={bottles} />
+        <PrintReport title="Oxygen bottles" disabled={!all.length} reports={() => {
+          const statusOf = b => hydroStatus(b.hydro_due, today);
+          const report = (name, list) => bottleReport(name, list, today);
+          const labels = Object.keys(active).map(k => options[k]?.find(([v]) => v === active[k])?.[1]);
+          return [
+            ...(picked.length ? [report('Selected bottles', picked)] : []),
+            { ...report('Current list', shown), note: [...labels, hydroLabels[hydro], search].filter(Boolean).join(' · ') },
+            report('All bottles', all),
+            { name: 'Station totals', columns: ['Station','D full','D empty','M full','M empty'],
+              rows: summary.rows.map(r => [r.name, r.D.full, r.D.empty, r.M.full, r.M.empty]) },
+            report('By station', all.filter(b => ['full','empty'].includes(b.status))
+              .sort((a,b) => (bottleWhere(a) || '').localeCompare(bottleWhere(b) || '', 'en', { numeric: true }))),
+            ...Object.entries(hydroLabels).map(([key, label]) => report(key === 'soon' ? 'Due soon · 60 days' : label,
+              all.filter(b => statusOf(b) === key).sort((a,b) => (a.hydro_due || '').localeCompare(b.hydro_due || '')))),
+            ...summary.rows.map(r => report(r.name, all.filter(b => b.location_id === r.location_id && ['full','empty'].includes(b.status)))),
+          ];
+        }} />
       </PageHeader>
 
       {write && (
@@ -149,7 +175,14 @@ export default function OxygenBottles() {
             })}
           </div>
         )}
-        <BottleList today={today} key={JSON.stringify([active, search, sort, hydro])} shown={shown} active={active} sort={sort} onFilter={setColumn}
+        <div className="row-wrap">
+          <span className="small">Selected for print · {picked.length}</span>
+          {picked.length > 0 && <>
+            <PrintReport title="Oxygen bottles" label="Print selected" reports={() => [bottleReport('Selected bottles', picked, today)]} />
+            <button type="button" className="link-btn" onClick={() => setPicks([])}>Clear selection</button>
+          </>}
+        </div>
+        <BottleList picks={picks} togglePick={togglePick} today={today} key={JSON.stringify([active, search, sort, hydro])} shown={shown} active={active} sort={sort} onFilter={setColumn}
           admin={can('admin.manage')} onSaved={bottles.reload} />
         <Modal open={!!column} title={titles[column]} onClose={() => setColumn(null)}
           actions={<button type="button" className="btn" onClick={() => setColumn(null)}>Close</button>}>
@@ -178,7 +211,7 @@ export default function OxygenBottles() {
 
 const PAGE_SIZE = 15;
 
-function BottleList({ today, shown, active, sort, onFilter, admin, onSaved }) {
+function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, admin, onSaved }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
 
@@ -217,7 +250,7 @@ function BottleList({ today, shown, active, sort, onFilter, admin, onSaved }) {
           <tbody>
             {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
-              <BottleRow today={today} key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
+              <BottleRow picked={picks.includes(b.id)} togglePick={togglePick} today={today} key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
                 admin={admin} onSaved={onSaved} />
             ))}
           </tbody>
@@ -227,7 +260,7 @@ function BottleList({ today, shown, active, sort, onFilter, admin, onSaved }) {
   );
 }
 
-function BottleRow({ today, b, open, onToggle, history, admin, onSaved }) {
+function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admin, onSaved }) {
   const hydro = hydroStatus(b.hydro_due, today);
   const [type, setType] = useState(b.material || '');
   const [saving, setSaving] = useState(false);
@@ -247,7 +280,7 @@ function BottleRow({ today, b, open, onToggle, history, admin, onSaved }) {
   return (
     <>
       <tr>
-        <td><button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button>
+        <td><input type="checkbox" aria-label={'Select ' + b.number + ' for print'} checked={picked} onChange={() => togglePick(b.id)} />{' '}<button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button>
           {b.hydro_due && hydro !== 'current' &&
             <div className={'small hydro-alert ' + hydro} title={displayDate(b.hydro_due)}>{hydro === 'soon' ? 'Due soon' : hydroLabels[hydro]}</div>}
         </td>

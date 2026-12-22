@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ClipboardList, Truck } from 'lucide-react';
@@ -98,6 +99,15 @@ export default function Needs() {
         sub={!selected ? 'Choose a region to see pickups and station drop-offs.'
           : pickup ? `Load at ${pickup}, then check each stop.` : 'Check each pickup location before heading to the stations.'}>
         <RefreshButton source={needs} />
+        <PrintReport title="Restock needs" disabled={!supply.ready || !snapshot.data || !!snapshot.error} reports={() => {
+          const scope = selected ? (region ? [region] : []) : groups;
+          return [{
+            name: selected || 'All regions', note: 'Current needs including open requests · Check off each delivery',
+            columns: ['Station','Supply','Pack','Pick up at','Needed','Done'],
+            rows: scope.flatMap(g => g.stations.flatMap(s => s.items.filter(i => i.needed > 0)
+              .map(i => [s.name, i.item_name, i.pack_note, sourceOf(i.item_id) ? placeName(sourceOf(i.item_id)) : 'Freehold', i.needed, '□']))),
+          }];
+        }} />
       </PageHeader>
       <div className="row-wrap needs-mode">
         {can('walkthrough.write') && (

@@ -1,0 +1,22 @@
+.modal:has(.report-picker) { width: min(940px, calc(100vw - 24px)); }
+.report-scroll { overflow: auto; max-height: 54dvh; overscroll-behavior: contain; }
+.report-scroll .report-sheet { min-width: 680px; }
+.report-scroll .report-running { display: none; }
+.report-sheet { overflow-wrap: anywhere; }
+.report-sheet .eom-sheet-meta { flex-shrink: 0; }
+.report-sheet td { white-space: pre-line; }
+.report-sheet td:first-child { font-weight: 600; }
+.report-paper { display: none; }
+@media print {
+  body:has(> .report-paper) > :not(.report-paper) { display: none !important; }
+  body:has(> .report-paper) { overflow: visible; height: auto; }
+  .report-paper { display: block; color-scheme: light; --text: #111; --border: #999; --surface-2: #eee; }
+  .report-paper .report-sheet { display: block; font-size: 10pt; }
+  .report-paper .eom-sheet-head { margin-bottom: 8pt; break-after: avoid; }
+  .report-paper .eom-sheet-table { margin-top: 8pt; font-size: 9pt; }
+  .report-paper thead { display: table-header-group; }
+  .report-paper .report-running th { color: #333; background: white; font-size: 8pt; }
+  .report-paper tr, .report-paper .rig-answers section { break-inside: avoid; }
+  .report-paper .rig-answers { grid-template-columns: 1fr 1fr; font-size: 9pt; }
+  .report-paper .rig-answers dl > div { padding: 2pt 0; }
+}

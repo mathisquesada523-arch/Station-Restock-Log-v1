@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Search, Upload } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
@@ -121,7 +122,15 @@ export default function People() {
 
   return (
     <div className="stack-lg">
-      <PageHeader eyebrow="Admin" title="People" sub="The roster. People are deactivated, never deleted." />
+      <PageHeader eyebrow="Admin" title="People" sub="The roster. People are deactivated, never deleted.">
+        <PrintReport title="People" disabled={!sorted.length} reports={() => [{
+          name: showInactive ? 'Roster including deactivated accounts' : 'Active roster',
+          note: search.trim() && 'Search · ' + search.trim(),
+          columns: ['Badge', 'Name', 'Username', 'Position', 'Email', 'Home', 'Sign-in'],
+          rows: sorted.map(p => [p.badge, p.display_name, p.username, p.position || ROLE_LABELS[p.role],
+            isPlaceholder(p.email) ? '' : p.email, p.home?.name, p.active ? signInState(p) : 'Inactive']),
+        }]} />
+      </PageHeader>
       <RosterImport onDone={(r) => { setMessage(r); people.reload(); }} />
 
       <section className="stack">

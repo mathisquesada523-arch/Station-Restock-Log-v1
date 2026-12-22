@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -54,7 +55,8 @@ function Board({admin}) {
   const [notice,setNotice] = useState('');
   // Owner: opening VPM always starts on Ambulances (no remembered tab).
   const [tab,setTab] = useState('Ambulances');
-  const {data,error,reload,refreshing} = useAsync(()=>rpc('vpm_board',{day_of:date||null}),date);
+  const {data:result,error,reload,refreshing} = useAsync(async ()=>({date,board:await rpc('vpm_board',{day_of:date||null})}),date);
+  const data = result?.board;
   useEffect(()=>{
     const timer=setInterval(()=>{
       if(!date && data?.today && data.today!==fleetTime().slice(0,10)) reload();
@@ -103,6 +105,26 @@ function Board({admin}) {
   function launch(kind,v){setNotice('');open({kind,v});}
   return <div className="vpm stack">
     <PageHeader title="Vehicle maintenance">
+      <PrintReport title="Vehicle maintenance" disabled={result.date !== date || !!error || refreshing} reports={() => {
+        const fleetRows = all.filter(v => historical ? v.onRoster : v.active);
+        const report = (name, vehicles, kind) => ({
+          name, note: 'Check date · ' + day + (historical ? ' · Assignments and vehicle details are current.' : ''),
+          columns: ['Vehicle','Assignment','Readiness','Miles','Hours','LOF / target','Ticket',kind === 'Extinguisher' ? 'Expires' : 'Daily check'],
+          rows: [...vehicles].sort((a,b) => compareValues(a.label,b.label)).map(v => [
+            v.label, place(current(v)), status(v), reading(v).miles, reading(v).hours,
+            [service(v)[1], v.info.target != null && v.info.basis !== 'off' && v.info.target + ' ' + v.info.basis].filter(Boolean).join('\n'),
+            v.info.ticket, kind === 'Extinguisher' ? v.info.expires : v.away ? 'Away' : v.daily ? 'Checked' : 'Unchecked']),
+        });
+        return [
+          report(['Current view', searching ? search : tab, ...selected].filter(Boolean).join(' · '), list, filter),
+          { name: 'Unit assignments · All active vehicles', columns: ['Unit','Vehicle','Region','Station','Readiness'],
+            rows: all.filter(v => v.active).sort((a,b) => compareValues(current(a).unit,current(b).unit))
+              .map(v => [unitName(current(v).unit) || 'Unassigned', v.label, current(v).region, current(v).station, status(v)]) },
+          report('All vehicles on roster', fleetRows),
+          ...Object.entries(cards).map(([key, test]) => report((key === 'Open LOF' ? 'LOF tickets' : key) + ' · All vehicle types',
+            (key === 'Retired' ? all : fleetRows).filter(test), key)),
+        ];
+      }} />
       <button className="btn" title="Refresh" aria-label="Refresh" disabled={refreshing} onClick={reload}><RefreshCw size={17}/></button>
       <Link className="btn" to="/vpm/rig-checks">Rig checks</Link>
       {admin && <button className="btn" onClick={()=>launch('Profile',{rev:0,info:{},active:true})}>Add vehicle</button>}

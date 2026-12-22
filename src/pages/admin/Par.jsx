@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
@@ -247,7 +248,25 @@ export default function Par() {
   return (
     <div className="stack-lg operations-page">
       <p><Link className="back-link" to="/admin/supplies">← Supplies</Link></p>
-      <PageHeader eyebrow="Admin" title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand." />
+      <PageHeader eyebrow="Admin" title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand.">
+        <PrintReport title="Stock targets (PAR)" disabled={!base.data || (!ready && !templates.data?.length)} reports={() => {
+          const columns = ['Category', 'Supply', 'Unit', 'Pack', 'PAR'];
+          const line = (i, par) => [i.category, i.name, i.unit, i.pack_note, par];
+          const reports = [];
+          if (loc && ready && (loc.type !== 'hub' || (hubDefaults.data?.location === locId && !hubDefaults.error))) {
+            reports.push({ name: loc.name + ' · Saved PAR', columns,
+              note: [editing && 'Unsaved edits excluded.', search.trim(), onlySet && 'Only items with PAR'].filter(Boolean).join(' · '),
+              rows: shown.filter(i => !onlySet || isSet(i)).map(i => line(i, isSet(i) ? effective(i) : 'Unset')) });
+          }
+          const sheets = (templates.data || []).map(t => {
+            const targets = new Map(t.lines.map(l => [l.item_id, l.par]));
+            return { heading: t.name, columns, rows: allItems.filter(i => targets.has(i.id)).map(i => line(i, targets.get(i.id))),
+              note: 'Saved template · ' + (followers(t.id).map(l => l.name).join(', ') || 'No linked stations') };
+          });
+          if (sheets.length > 1) reports.push({ name: 'All saved templates', sheets });
+          return reports.concat(sheets.map(s => ({ ...s, heading: null, name: 'Template · ' + s.heading })));
+        }} />
+      </PageHeader>
       {base.error && <Notice kind="error">{base.error}</Notice>}
 
       <section className="card stack-sm">

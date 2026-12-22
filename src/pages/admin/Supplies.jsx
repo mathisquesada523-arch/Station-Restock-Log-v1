@@ -1,3 +1,4 @@
+import PrintReport from '../../components/PrintReport.jsx';
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -175,6 +176,15 @@ export default function Supplies() {
   return (
     <div className="stack-lg">
       <PageHeader eyebrow="Admin" title="Supplies" sub="Items and categories, used on every screen.">
+        <PrintReport title="Supplies" disabled={!shown.length && !chosen.length} reports={() => {
+          const report = (name, list) => ({
+            name, columns: ['Category','Supply','Unit','Pack','Expiry tracking','Status'],
+            rows: sortRows(list, ITEM_SORT, sort).map(i => [i.category, i.name, i.unit, i.pack_note,
+              i.tracks_expiry ? 'Yes' : 'No', i.active ? 'Active' : 'Inactive']),
+          });
+          return [...(chosen.length ? [report('Selected supplies', chosen)] : []),
+            report(search.trim() ? 'Matching supplies · ' + search.trim() : 'Supply catalog', shown)];
+        }} />
         <Link className="btn" to="/admin/supplies/par">
           <Gauge size={18} aria-hidden /> PAR <ArrowRight size={16} aria-hidden />
         </Link>

@@ -1,3 +1,4 @@
+import StationPrint from '../../components/StationPrint.jsx';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardList, Cylinder, MapPin, PackagePlus, Plus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
@@ -32,7 +33,8 @@ export default function StationDetail() {
   const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
   const address = addresses.data?.[id] || '';
-  const supplier = useSupply(query).suppliers.has(id);
+  const supply = useSupply(query);
+  const supplier = supply.suppliers.has(id);
   // Oxygen tanks from Station 32: fulls here and empties waiting for pickup (none until the update is live).
   const oxygen = useAsync(() => rpc('oxygen_status', { p_location: id }).catch(() => []), `oxygen-${id}`);
   const oxyRows = loc?.type === 'hub' ? [] : (oxygen.data || []);
@@ -141,6 +143,7 @@ export default function StationDetail() {
     <div className="stack-lg">
       <p><Link to="/stations" className="back-link">← Stations</Link></p>
       <PageHeader eyebrow={loc?.type === 'hub' ? 'Hub' : loc?.region_name ? `${loc.region_name} region` : 'Station'} title={loc?.name || 'Station'} sub={loc ? `${loc.type === 'hub' ? 'Supply hub' : `${loc.type === 'main' ? 'Main station' : 'Sub station'} · ${loc.ambulance_count} ambulance${loc.ambulance_count === 1 ? '' : 's'}`}` : null}>
+        {loc && can('logs.read_all') && <StationPrint locations={[loc]} supply={supply} />}
         {loc?.unconfirmed && <Badge kind="warn">UNCONFIRMED</Badge>}
       </PageHeader>
 

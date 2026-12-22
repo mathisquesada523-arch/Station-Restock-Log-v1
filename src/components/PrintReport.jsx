@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Printer } from 'lucide-react';
+import { Modal } from './ui.jsx';
+import { formatDate, formatTime } from '../lib/time.js';
+import './print.css';
+
+// Build the report only while the preview is open. The printed copy lives outside
+// the scrolling dialog so browsers can paginate the entire table.
+export default function PrintReport({ title, reports, label = 'Print', disabled, children }) {
+  const [opened, setOpened] = useState(null);
+  return <>
+    <button type="button" className="btn" disabled={disabled} onClick={() => setOpened(new Date())}>
+      <Printer size={17} aria-hidden /> {label}
+    </button>
+    {opened && <Preview title={title} opened={opened} close={() => setOpened(null)} reports={reports}>
+      {children}
+    </Preview>}
+  </>;
+}
+
+function Preview({ children, reports, ...props }) {
+  return <Modal open title={'Print · ' + props.title} onClose={props.close}>
+    {children ? children(props) : <ReportPicker {...props} reports={reports()} />}
+  </Modal>;
+}
+
+export function ReportPicker({ reports, title, opened, close, controls, loading, error }) {
+  const [choice, setChoice] = useState('');
+  const report = reports.find(r => r.name === choice) || reports[0];
+  const sheets = report?.sheets || (report ? [report] : []);
+  const count = sheets.reduce((sum, s) => sum + (s.rows?.length ?? (s.content ? 1 : 0)), 0);
+  const ready = !loading && !error && count > 0;
+  const output = ready && sheets.map((s, i) => (
+    <section className="eom-sheet report-sheet" key={i}>
+      <header className="eom-sheet-head">
+        <div>
+          <div className="tiny muted">{import.meta.env.VITE_TEST_COPY === '1' && 'TEST COPY · '}Stay at Par · {title}</div>
+          <h2>{s.heading || report.name}</h2>
+          {s.heading && <strong>{report.name}</strong>}
+        </div>
+        <div className="eom-sheet-meta small">
+          <strong>{formatDate(opened)}</strong><div>{formatTime(opened)} ET</div>
+          {s.rows && <div>{s.rows.length} {s.rows.length === 1 ? 'entry' : 'entries'}</div>}
+        </div>
+      </header>
+      {(s.note || report.note) && <p className="small">{s.note || report.note}</p>}
+      {s.content || (s.rows.length ? <table className="eom-sheet-table">
+        <thead>
+          <tr className="report-running"><th colSpan={(s.columns || report.columns).length}>
+            {s.heading || title} · {report.name} · {formatDate(opened)}
+            {import.meta.env.VITE_TEST_COPY === '1' && ' · TEST COPY'}
+          </th></tr>
+          <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
+        </thead>
+        <tbody>{s.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
+          <td key={k}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}</tbody>
+      </table> : <p>No matching entries.</p>)}
+    </section>
+  ));
+  return <div className="report-picker stack">
+    {controls}
+    {reports.length > 1 && <label className="field">Report
+      <select aria-label="Report" value={report.name} onChange={e => setChoice(e.target.value)}>
+        {reports.map(r => <option key={r.name}>{r.name}</option>)}
+      </select>
+    </label>}
+    <div className="card-head">
+      <button type="button" className="btn" onClick={close}>Close</button>
+      <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => window.print()}>
+        Print / Save PDF
+      </button>
+    </div>
+    {!ready ? <p role="status">{error || (loading ? 'Preparing report…' : 'No matching entries.')}</p> : <>
+      <div className="report-scroll" key={report.name + sheets[0]?.heading} tabIndex={0} aria-label="Print preview">{output}</div>
+      {createPortal(<div className="report-paper">{output}</div>, document.body)}
+    </>}
+  </div>;
+}

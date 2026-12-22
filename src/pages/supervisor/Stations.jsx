@@ -1,3 +1,4 @@
+import StationPrint from '../../components/StationPrint.jsx';
 import { Link } from 'react-router-dom';
 import { query, rpc } from '../../lib/supabase.js';
 import { deliveryGroups, deliveryStops } from '../../lib/needs.js';
@@ -28,6 +29,7 @@ export default function Stations() {
     <div className="stack-lg">
       <PageHeader eyebrow="Supervisor" title="Stations" sub="Pick a station to see stock, count supplies, or restock.">
         <RefreshButton source={summary} />
+        <StationPrint locations={rows} supply={supply} />
       </PageHeader>
       {summary.error && <Notice kind="error">{summary.error}</Notice>}
       {summary.loading && !summary.data && <Loading />}
