@@ -57,7 +57,7 @@ test('crews see only what is on; editors always see everything', async () => {
       on conflict (vehicle) do update set info = excluded.info`, [label, JSON.stringify({ unit })]);
   }
   expect((await page(emt)).units.map((u) => [u.unit, u.region])).toEqual([
-    ['MS111', 'West'], ['MS213', 'South'], ['Event 1', null], ['MS402', null], ['MS902', null]]);
+    ['MS111', 'West'], ['MS213', 'South'], ['Event 1', null]]);
   await db.query(`update public.eom_vehicles set active = false where label = 'SO-60'`);
   expect((await page(emt)).units.map((u) => u.vehicle)).not.toContain('SO-60');
 
@@ -84,16 +84,18 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   const set = (who, ...changes) => call(db, who, 'set_unit_vehicles', [JSON.stringify(changes)]);
   const on = async () => Object.fromEntries((await page(sup)).units.map((u) => [u.unit, u.vehicle]));
   const before = await on();
-  expect(before).toEqual({ MS111: 'SO-64', MS213: 'SO-60', MS402: 'SO-62', 'Event 1': 'SO-61', MS902: 'SO-63' });
+  expect(before).toEqual({ MS111: 'SO-64', MS213: 'SO-60', 'Event 1': 'SO-61' });
 
   // Editors get everything to pick from; crews do not.
   const p = await page(sup);
   expect(p.all_units).toContainEqual({ unit: 'MS311', suv: false, region: 'Central' });
-  expect(p.all_units).toContainEqual({ unit: 'MS902', suv: true, region: null });
-  // Supervisor units sit under Other; FTO units stay in their region.
+  expect(p.all_units).toContainEqual({ unit: 'MS310', suv: true, region: 'Central' });
+  // Supervisor units are left off; FTO units stay in their region; Other is only the Event units.
   const region = Object.fromEntries(p.all_units.map((u) => [u.unit, u.region]));
-  for (const u of ['MS101', 'MS102', 'MS201', 'MS202', 'MS301', 'MS302', 'MS401', 'MS402']) expect(region[u]).toBe(null);
+  for (const u of ['MS101', 'MS102', 'MS201', 'MS202', 'MS301', 'MS302', 'MS401', 'MS402', 'MS901', 'MS902']) expect(region).not.toHaveProperty(u);
   expect([region.MS110, region.MS210, region.MS310, region.MS410]).toEqual(['West', 'South', 'Central', 'Bayshore']);
+  expect(p.all_units.filter((u) => !u.region).map((u) => u.unit)).toEqual(['Event 1', 'Event 2']);
+  expect(p.vehicles.find((v) => v.label === 'SO-63').unit).toBe('MS902');
   expect(p.vehicles.find((v) => v.label === 'SO-60')).toMatchObject({ id: id['SO-60'], status: 'Reserve' });
   expect(await page(emt)).not.toHaveProperty('vehicles');
 
@@ -117,10 +119,10 @@ test('supervisors change which vehicle a unit is on; VPM and rig checks follow',
   // Swap two, take one off, all in one save.
   expect((await set(sup, { unit: 'MS111', vehicle: id['SO-60'], was: [id['SO-64']] },
     { unit: 'MS213', vehicle: id['SO-64'], was: [id['SO-60']] }, { unit: 'Event 1', vehicle: null, was: [id['SO-61']] })).error).toBeFalsy();
-  expect(await on()).toEqual({ MS111: 'SO-60', MS213: 'SO-64', MS402: 'SO-62', MS902: 'SO-63' });
+  expect(await on()).toEqual({ MS111: 'SO-60', MS213: 'SO-64' });
   // Taking a vehicle another unit had leaves that unit without one.
   expect((await set(admin, { unit: 'MS311', vehicle: id['SO-64'], was: [] })).error).toBeFalsy();
-  expect(await on()).toEqual({ MS111: 'SO-60', MS311: 'SO-64', MS402: 'SO-62', MS902: 'SO-63' });
+  expect(await on()).toEqual({ MS111: 'SO-60', MS311: 'SO-64' });
 
   const form = (await call(db, emt, 'rig_check_form')).value;
   expect(form.vehicles.find((v) => v.label === 'SO-60').unit).toBe('MS111');

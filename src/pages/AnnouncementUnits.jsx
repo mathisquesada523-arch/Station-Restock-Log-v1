@@ -7,13 +7,12 @@ const SEVERAL = 'several';
 // Edit mode of "Units and vehicles": pick the vehicle for any unit, then save them together.
 export default function AnnouncementUnits({ page, draft, setDraft, busy, error, save }) {
   const rows = unitRows(page);
-  const { changes, lost, clash } = unitPlan(rows, draft);
+  const { changes, lost, clash } = unitPlan(rows, draft, page.vehicles);
   const vehicle = Object.fromEntries(page.vehicles.map((v) => [v.id, v]));
-  const unitsOn = (id) => rows.filter((r) => r.now.includes(id)).map((r) => r.unit);
   const names = (list) => list.map((id) => vehicle[id]?.label).filter(Boolean).join(' and ');
   const option = (v, row) => {
-    const others = unitsOn(v.id).filter((u) => u !== row.unit);
-    return [v.label, others.length && `now ${others.join(', ')}`, v.status && v.status !== 'In service' && v.status].filter(Boolean).join(' · ');
+    const other = v.unit && !row.now.includes(v.id) && `now ${v.unit}`;
+    return [v.label, other, v.status && v.status !== 'In service' && v.status].filter(Boolean).join(' · ');
   };
 
   return (

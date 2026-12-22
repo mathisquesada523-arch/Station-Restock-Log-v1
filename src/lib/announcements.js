@@ -32,8 +32,8 @@ export const vehiclesFor = (row, vehicles) =>
   (row.unlisted ? [] : vehicleGroups(vehicles.filter((v) => (rigForm(v) === 'suv') === !!row.suv)));
 
 // What the picks (`draft`: unit -> vehicle id, '' = no vehicle) change:
-// changes = what to save, lost = units left without a vehicle, clash = two units picked for one vehicle.
-export function unitPlan(rows, draft) {
+// changes = what to save, lost = units left without a vehicle (supervisor units too, which are not listed), clash = two units picked for one vehicle.
+export function unitPlan(rows, draft, vehicles = []) {
   const changed = (r) => draft[r.unit] !== undefined && (r.now.length > 1 || (r.now[0] || '') !== draft[r.unit]);
   const changes = rows.filter(changed).map((r) => ({ unit: r.unit, vehicle: draft[r.unit] || null, was: r.now }));
   const taken = new Map();
@@ -44,7 +44,8 @@ export function unitPlan(rows, draft) {
     else taken.set(c.vehicle, c.unit);
   }
   const lost = rows.filter((r) => !changed(r) && r.now.length > 0 && r.now.every((v) => taken.has(v))).map((r) => r.unit);
-  return { changes, lost, clash };
+  const hidden = vehicles.filter((v) => v.unit && taken.has(v.id) && !rows.some((r) => r.now.includes(v.id))).map((v) => v.unit);
+  return { changes, lost: [...lost, ...hidden], clash };
 }
 
 // Where Continue goes: the page the person was opening before sign-in, else their usual first page.

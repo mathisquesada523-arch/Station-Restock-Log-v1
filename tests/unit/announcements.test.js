@@ -42,5 +42,7 @@ test('picks: what is saved, who loses a vehicle, two units on one vehicle', () =
   expect(unitPlan(rows, { MS311: 'b' })).toEqual({ changes: [{ unit: 'MS311', vehicle: 'b', was: ['a'] }], lost: ['MS213'], clash: null });
   expect(unitPlan(rows, { MS311: 'b', MS213: 'a' })).toMatchObject({ lost: [], clash: null });
   expect(unitPlan(rows, { MS311: '', MS101: 'z', MS213: 'z' }).clash).toEqual({ units: ['MS213', 'MS101'], vehicle: 'z' });
+  // A supervisor unit is not listed, but losing its vehicle is still said.
+  expect(unitPlan(rows, { MS101: 'q' }, [{ id: 'q', unit: 'MS201' }]).lost).toEqual(['MS201']);
   expect(unitPlan(rows, { 'Old 9': '' }).changes).toEqual([{ unit: 'Old 9', vehicle: null, was: ['c', 'd'] }]);
 });
