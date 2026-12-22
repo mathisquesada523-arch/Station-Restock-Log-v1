@@ -54,11 +54,14 @@ declare
   v_edit boolean := public.has_permission('walkthrough.write');
   v_on boolean;
   v_units boolean;
+  v_sup text[];
 begin
   if v_org is null then
     raise exception 'You need to sign in first.' using errcode = '42501';
   end if;
   select page_on, show_units into v_on, v_units from public.announcement_settings where organization_id = v_org;
+  v_sup := array(select upper(t.item) from public.rig_lists l cross join jsonb_array_elements_text(l.items) t(item)
+    where l.organization_id = v_org and l.list = 'sup_units');
   v_on := coalesce(v_on, false);
   v_units := coalesce(v_units, false);
   return jsonb_build_object('on', v_on, 'show_units', v_units, 'can_edit', v_edit,
@@ -71,9 +74,11 @@ begin
       select jsonb_agg(jsonb_build_object('unit', public._rig_unit_of(p.info), 'vehicle', v.label, 'vehicle_id', v.id, 'status', p.info ->> 'status', 'region', r.name)
         order by r.sort_order nulls last, public._rig_unit_of(p.info), v.sort_order, v.label)
       from public.eom_vehicles v join public.vpm_profiles p on p.vehicle = v.id
-      -- The first digit of the unit number is its region (MS311 = 3, Central). Event and MS9xx units have none.
+      -- The first digit of the unit number is its region (MS311 = 3, Central). Event and MS9xx units have none,
+      -- and supervisor units (the rig check's sup_units list) are kept out of the regions (owner): all show under Other.
       left join public.regions r on r.organization_id = v_org
         and r.code::text = substring(upper(public._rig_unit_of(p.info)) from '^MS([0-9])')
+        and upper(public._rig_unit_of(p.info)) <> all (v_sup)
       where v.organization_id = v_org and v.active and public._rig_unit_of(p.info) is not null), '[]'::jsonb)
       else '[]'::jsonb end)
     -- Editors also get every unit (on a vehicle or not) and every active vehicle to choose from.
@@ -85,7 +90,8 @@ begin
           union
           select t.item, true from public.rig_lists l cross join jsonb_array_elements_text(l.items) t(item)
             where l.organization_id = v_org and l.list in ('sup_units', 'fto_units')) x
-        left join public.regions r on r.organization_id = v_org and r.code::text = substring(upper(x.unit) from '^MS([0-9])')), '[]'::jsonb),
+        left join public.regions r on r.organization_id = v_org and r.code::text = substring(upper(x.unit) from '^MS([0-9])')
+          and upper(x.unit) <> all (v_sup)), '[]'::jsonb),
       'vehicles', coalesce((
         select jsonb_agg(jsonb_build_object('id', v.id, 'label', v.label, 'status', p.info ->> 'status',
           'info', jsonb_strip_nulls(jsonb_build_object('type', p.info -> 'type'))) order by v.sort_order, v.label)
