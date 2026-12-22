@@ -149,7 +149,7 @@ export default function RigChecks() {
   const shiftName = shift.day + (shift.night ? ' · Night 7p–7a' : ' · Day 7a–7p');
   const reviewed = c => c.reviewed_at ? 'Reviewed by ' + c.reviewed_by + ' · ' + formatDateTime(c.reviewed_at) : 'Not reviewed';
   const sheet = c => ({
-    heading: c.vehicle + ' · ' + unitName(c.unit),
+    roomy: true, heading: c.vehicle + ' · ' + unitName(c.unit),
     note: [shiftName, formatDateTime(c.at), c.name + ' (' + c.badge + ')', reviewed(c)].join(' · '),
     content: <>
       {c.reason && <p>{REASON[c.reason]} {c.switch_reason}</p>}
@@ -172,9 +172,9 @@ export default function RigChecks() {
     <div className="stack rig-page">
       <PageHeader title="Rig checks" eyebrow={<Link to="/vpm">VPM</Link>}>
         <PrintReport title="Rig checks" disabled={!shown.length || !!data.error} reports={() => [
-          { name: only ? 'Unreviewed problems' : 'Shift summary', note: shiftName,
-            columns: ['Vehicle','Unit','Time','Crew','Problems','Review'],
-            rows: shown.map(c => [c.vehicle, unitName(c.unit), formatTime(c.at), c.name + ' · ' + c.badge,
+          { roomy: true, name: only ? 'Unreviewed problems' : 'Shift summary', note: shiftName,
+            columns: ['Vehicle / Unit','Crew / Time','Problems','Review'],
+            rows: shown.map(c => [[c.vehicle, unitName(c.unit)].join('\n'), c.name + ' · ' + c.badge + '\n' + formatTime(c.at),
               c.problems.map(unitName).join('\n') || 'All good', reviewed(c)]) },
           { name: 'Full checklists', sheets: shown.map(sheet) },
         ]} />

@@ -1,4 +1,4 @@
-import PrintReport from '../../components/PrintReport.jsx';
+import PrintReport, { ReportPicker } from '../../components/PrintReport.jsx';
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -176,15 +176,9 @@ export default function Supplies() {
   return (
     <div className="stack-lg">
       <PageHeader eyebrow="Admin" title="Supplies" sub="Items and categories, used on every screen.">
-        <PrintReport title="Supplies" disabled={!shown.length && !chosen.length} reports={() => {
-          const report = (name, list) => ({
-            name, columns: ['Category','Supply','Unit','Pack','Expiry tracking','Status'],
-            rows: sortRows(list, ITEM_SORT, sort).map(i => [i.category, i.name, i.unit, i.pack_note,
-              i.tracks_expiry ? 'Yes' : 'No', i.active ? 'Active' : 'Inactive']),
-          });
-          return [...(chosen.length ? [report('Selected supplies', chosen)] : []),
-            report(search.trim() ? 'Matching supplies · ' + search.trim() : 'Supply catalog', shown)];
-        }} />
+        <PrintReport title="Supplies" disabled={!shown.length && !chosen.length}>
+          {props => <SupplyPrint {...props} shown={shown} chosen={chosen} search={search} sort={sort} />}
+        </PrintReport>
         <Link className="btn" to="/admin/supplies/par">
           <Gauge size={18} aria-hidden /> PAR <ArrowRight size={16} aria-hidden />
         </Link>
@@ -400,4 +394,40 @@ export default function Supplies() {
       </Modal>
     </div>
   );
+}
+
+function SupplyPrint({ shown, chosen, search, sort, ...props }) {
+  const [selectedOnly, setSelectedOnly] = useState(!!chosen.length);
+  const [picked, setPicked] = useState([]);
+  const list = selectedOnly ? chosen : shown;
+  const categories = [...new Set(list.map(i => i.category))].sort();
+  const groups = categories.filter(c => !picked.length || picked.includes(c)).map(name => ({
+    name,
+    rows: sortRows(list.filter(i => i.category === name), ITEM_SORT, sort).map(i => [
+      i.name + (i.active ? '' : ' (inactive)'), i.unit, i.pack_note, i.tracks_expiry ? 'Yes' : 'No',
+    ]),
+  }));
+  const controls = <>
+    {chosen.length > 0 && <label className="field">Print from
+      <select value={selectedOnly ? 'selected' : 'shown'} onChange={e => {
+        setSelectedOnly(e.target.value === 'selected');
+        setPicked([]);
+      }}>
+        <option value="selected">Selected supplies ({chosen.length})</option>
+        <option value="shown">Current list ({shown.length})</option>
+      </select>
+    </label>}
+    <details>
+      <summary>Categories · {picked.length ? picked.length + ' selected' : 'All'}</summary>
+      <button type="button" className="btn btn-sm" onClick={() => setPicked([])}>All categories</button>
+      <div className="print-filters print-categories">
+        {categories.map(c => <label key={c}><input type="checkbox" checked={picked.includes(c)}
+          onChange={e => setPicked(e.target.checked ? [...picked, c] : picked.filter(x => x !== c))} /> {c}</label>)}
+      </div>
+    </details>
+  </>;
+  return <ReportPicker {...props} controls={controls} reports={[{
+    name: selectedOnly ? 'Selected supplies' : search.trim() ? 'Matching supplies · ' + search.trim() : 'Supply catalog',
+    roomy: true, columns: ['Supply', 'Unit', 'Pack', 'Track expiry'], groups, rows: groups.flatMap(g => g.rows),
+  }]} />;
 }

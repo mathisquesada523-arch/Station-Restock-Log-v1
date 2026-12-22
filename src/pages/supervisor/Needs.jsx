@@ -1,4 +1,4 @@
-import PrintReport from '../../components/PrintReport.jsx';
+import PrintReport, { ReportPicker } from '../../components/PrintReport.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ClipboardList, Truck } from 'lucide-react';
@@ -99,15 +99,10 @@ export default function Needs() {
         sub={!selected ? 'Choose a region to see pickups and station drop-offs.'
           : pickup ? `Load at ${pickup}, then check each stop.` : 'Check each pickup location before heading to the stations.'}>
         <RefreshButton source={needs} />
-        <PrintReport title="Restock needs" disabled={!supply.ready || !snapshot.data || !!snapshot.error} reports={() => {
-          const scope = selected ? (region ? [region] : []) : groups;
-          return [{
-            name: selected || 'All regions', note: 'Current needs including open requests · Check off each delivery',
-            columns: ['Station','Supply','Pack','Pick up at','Needed','Done'],
-            rows: scope.flatMap(g => g.stations.flatMap(s => s.items.filter(i => i.needed > 0)
-              .map(i => [s.name, i.item_name, i.pack_note, sourceOf(i.item_id) ? placeName(sourceOf(i.item_id)) : 'Freehold', i.needed, '□']))),
-          }];
-        }} />
+        <PrintReport title="Restock needs" disabled={!supply.ready || !snapshot.data || !!snapshot.error}>
+          {props => <NeedsPrint {...props} groups={groups} selected={selected}
+            pickupFor={id => pickupName(sourceOf(id) || 'hub')} />}
+        </PrintReport>
       </PageHeader>
       <div className="row-wrap needs-mode">
         {can('walkthrough.write') && (
@@ -275,4 +270,35 @@ export default function Needs() {
       </>}
     </div>
   );
+}
+
+function NeedsPrint({ groups, selected, pickupFor, ...props }) {
+  const [region, setRegion] = useState(selected || '');
+  const [station, setStation] = useState('');
+  const [pickup, setPickup] = useState('');
+  const [reason, setReason] = useState('');
+  const stations = groups.filter(g => !region || g.name === region).flatMap(g => g.stations)
+    .filter(s => s.items.some(i => i.needed > 0));
+  const lines = stations.filter(s => !station || s.name === station).flatMap(s =>
+    s.items.filter(i => i.needed > 0).map(i => ({ stationName: s.name, item: i, from: pickupFor(i.item_id) })));
+  const field = (label, value, options, change) => <label className="field">{label}
+    <select value={value} onChange={e => change(e.target.value)}>
+      <option value="">All</option>
+      {options.map(x => <option key={x}>{x}</option>)}
+    </select>
+  </label>;
+  const controls = <div className="print-filters">
+    {field('Region', region, groups.map(g => g.name), x => { setRegion(x); setStation(''); setPickup(''); })}
+    {field('Station', station, stations.map(s => s.name), x => { setStation(x); setPickup(''); })}
+    {field('Pick up at', pickup, [...new Set(lines.map(l => l.from))], setPickup)}
+    {field('Reason', reason, ['Below PAR', 'Open requests'], setReason)}
+  </div>;
+  const rows = lines.filter(({ item, from }) => (!pickup || from === pickup) &&
+    (!reason || (reason === 'Below PAR' ? item.shortfall > 0 : item.requested > 0)))
+    .map(({ stationName, item, from }) => [stationName, item.item_name, item.pack_note, from, item.needed, '□']);
+  return <ReportPicker {...props} controls={controls} reports={[{
+    name: [region || 'All regions', station, pickup && 'Pickup at ' + pickup, reason].filter(Boolean).join(' · '),
+    note: 'Needed shows the full delivery quantity including open requests. Check off each delivery.',
+    columns: ['Station','Supply','Pack','Pick up at','Needed','Done'], rows,
+  }]} />;
 }

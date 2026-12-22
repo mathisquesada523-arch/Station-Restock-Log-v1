@@ -32,7 +32,7 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
   const count = sheets.reduce((sum, s) => sum + (s.rows?.length ?? (s.content ? 1 : 0)), 0);
   const ready = !loading && !error && count > 0;
   const output = ready && sheets.map((s, i) => (
-    <section className="eom-sheet report-sheet" key={i}>
+    <section className={'eom-sheet report-sheet' + (s.roomy || report.roomy ? ' report-roomy' : '')} key={i}>
       <header className="eom-sheet-head">
         <div>
           <div className="tiny muted">{import.meta.env.VITE_TEST_COPY === '1' && 'TEST COPY · '}Stay at Par · {title}</div>
@@ -53,8 +53,11 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
           </th></tr>
           <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
         </thead>
-        <tbody>{s.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
-          <td key={k}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}</tbody>
+        {(s.groups || [{ rows: s.rows }]).map((group, index) => <tbody key={index}>
+          {group.name && <tr className="report-group"><th scope="rowgroup" colSpan={s.columns.length}>{group.name}</th></tr>}
+          {group.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
+            <td key={k}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}
+        </tbody>)}
       </table> : <p>No matching entries.</p>)}
     </section>
   ));

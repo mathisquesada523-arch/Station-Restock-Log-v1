@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Review expanded rig checks, Supplies categories and Needs print filters on 5175. Local only. Live roster and deployment still pending separate approval.
+
 [Codex] Print previews ready to review on Docker 5175. Front end only. No live changes. Roster import to live and release still need separate approval as below.
 
 [Codex] People pagination ready for review on 5175. Live roster and release still pending separate approval as below.
@@ -419,6 +421,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] More readable full-width rig sections and four-column summaries, grouped Supplies with multi-category printing, Needs region/station/pickup/reason filters retaining full delivery quantities. 414 tests, lint, build and Chrome sample PDFs at 375px passed. No physical print test.
 
 [Codex] Local EOM-style PrintReport previews for People, Stations and details, Needs, Oxygen, VPM, Rig checks, Activity and counts, Supplies, PAR and templates. StationPrint matches latest nonvoid physical count per item to current PAR, ignores later movements and requests (use Needs for current delivery quantities). Checked local previews, including multi-page bottle selection. Chrome PDF tests with synthetic long table and rig checks, no physical printer. 414 tests, lint and build passed.
 
