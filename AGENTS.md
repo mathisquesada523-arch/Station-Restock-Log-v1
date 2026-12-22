@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 save. Ready for owner review at 5175 > Supplies > Print. Nothing half-done. Keep Docker entries intact. No live changes. Live roster import and deployment still require separate approvals.
+
 [Codex] Review expanded rig checks, Supplies categories and Needs print filters on 5175. Local only. Live roster and deployment still pending separate approval.
 
 [Codex] Print previews ready to review on Docker 5175. Front end only. No live changes. Roster import to live and release still need separate approval as below.
@@ -421,6 +423,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] 874008e replaced the cramped shift summary table with a single header line per check and full-width findings, verified on the open night shift preview. 9f8a6bb shows category checkboxes directly on Supplies, PAR and template printouts. Supplies defaults to full catalog even during search. Lint and build passed. Sample PDFs verified Airway alone and Airway plus Trauma. PAR filters and physical printing not separately tested.
 
 [Codex] More readable full-width rig sections and four-column summaries, grouped Supplies with multi-category printing, Needs region/station/pickup/reason filters retaining full delivery quantities. 414 tests, lint, build and Chrome sample PDFs at 375px passed. No physical print test.
 
