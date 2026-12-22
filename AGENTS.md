@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Saved Dec 21. Resume manual bug review with Mathis on Docker Rig checks at http://127.0.0.1:5175/vpm/rig-checks (admin 70019). No pending fix. Confirm the orange TEST COPY banner and preserve any test entries. Findings only until requested.
+
 [Codex] Dec 21 — Bug hunting only. Mathis is exploring the orange TEST COPY at http://127.0.0.1:5175. Record steps, role, expected and actual results. Wait for Mathis before fixes, resets or deployment. See CLAUDE-HANDOFF.md for the verified Docker baseline.
 
 [Codex] Saved after the six-fix release. No work in progress. On continue, ask Mathis what to review next. Use Docker 5175 for test entries. No deployment or cleanup remains.
@@ -354,6 +356,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 21. Reset only the Docker admin PIN and verified access. Backed up and refreshed Docker VPM profiles, events and configuration history from live. Verified all three matched at refresh. Claude handoff 0be4062 records snapshot differences. No live changes.
 
 [Codex] Release checkpoint 05788bb with migration 2200. All six fixes passed Docker retesting, 371 automated tests passed and all 37 live comparisons matched. Local handoff 55279e9 documents verification.
 
