@@ -147,7 +147,7 @@ export default function People() {
         {people.data && !people.data.editable && <Notice kind="info">Roster editing becomes available after the database update.</Notice>}
         <div className="search-row">
           <Search size={20} aria-hidden className="search-icon" />
-          <input type="search" className="search" placeholder="Search badge, name, email or position" value={search} onChange={(e) => { changePage(0); setSearch(e.target.value); }} aria-label="Search people" />
+          <input type="search" className="search" placeholder="Search people" value={search} onChange={(e) => { changePage(0); setSearch(e.target.value); }} aria-label="Search people" />
         </div>
         <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => { changePage(0); setShowInactive(e.target.checked); }} /> <span>Show deactivated</span></label>
         {message && <Notice kind="ok">{message}</Notice>}

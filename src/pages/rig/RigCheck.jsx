@@ -263,7 +263,7 @@ export default function RigCheck() {
           <YesNo k="damage" a={a} set={setA} />
           {!suv && <YesNo k="radios" a={a} set={setA}>
             <label className="field"><span>Which radios?</span>
-              <input id="radio_ids" placeholder="324A, 324B" maxLength={100} value={a.radio_ids || ''} onChange={(e) => setA({ ...a, radio_ids: e.target.value })} />
+              <input id="radio_ids" maxLength={100} value={a.radio_ids || ''} onChange={(e) => setA({ ...a, radio_ids: e.target.value })} />
             </label>
           </YesNo>}
         </section>

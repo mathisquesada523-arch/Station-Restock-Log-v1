@@ -96,7 +96,7 @@ export function rigIssue(vehicle, unit, a) {
     if (needsMore(key, a) && blank(a.missing?.[key])) {
       return { field: 'missing-' + key, message: YES_NO[key].label.replace('?', '') + ': ' + (YES_NO[key].ask || 'say what is wrong or missing').replace(/^D/, 'd') + '.' };
     }
-    if (key === 'radios' && blank(a.radio_ids)) return { field: 'radio_ids', message: 'Say which portable radios (for example 324A, 324B).' };
+    if (key === 'radios' && blank(a.radio_ids)) return { field: 'radio_ids', message: 'Say which portable radios you have.' };
   }
   for (const key of numbersFor(vehicle)) {
     const n = NUMBERS[key];
