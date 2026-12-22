@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22. Admin demo guide complete in Downloads (Stay-at-Par-Admin-Guide.pdf). Keep private, contains trial sign-in information. No deployment or live changes. Wait for owner feedback.
+
 [Codex] Oxygen By station collapsed on admin demo and 5175. Await live approval.
 
 [Codex] Demo Oxygen updated on Netlify only. Owner trial continues. No live deploy.
@@ -435,6 +437,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 22. Rendered 82-page illustrated guide with role matrix, trial exercises, scorecard and linked button finder. Private source in %LOCALAPPDATA%/StayAtPar/GuideSource-20261222.zip. Disposable screenshot database and proxy removed.
 
 [Codex] By station disclosure verified 375/1440 hosted and local fixture. Print still includes 11 stations when collapsed.
 
