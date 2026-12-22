@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Saved after the six-fix release. No work in progress. On continue, ask Mathis what to review next. Use Docker 5175 for test entries. No deployment or cleanup remains.
+
 [Codex] LIVE verified at https://app.stayatpar.com, rebuild-v2 05788bb and migration 2200. After Netlify published, 37/37 live fingerprints still identical. Docker QA fully rolled back. No deployment pending. Wait for Mathis's next task. CLAUDE-HANDOFF.md updated locally.
 
 [Codex] Six audit fixes completed with Mathis's release approval. Migration 20261221002200_v2_audit_fixes applied to Docker and restock-v2, DO NOT replay. Live all 36 public table fingerprints and computed stock (1200 rows) unchanged, RPC bodies match Docker. Deploy only rebuild-v2. No retroactive data changes. See Completed fixes. Prior audit findings below superseded.
@@ -350,6 +352,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Release checkpoint 05788bb with migration 2200. All six fixes passed Docker retesting, 371 automated tests passed and all 37 live comparisons matched. Local handoff 55279e9 documents verification.
 
 [Codex] Release 2200. Rig damage linked to check and moves with updates, form and unit restrictions in picker and SQL, reversal restores linked bottles while preserving later moves, Stations matches Needs stops, EOM reviews invalidated on check insert/delete for affected month and kit or vehicle, phone print preview wraps. Stabilized PAR test fixture selection. 371 tests plus lint/build passed. Docker 5175 Chrome simulated sessions / SQL bridge retested all six including print widths 320/375/1100, QRV restrictions, 10 stops on both pages, two bottles restored and EOM resubmission. QA rollback verified 36 table fingerprints and event max. No live test submissions.
 
