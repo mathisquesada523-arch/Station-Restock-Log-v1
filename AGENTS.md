@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 21 — Bug hunting only. Mathis is exploring the orange TEST COPY at http://127.0.0.1:5175. Record steps, role, expected and actual results. Wait for Mathis before fixes, resets or deployment. See CLAUDE-HANDOFF.md for the verified Docker baseline.
+
 [Codex] Saved after the six-fix release. No work in progress. On continue, ask Mathis what to review next. Use Docker 5175 for test entries. No deployment or cleanup remains.
 
 [Codex] LIVE verified at https://app.stayatpar.com, rebuild-v2 05788bb and migration 2200. After Netlify published, 37/37 live fingerprints still identical. Docker QA fully rolled back. No deployment pending. Wait for Mathis's next task. CLAUDE-HANDOFF.md updated locally.
