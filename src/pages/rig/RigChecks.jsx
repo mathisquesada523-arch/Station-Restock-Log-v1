@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { formatDateTime, formatTime } from '../../lib/time.js';
 import { fleetTime } from '../../lib/vpm.js';
-import { NUMBERS, YES_NO } from '../../lib/rigcheck.js';
+import { NUMBERS, YES_NO, oxygenAlert, outOfRange } from '../../lib/rigcheck.js';
 import { Badge, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 import './rig.css';
 
@@ -21,18 +21,38 @@ function currentShift() {
 
 const REASON = { switch: 'Switched vehicle / unit', early: 'Came in early / partial shift' };
 
+const answerGroups = [
+  ['Vehicle', ['miles','hours','fuel','def','ewd','damage']],
+  ['Oxygen', ['o2_main','o2_jump','o2_stretcher','spares']],
+  ['Equipment', ['radios','radio_ids','unitized','equipment','aed_pads','suction','lifting']],
+  ['Supplies and controls', ['glucose1','glucose2','meds','cabinet']],
+  ['Crew notes', ['concerns']],
+];
+const labels = { miles: 'Mileage', hours: 'Engine hours', radio_ids: 'Radio IDs', concerns: 'Concerns' };
+
 function Answers({ a }) {
-  const yn = (k) => (k in a ? (a[k] ? 'Yes' : 'No') : null);
-  return (
-    <dl className="rig-answers">
-      <div>Mileage: <b>{a.miles}</b></div>
-      {'hours' in a && <div>Engine hours: <b>{a.hours}</b></div>}
-      {Object.keys(YES_NO).filter((k) => k in a).map((k) => <div key={k}>{YES_NO[k].label.replace('?', '')}: <b>{yn(k)}</b></div>)}
-      {a.form === 'suv' && <div>Form: <b>SUV / QRV</b></div>}
-      {'radio_ids' in a && <div>Radios: <b>{a.radio_ids}</b></div>}
-      {Object.keys(NUMBERS).filter((k) => k in a).map((k) => <div key={k}>{NUMBERS[k].label}: <b>{a[k]}</b></div>)}
-    </dl>
-  );
+  return <div className="rig-answers">
+    {answerGroups.map(([title, keys]) => {
+      const present = keys.filter(k => k in a);
+      if (!present.length) return null;
+      return <section key={title}>
+        <h3>{title}{title === 'Vehicle' && a.form === 'suv' ? ' · SUV / QRV' : ''}</h3>
+        <dl>{present.map(k => {
+          const q = YES_NO[k], num = NUMBERS[k];
+          const pressure = oxygenAlert(k, a[k]);
+          const flagged = q ? a[k] !== q.good : num && outOfRange(k, a[k]);
+          const notes = [k === 'damage' && a.damage_location, a.missing?.[k]].filter(Boolean);
+          return <div key={k}>
+            <dt>{q?.label || num?.label || labels[k]}</dt>
+            <dd className={flagged || pressure === 'Replace' ? 'rig-err' : pressure ? 'rig-low' : ''}>
+              {q ? (a[k] ? 'Yes' : 'No') : a[k]}{num?.unit && ' ' + num.unit}{pressure && ' · ' + pressure}
+              {notes.length > 0 && <small>{notes.join(' · ')}</small>}
+            </dd>
+          </div>;
+        })}</dl>
+      </section>;
+    })}
+  </div>;
 }
 
 function Reassign({ check, data, close, saved }) {

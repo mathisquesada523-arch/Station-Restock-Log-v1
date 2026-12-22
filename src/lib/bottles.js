@@ -92,3 +92,12 @@ export function filterBottles(all, filters, search, sort, now = Date.now()) {
     return direction * diff || a.number.localeCompare(b.number);
   });
 }
+
+// Both inputs are New York calendar dates. UTC arithmetic avoids DST offsets.
+export function hydroStatus(due, today) {
+  if (!due) return 'missing';
+  const days = (Date.parse(due) - Date.parse(today)) / 86400000;
+  if (days < 0) return 'expired';
+  if (days === 0) return 'today';
+  return days <= 60 ? 'soon' : 'current';
+}

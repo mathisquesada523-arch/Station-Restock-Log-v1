@@ -211,7 +211,8 @@ function Activity({ can, hiddenKey }) {
     && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
       .some((value) => String(value ?? '').toLowerCase().includes(term))), EVENT_SORT, sort);
   // Default order: an entry of 4+ lines (a big restock) is one row that opens to its lines.
-  const groups = history || sort ? rows.map((e) => ({ key: `event-${e.id}`, lines: [e] })) : groupEntries(rows);
+  // In selection mode every selectable line must be visible, even for a collapsed batch.
+  const groups = history || sort || selecting ? rows.map((e) => ({ key: `event-${e.id}`, lines: [e] })) : groupEntries(rows);
   const shownGroups = groups.slice(0, limit);
   const shown = shownGroups.flatMap((g) => g.lines);
   const resetList = () => { setSelected([]); setSelecting(false); setLimit(PAGE_SIZE); };
@@ -304,8 +305,11 @@ function Activity({ can, hiddenKey }) {
         {FILTERS.map(([v, l]) => (
           <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'}
             onClick={() => {
-              if (filter !== v) setMessage(null);
-                if (filter !== v) resetList();
+              if (filter !== v) {
+                setMessage(null);
+                resetList();
+                setShowRemoved(false);
+              }
               setFilter(v);
             }}>{l}</button>
         ))}

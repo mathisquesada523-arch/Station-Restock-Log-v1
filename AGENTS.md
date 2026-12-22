@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 · Review Rig check, Oxygen, VPM and Activity on Docker 5175. See CLAUDE-HANDOFF.md first. Migration 2300 Docker only. No live approval. Preserve Mathis's tests including SO-58.
+
 [Codex] Saved Dec 21. Resume manual bug review with Mathis on Docker Rig checks at http://127.0.0.1:5175/vpm/rig-checks (admin 70019). No pending fix. Confirm the orange TEST COPY banner and preserve any test entries. Findings only until requested.
 
 [Codex] Dec 21 — Bug hunting only. Mathis is exploring the orange TEST COPY at http://127.0.0.1:5175. Record steps, role, expected and actual results. Wait for Mathis before fixes, resets or deployment. See CLAUDE-HANDOFF.md for the verified Docker baseline.
@@ -356,6 +358,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- [Codex] Dec 22 · Docker only. Added rig oxygen flags, medication dates, damage locations, hydro reminders, VPM setup hints and grouped answers. Activity selection now shows all selectable lines. 376 tests, lint, build and simulated role browser QA passed. Existing Docker data verified.
 
 - [Codex] Dec 21. Reset only the Docker admin PIN and verified access. Backed up and refreshed Docker VPM profiles, events and configuration history from live. Verified all three matched at refresh. Claude handoff 0be4062 records snapshot differences. No live changes.
 

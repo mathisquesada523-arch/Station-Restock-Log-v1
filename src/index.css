@@ -1049,3 +1049,9 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .same-check { width: 34px; padding: 0; justify-content: center; }
   .same-check .same-text { display: none; }
 }
+
+.hydro-dates { margin: 12px 0; white-space: normal; }
+.hydro-dates form { align-items: end; }
+.hydro-dates label, .hydro-dates input { min-width: 0; max-width: 100%; }
+.hydro-alert { color: var(--danger); white-space: normal; font-weight: 600; }
+.hydro-alert.soon { color: var(--warn, #975408); }

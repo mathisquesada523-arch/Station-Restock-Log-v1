@@ -61,12 +61,12 @@ test('bad answers are refused and nothing is saved', async () => {
 
 test('No answers and damage go on the supervisor list; damage becomes a VPM damage report', async () => {
   const r = await send(emt2.badge, vid('SO-55'), units[5], {
-    ...good, meds: false, damage: true, concerns: 'Back door sticks', missing: { meds: 'Narcan expired', damage: 'Dent on rear bumper' },
+    ...good, meds: false, expired: [{name:'Narcan', expiry:'2025-01'}], damage: true, damage_location: 'Rear', concerns: 'Back door sticks', missing: { meds: 'Narcan expired', damage: 'Dent on rear bumper' },
   });
   expect(r.ok, r.error).toBe(true);
-  expect(r.value.problems).toEqual(['New damage: Dent on rear bumper', 'Medications in date: No. Narcan expired', 'Concern: Back door sticks']);
+  expect(r.value.problems).toEqual(['New damage: Rear - Dent on rear bumper', 'Medications in date: No. Narcan (01/2025)', 'Concern: Back door sticks']);
   const [damage] = await events('SO-55', 'Damage');
-  expect(damage.details).toMatchObject({ description: 'Dent on rear bumper', stage: 'New', source: 'Rig check' });
+  expect(damage.details).toMatchObject({ description: 'Dent on rear bumper', location: 'Rear', stage: 'New', source: 'Rig check' });
   // Vehicle status is never changed by a rig check.
   expect((await info('SO-55')).status).toBeUndefined();
 });
@@ -211,4 +211,19 @@ test('damage and follow-ups travel with a corrected check, restricted to compati
   expect(await events('SO-55','Damage')).toHaveLength(0);
   expect((await events('SO-72','Damage'))[0].id).toBe(d.id);
   expect((await events('SO-72','Damage update'))[0].details.damage).toBe(d.id);
+});
+
+test('low oxygen saves with distinct portable and main thresholds', async () => {
+  const crew = await makeUser(db, { role:'emt', badge:'72888', signIn:false });
+  const submit = a => send(crew.badge, vid('SO-50'), units[0], {...good,...a}, 'early');
+  for (const a of [{damage:true,missing:{damage:'Dent'}}, {meds:false,expired:[{name:'Aspirin',expiry:'2024-13'}]}]) {
+    expect((await submit(a)).ok).toBe(false);
+  }
+  const r = await submit({o2_main:500, o2_jump:500, o2_stretcher:700});
+  expect(r.ok,r.error).toBe(true);
+  expect(r.value.problems).toEqual(expect.arrayContaining(['Low oxygen: Main O2 PSI = 500',
+    'Replace oxygen: Jump bag portable O2 PSI = 500','Low oxygen: Stretcher portable O2 PSI = 700']));
+  const next = await submit({o2_main:499, o2_jump:701, o2_stretcher:0});
+  expect(next.value.problems.filter(p=>p.includes('oxygen:'))).toEqual([
+    'Replace oxygen: Main O2 PSI = 499','Replace oxygen: Stretcher portable O2 PSI = 0']);
 });

@@ -25,9 +25,9 @@ test('rigIssue finds the first missing answer', () => {
   expect(rigIssue(v, '', good).field).toBe('unit');
   expect(rigIssue(v, 'MS311', good)).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, hours: '' }).field).toBe('hours');
-  expect(rigIssue(v, 'MS311', { ...good, meds: false })).toEqual({ field: 'missing-meds', message: 'Medications in date: say what is wrong or missing.' });
-  expect(rigIssue(v, 'MS311', { ...good, damage: true }).message).toBe('Any new damage: describe the new damage and where it is.');
-  expect(rigIssue(v, 'MS311', { ...good, damage: true, missing: { damage: 'Dent' } })).toBeNull();
+  expect(rigIssue(v, 'MS311', { ...good, meds: false })).toEqual({ field: 'med-0', message: 'Choose or name the expired medication.' });
+  expect(rigIssue(v, 'MS311', { ...good, damage: true }).message).toBe('Select the damage location.');
+  expect(rigIssue(v, 'MS311', { ...good, damage: true, damage_location: 'Rear', missing: { damage: 'Dent' } })).toBeNull();
   expect(rigIssue(v, 'MS311', { ...good, radio_ids: ' ' }).field).toBe('radio_ids');
   expect(rigIssue(v, 'MS311', { ...good, glucose1: '120' })).toBeNull(); // out of range: saved and flagged
   expect(rigIssue(v, 'MS311', { ...good, glucose1: '5000' }).message).toBe('Glucometer control 1 must be 87 to 109.');
@@ -92,4 +92,15 @@ test('readingWarning: lower or a big jump asks the crew to check, then the tick 
   expect(rigPayload(v, { ...a, reading_confirmed: true }).reading_confirmed).toBe(true);
   expect(rigPayload(v, { ...good, miles: '32300', hours: '4890', reading_confirmed: true }).reading_confirmed).toBeUndefined();
   expect(readingWarning({ label: 'SO-61', info: {} }, a)).toBeNull(); // no last reading yet
+});
+
+test('requires complete medication rows and drops stale details after switching back', () => {
+  const expired = [{name:'Aspirin',expiry:'2026-03'}, {name:'Other',other:' Example ',expiry:''}];
+  const answers = {...good, meds:false, expired, damage:true, damage_location:'Rear', missing:{damage:'Dent'}};
+  expect(rigIssue(v, 'MS311', answers).field).toBe('expiry-1');
+  expired[1].expiry='2025-12';
+  expect(rigIssue(v, 'MS311', answers)).toBeNull();
+  expect(rigPayload(v, answers)).toMatchObject({damage_location:'Rear',
+    expired:[expired[0],{name:'Example',expiry:'2025-12'}]});
+  expect(rigPayload(v, {...answers, damage:false, meds:true})).toEqual(rigPayload(v, good));
 });

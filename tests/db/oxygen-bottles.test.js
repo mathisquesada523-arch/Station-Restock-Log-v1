@@ -177,3 +177,17 @@ describe('oxygen bottles', () => {
     }
   });
 });
+
+test('hydro dates are admin-only, audited and independent of bottle moves', async () => {
+  const admin = await makeUser(db, { badge: '70333', role: 'admin' });
+  const save = (user, due) => call(db, user, 'set_bottle_hydro', ['D0009','2024-02-29',due]);
+  const before = await bottle('D0009');
+  for (const user of [sup, fto, ANON]) expect((await save(user, '2029-03-01')).ok).toBe(false);
+  for (const due of [null,'2020-01-01','2024-02-29']) expect((await save(admin, due)).ok).toBe(false);
+  const result = await save(admin,'2029-03-01');
+  expect(result.ok, result.error).toBe(true);
+  await save(admin,'2029-03-01');
+  expect(await bottle('D0009')).toEqual({...before, hydro_last: expect.anything(), hydro_due: expect.anything()});
+  const {rows} = await db.query("select after from config_changes where action='set_hydro'");
+  expect(rows).toEqual([{after:{hydro_last:'2024-02-29',hydro_due:'2029-03-01'}}]);
+});

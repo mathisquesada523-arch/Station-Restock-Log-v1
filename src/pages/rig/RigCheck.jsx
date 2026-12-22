@@ -7,13 +7,36 @@ import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { cleanBadge, isValidBadge } from '../../lib/badge.js';
 import {
-  NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
+  damageLocations, medications, oxygenAlert, NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
 import { crewBadgeReady } from '../../lib/crewBadge.js';
 
 const DRAFT = 'restock.rig.draft';
+
+function ExpiredMeds({ a, set }) {
+  const rows = a.expired?.length ? a.expired : [{}];
+  const update = (i, patch) => set({ ...a, expired: rows.map((row, j) => j === i ? { ...row, ...patch } : row) });
+  return <div className="stack-sm">
+    {rows.map((row, i) => <div className="stack-sm" key={i}>
+      <label className="field">Expired medication
+        <select id={'med-' + i} value={row.name || ''} onChange={e => update(i, { name: e.target.value })}>
+          <option value="">Select medication</option>
+          {[...medications, 'Other'].map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+      {row.name === 'Other' && <label className="field">Medication name
+        <input maxLength={80} value={row.other || ''} onChange={e => update(i, { other: e.target.value })} />
+      </label>}
+      <label className="field">Expiration month and year
+        <input type="month" id={'expiry-' + i} placeholder="YYYY-MM" value={row.expiry || ''} onChange={e => update(i, { expiry: e.target.value })}/>
+      </label>
+      {rows.length > 1 && <button type="button" className="link-btn" onClick={() => set({ ...a, expired: rows.filter((_, j) => i !== j) })}>Remove medication</button>}
+    </div>)}
+    {rows.length < 20 && <button type="button" className="btn btn-sm" onClick={() => set({ ...a, expired: [...rows, {}] })}>Add another medication</button>}
+  </div>;
+}
 
 function YesNo({ k, a, set, children }) {
   const q = YES_NO[k];
@@ -30,7 +53,14 @@ function YesNo({ k, a, set, children }) {
         </span>
       </div>
       {children}
-      {more && (
+      {more && k === 'damage' && <label className="field">Damage location
+        <select id="damage_location" value={a.damage_location || ''} onChange={e => set({ ...a, damage_location: e.target.value })}>
+          <option value="">Select location</option>
+          {damageLocations.map(place => <option key={place}>{place}</option>)}
+        </select>
+      </label>}
+      {more && k === 'meds' && <ExpiredMeds a={a} set={set} />}
+      {more && k !== 'meds' && (
         <label className="field">
           <span>{q.ask || 'What is wrong or missing?'}</span>
           <textarea id={'missing-' + k} rows={2} maxLength={500} value={a.missing?.[k] || ''}
@@ -43,12 +73,16 @@ function YesNo({ k, a, set, children }) {
 
 function Num({ k, a, set }) {
   const n = NUMBERS[k];
+  const alert = oxygenAlert(k, a[k]);
   const bad = outOfRange(k, a[k]);
   return (
     <label className={'field' + (bad ? ' rig-bad' : '')}>
       <span>{n.label}{n.unit ? ' (' + n.unit + ')' : ''}{!n.unit && <span className="muted small">{n.min + '-' + n.max}</span>}</span>
       <input id={k} inputMode="numeric" value={a[k] ?? ''} aria-invalid={bad}
         onChange={(e) => set({ ...a, [k]: e.target.value.replace(/[^\d.]/g, '') })} />
+      {alert && <small role="status" className={alert === 'Replace' ? 'rig-err' : 'rig-low'}>
+        {alert === 'Replace' ? 'Replace tank. Saving flags this for a supervisor.' : 'Low pressure. Saving flags this for review.'}
+      </small>}
       {bad && <small className="rig-err">{n.flag ? `Outside ${n.min}-${n.max}. You can still save; a supervisor will see it.` : `Must be ${n.min} to ${n.max}.`}</small>}
     </label>
   );
@@ -132,10 +166,14 @@ export default function RigCheck() {
         <div className="card stack">
           <h1 className="rig-done"><CircleCheck size={26} aria-hidden /> Rig check saved</h1>
           <p>{done.vehicle} · {done.unit} · badge {effectiveBadge}</p>
-          <p className="muted">{done.reading ? 'Mileage and engine hours were sent to VPM.' : 'Readings were kept on the check; a supervisor will look at them.'}</p>
-          {done.problems.length > 0
-            ? <><p><b>Sent to supervisors:</b></p><ul className="rig-problems">{done.problems.map((p) => <li key={p}>{p}</li>)}</ul></>
-            : <p>Everything was good. Nothing for supervisors.</p>}
+          {done.duplicate ? <p>This check was already saved. Review the original submission for flags.</p> : <>
+            <p className="muted">{done.reading ? 'Mileage and engine hours were sent to VPM.' : 'Readings were kept on the check; a supervisor will look at them.'}</p>
+            {done.problems.some(p => p.startsWith('Replace oxygen:')) &&
+              <Notice kind="warn">Supervisor notified in Rig checks. Replace tanks marked “Replace oxygen” below.</Notice>}
+            {done.problems.length > 0
+              ? <><p><b>Sent to supervisors:</b></p><ul className="rig-problems">{done.problems.map((p) => <li key={p}>{p}</li>)}</ul></>
+              : <p>Everything was good. Nothing for supervisors.</p>}
+          </>}
           <button type="button" className="btn btn-primary" onClick={() => { setDone(null); reset(); }}>Done</button>
         </div>
       </div>
@@ -159,7 +197,7 @@ export default function RigCheck() {
       });
       writeLocal(DRAFT, null);
       setConflicts(null);
-      setDone({ vehicle: vehicle.label, unit, problems: res.problems || [], reading: res.reading !== false });
+      setDone({ duplicate: res.duplicate, vehicle: vehicle.label, unit, problems: res.problems || [], reading: res.reading !== false });
       window.scrollTo(0, 0);
     } catch (e) {
       setError(e.message);

@@ -29,7 +29,15 @@
 .rig-row:first-child { border-top: 0; }
 .rig-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
 .rig-row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.rig-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; font-size: 0.86rem; margin: 0; }
+.rig-low { color: var(--warn, #975408); font-weight: 600; }
+.rig-answers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 300px),1fr)); gap: 12px; margin: 10px 0; font-size: .9rem; }
+.rig-answers section { padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.rig-answers h3 { font-size: .95rem; margin: 0 0 6px; }
+.rig-answers dl { margin: 0; }
+.rig-answers dl > div { display: flex; gap: 12px; justify-content: space-between; padding: 6px 0; }
+.rig-answers dl > div + div { border-top: 1px solid var(--border); }
+.rig-answers dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.rig-answers small { display: block; font-weight: 500; }
 .rig-filter { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
 @media (max-width: 639px) {
   .rig-three { grid-template-columns: 1fr; }

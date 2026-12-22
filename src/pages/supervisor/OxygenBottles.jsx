@@ -1,15 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import { BOTTLE_STATUS, BOTTLE_TYPE, bottleSummary, bottleType, filterBottles, bottleWhere } from '../../lib/bottles.js';
-import { formatDateTime } from '../../lib/time.js';
+import { hydroStatus, BOTTLE_STATUS, BOTTLE_TYPE, bottleSummary, bottleType, filterBottles, bottleWhere } from '../../lib/bottles.js';
+import { fleetTime } from '../../lib/vpm.js';
+import { formatDate, formatDateTime } from '../../lib/time.js';
 import { Modal, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
 const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
 const titles = { number: 'Bottle', type: 'Type', status: 'Status', where: 'Where', changed: 'Last changed' };
+
+const hydroLabels = { expired: 'Expired', today: 'Due today', soon: 'Due within 60 days', current: 'Current', missing: 'Dates missing' };
+const todayInNJ = () => fleetTime().slice(0,10);
+const displayDate = value => value ? formatDate(value + 'T12:00:00Z') : 'Not set';
 
 // Every oxygen bottle by number: where it is, full or empty, and its history.
 export default function OxygenBottles() {
@@ -35,7 +40,19 @@ export default function OxygenBottles() {
   };
   const active = { ...filters, where: station || params.get('where') || '' };
   const activeKeys = Object.keys(titles).filter(key => key !== 'number' && active[key]);
-  const shown = filterBottles(all, active, search, sort);
+  const [hydro, setHydro] = useState('');
+  const [today, setToday] = useState(todayInNJ);
+  useEffect(() => {
+    const id = setInterval(() => setToday(todayInNJ()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  const scoped = filterBottles(all, active, search, sort);
+  const counts = {};
+  for (const b of scoped) {
+    const key = hydroStatus(b.hydro_due, today);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  const shown = hydro ? scoped.filter(b => hydroStatus(b.hydro_due, today) === hydro) : scoped;
   const choose = (key, value) => {
     if (key === 'where') {
       const other = ['truck', 'vendor', 'unknown'].includes(value);
@@ -82,6 +99,15 @@ export default function OxygenBottles() {
         </Notice>
       )}
 
+      <div className="row-wrap" role="group" aria-label="Hydrostatic test filters">
+        <strong className="small">Hydrostatic tests</strong>
+        {Object.entries(hydroLabels).map(([key,label]) => (counts[key] || hydro === key) ?
+          <button type="button" key={key} className={'chip' + (hydro === key ? ' on' : '')}
+            aria-pressed={hydro === key} onClick={() => setHydro(hydro === key ? '' : key)}>
+            {label} · {counts[key] || 0}{hydro === key && ' ×'}
+          </button> : null)}
+      </div>
+
       {summary.rows.length > 0 && (
         <section className="card stack-sm" aria-label="Bottles by station">
           <h2>By station</h2>
@@ -123,7 +149,7 @@ export default function OxygenBottles() {
             })}
           </div>
         )}
-        <BottleList key={JSON.stringify([active, search, sort])} shown={shown} active={active} sort={sort} onFilter={setColumn}
+        <BottleList today={today} key={JSON.stringify([active, search, sort, hydro])} shown={shown} active={active} sort={sort} onFilter={setColumn}
           admin={can('admin.manage')} onSaved={bottles.reload} />
         <Modal open={!!column} title={titles[column]} onClose={() => setColumn(null)}
           actions={<button type="button" className="btn" onClick={() => setColumn(null)}>Close</button>}>
@@ -152,7 +178,7 @@ export default function OxygenBottles() {
 
 const PAGE_SIZE = 15;
 
-function BottleList({ shown, active, sort, onFilter, admin, onSaved }) {
+function BottleList({ today, shown, active, sort, onFilter, admin, onSaved }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
 
@@ -191,7 +217,7 @@ function BottleList({ shown, active, sort, onFilter, admin, onSaved }) {
           <tbody>
             {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
-              <BottleRow key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
+              <BottleRow today={today} key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
                 admin={admin} onSaved={onSaved} />
             ))}
           </tbody>
@@ -201,7 +227,8 @@ function BottleList({ shown, active, sort, onFilter, admin, onSaved }) {
   );
 }
 
-function BottleRow({ b, open, onToggle, history, admin, onSaved }) {
+function BottleRow({ today, b, open, onToggle, history, admin, onSaved }) {
+  const hydro = hydroStatus(b.hydro_due, today);
   const [type, setType] = useState(b.material || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -220,7 +247,10 @@ function BottleRow({ b, open, onToggle, history, admin, onSaved }) {
   return (
     <>
       <tr>
-        <td><button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button></td>
+        <td><button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button>
+          {b.hydro_due && hydro !== 'current' &&
+            <div className={'small hydro-alert ' + hydro} title={displayDate(b.hydro_due)}>{hydro === 'soon' ? 'Due soon' : hydroLabels[hydro]}</div>}
+        </td>
         <td className={b.material ? undefined : 'muted'}>{bottleType(b)}</td>
         <td>{BOTTLE_STATUS[b.status]}</td>
         <td>{bottleWhere(b)}</td>
@@ -242,6 +272,7 @@ function BottleRow({ b, open, onToggle, history, admin, onSaved }) {
                 {error && <Notice kind="error">{error}</Notice>}
               </div>
             )}
+            <HydroDates key={[b.hydro_last,b.hydro_due].join()} b={b} today={today} admin={admin} onSaved={onSaved}/>
             {history.loading && !history.data ? <Loading /> : history.error ? <Notice kind="error">{history.error}</Notice>
               : (history.data || []).length === 0 ? <p className="muted small">No history yet.</p> : (
                 <ul className="plain-list small">
@@ -259,4 +290,39 @@ function BottleRow({ b, open, onToggle, history, admin, onSaved }) {
       )}
     </>
   );
+}
+
+function HydroDates({ b, today, admin, onSaved }) {
+  const [last, setLast] = useState(b.hydro_last || '');
+  const [due, setDue] = useState(b.hydro_due || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function save(e) {
+    e.preventDefault();
+    if (due <= last) return setError('The due date must be after the last test.');
+    setSaving(true);
+    setError('');
+    try {
+      await rpc('set_bottle_hydro', { p_number: b.number, p_last: last, p_due: due });
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <div className="stack-sm hydro-dates">
+    <strong>Hydrostatic test · {hydroLabels[hydroStatus(b.hydro_due, today)]}</strong>
+    {admin ? <form className="row-wrap" onSubmit={save}>
+      <label className="field">Last hydrostatic test
+        <input type="date" required max={today} value={last} onChange={e => setLast(e.target.value)} />
+      </label>
+      <label className="field">Next test due
+        <input type="date" required value={due} onChange={e => setDue(e.target.value)} />
+      </label>
+      <button type="submit" className="btn btn-sm btn-primary"
+        disabled={saving || (last === b.hydro_last && due === b.hydro_due)}>{saving ? 'Saving…' : 'Save dates'}</button>
+      {error && <Notice kind="error">{error}</Notice>}
+    </form> : <span>Last test · {displayDate(b.hydro_last)} / Next due · {displayDate(b.hydro_due)}</span>}
+  </div>;
 }

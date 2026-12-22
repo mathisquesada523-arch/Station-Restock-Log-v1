@@ -14,6 +14,15 @@ const statuses = ['In service','OOS at station','Away for repairs','Reserve'];
 const unique = values => [...new Set(values.filter(Boolean))].sort();
 const place = i => [i.region,i.station && 'Station '+i.station,i.unit].filter(Boolean).join(' · ') || 'Unassigned';
 const when = t => fleetTime(new Date(t)).replace('T',' ');
+const checkStamp = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+const checkedAt = value => checkStamp.format(new Date(value)).replace(' ', '. ').replace(/ at |, /, ' · ');
+function setupHint(v) {
+  if (!v.info.basis) return 'Choose LOF tracking';
+  if (v.info.target == null) return v.info.basis === 'hours' ? 'Set next LOF hours' : 'Set next LOF mileage';
+  return 'Enter current ' + v.info.basis;
+}
 const regionOf = v => current(v).region || 'Unassigned';
 const entry = (v,kind,data) => { const rest={...data}; delete rest.sure; return {id:v.id,rev:v.rev,kind,data:rest}; };
 const usable = v => v.active && !v.away && status(v)!=='Away for repairs';
@@ -137,16 +146,18 @@ function Board({admin}) {
         {rows.map(v=>{
           const [tone,text]=service(v);
           const r=reading(v);
+          const check=v.daily || r;
           return <div key={v.id} className="vp-row">
             <button onClick={()=>launch('Details',v)}>
               <span><strong>{v.label}</strong> · {status(v)}<small>{place(current(v))}</small>
                 {v.duplicate && <small className="soon">Shared barcode · verify number</small>}
                 {v.info.transfer && <small>Home · {place(v.info)}</small>}</span>
               <span><b className={tone}>{tone==='due'?'LOF due · ':tone==='soon'?'Due soon · ':tone==='ok'?'Not due · ':''}{text}</b><small>{r.miles ?? '—'} mi · {r.hours ?? '—'} h</small>
+                {tone==='unknown' && <small>{setupHint(v)}</small>}
                 <small>{ticketOpen(v)?v.info.ticket:''} {extinguisherDue(v,data.today)?'Check extinguisher':''}</small></span>
               <span>{v.away?'Check when back':v.daily?'✓ Checked':'Unchecked'}
                 {date && v.daily && <small>{v.daily.miles} mi · {v.daily.hours??'—'} h · {v.daily.author}</small>}
-                <small>{r.checked?when(r.checked).slice(5,10).split('-').reverse().join('/')+' '+r.author.split(/\s+/).map(s=>s[0]).join(''):r.date?'Scan '+r.date:'No check yet'}</small></span>
+                <small>{check.checked ? (v.daily ? '' : 'Last · ') + checkedAt(check.checked) : r.date ? 'Scan '+r.date : 'No check yet'}{check.checked && check.author && ' · ' + check.author.split(/\s+/).map(s=>s[0]).join('')}</small></span>
             </button>
             {v.active && !v.away && status(v)!=='Away for repairs' && <button className="btn" onClick={()=>launch('Reading',v)}>Update</button>}
           </div>;
@@ -175,6 +186,13 @@ function Details({v,admin,launch}) {
   const seen=new Set();
   return <>
     <strong>{status(v)} · {place(current(v))}</strong>
+    {(!i.status || !current(v).region || service(v)[0]==='unknown') && <div className="small stack-sm">
+      {!i.status && <span>Unverified · Set readiness in {pickup ? 'Fleet pickup' : 'Availability'}.</span>}
+      {!current(v).region && <span>Unassigned · No current region. Use Transfer for temporary assignments.</span>}
+      {service(v)[0]==='unknown' && <span>LOF · {setupHint(v)}{!i.basis || i.target == null
+        ? (admin ? ' in Edit vehicle → LOF settings.' : '. Ask an admin to update LOF settings.')
+        : ' in Enter readings.'}</span>}
+    </div>}
     {i.transfer && <p>Permanent · {place(i)}</p>}
     <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
     {i.scan && v.latest && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}

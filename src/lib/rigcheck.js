@@ -1,4 +1,5 @@
 // Crew rig check (start of every shift). Same rules as submit_rig_check in the database.
+import { KIT_DATES } from './eom.js';
 import { fleetTab } from './vpm.js';
 import { compareValues } from './sort.js';
 
@@ -7,7 +8,7 @@ export const YES_NO = {
   ewd: { label: 'EWDs and sirens working?', good: true },
   fuel: { label: 'Fuel above 3/4?', good: true },
   def: { label: 'DEF above 1/2?', good: true, diesel: true },
-  damage: { label: 'Any new damage?', good: false, ask: 'Describe the new damage and where it is' },
+  damage: { label: 'Any new damage?', good: false, ask: 'Describe the new damage' },
   radios: { label: 'Two portable radios present?', good: true },
   unitized: { label: 'All unitized items accounted for?', good: true },
   equipment: { label: 'All equipment accounted for?', good: true },
@@ -80,6 +81,18 @@ export function readingWarning(vehicle, a) {
   return parts.length ? parts.join('. ') + '.' : null;
 }
 
+export const damageLocations = ['Front','Rear','Driver side','Passenger side','Roof','Cab','Patient compartment','Other'];
+export const medications = KIT_DATES.filter(x => x.section === 'meds').map(x => x.label);
+export function oxygenAlert(key, raw) {
+  const psi = Number(raw);
+  if (!key.startsWith('o2_') || blank(raw) || !Number.isFinite(psi) || psi < 0 || psi > 700) return '';
+  return psi < 500 || (psi === 500 && key !== 'o2_main') ? 'Replace' : 'Low';
+}
+
+export function medicationName(row) {
+  return row.name === 'Other' ? row.other?.trim() : row.name;
+}
+
 // First thing missing, as { field, message }, or null when the check can be saved.
 export function rigIssue(vehicle, unit, a) {
   if (!vehicle) return { field: 'vehicle', message: 'Pick your vehicle.' };
@@ -93,6 +106,17 @@ export function rigIssue(vehicle, unit, a) {
   for (const key of Object.keys(YES_NO)) {
     if (!asked(key, vehicle)) continue;
     if (typeof a[key] !== 'boolean') return { field: key, message: 'Answer: ' + YES_NO[key].label };
+    if (key === 'damage' && a.damage && !damageLocations.includes(a.damage_location)) {
+      return { field: 'damage_location', message: 'Select the damage location.' };
+    }
+    if (key === 'meds' && a.meds === false) {
+      const rows = a.expired?.length ? a.expired : [{}];
+      for (const [i, row] of rows.entries()) {
+        if (!medicationName(row)) return { field: 'med-' + i, message: 'Choose or name the expired medication.' };
+        if (!/^[1-9]\d{3}-(0[1-9]|1[012])$/.test(row.expiry)) return { field: 'expiry-' + i, message: 'Enter the expiration month and year.' };
+      }
+      continue;
+    }
     if (needsMore(key, a) && blank(a.missing?.[key])) {
       return { field: 'missing-' + key, message: YES_NO[key].label.replace('?', '') + ': ' + (YES_NO[key].ask || 'say what is wrong or missing').replace(/^D/, 'd') + '.' };
     }
@@ -119,6 +143,11 @@ export function rigPayload(vehicle, a) {
     if (!asked(key, vehicle)) continue;
     out[key] = a[key];
     if (needsMore(key, a)) missing[key] = String(a.missing?.[key] || '').trim();
+  }
+  if (out.damage) out.damage_location = a.damage_location;
+  if (out.meds === false && a.expired?.length) {
+    out.expired = a.expired.map(row => ({ name: medicationName(row), expiry: row.expiry }));
+    delete missing.meds;
   }
   for (const key of numbersFor(vehicle)) out[key] = Number(a[key]);
   if (!blank(a.concerns)) out.concerns = String(a.concerns).trim();
