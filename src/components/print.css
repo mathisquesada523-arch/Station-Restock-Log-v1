@@ -34,3 +34,9 @@
 .report-roomy .rig-answers dl > div { display: grid; grid-template-columns: 45% 1fr; padding: 6pt 0; break-inside: avoid; }
 .report-roomy .rig-answers h3 { break-after: avoid; font-size: 13pt; }
 .report-roomy .rig-answers small { font-size: 10pt; }
+.print-options { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.print-options legend { font-weight: 600; padding: 0 4px; }
+.print-options .print-categories { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; max-height: 28dvh; }
+.print-options label { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; }
+.print-options label:has(:checked) { border-color: currentColor; background: var(--surface-2); font-weight: 600; }
+.print-options input { width: 17px; height: 17px; margin: 0; }

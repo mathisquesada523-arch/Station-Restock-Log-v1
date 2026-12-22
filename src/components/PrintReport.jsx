@@ -19,6 +19,17 @@ export default function PrintReport({ title, reports, label = 'Print', disabled,
   </>;
 }
 
+export function CategoryPicker({ categories, picked, onChange }) {
+  return <fieldset className="print-options">
+    <legend>Categories to print</legend>
+    <div className="print-categories">
+      <label><input type="checkbox" checked={!picked.length} onChange={() => onChange([])} /> All categories</label>
+      {categories.map(c => <label key={c}><input type="checkbox" checked={picked.includes(c)}
+        onChange={e => onChange(e.target.checked ? [...picked, c] : picked.filter(x => x !== c))} /> {c}</label>)}
+    </div>
+  </fieldset>;
+}
+
 function Preview({ children, reports, ...props }) {
   return <Modal open title={'Print · ' + props.title} onClose={props.close}>
     {children ? children(props) : <ReportPicker {...props} reports={reports()} />}
@@ -28,7 +39,12 @@ function Preview({ children, reports, ...props }) {
 export function ReportPicker({ reports, title, opened, close, controls, loading, error }) {
   const [choice, setChoice] = useState('');
   const report = reports.find(r => r.name === choice) || reports[0];
-  const sheets = report?.sheets || (report ? [report] : []);
+  const [picked, setPicked] = useState([]);
+  const source = report?.sheets || (report ? [report] : []);
+  const categories = report?.categoryFirst ? [...new Set(source.flatMap(s => s.rows.map(row => row[0])))].sort() : [];
+  const sheets = !picked.length ? source : source.map(s => ({
+    ...s, rows: s.rows.filter(row => picked.includes(row[0])),
+  })).filter(s => s.rows.length);
   const count = sheets.reduce((sum, s) => sum + (s.rows?.length ?? (s.content ? 1 : 0)), 0);
   const ready = !loading && !error && count > 0;
   const output = ready && sheets.map((s, i) => (
@@ -64,10 +80,11 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
   return <div className="report-picker stack">
     {controls}
     {reports.length > 1 && <label className="field">Report
-      <select aria-label="Report" value={report.name} onChange={e => setChoice(e.target.value)}>
+      <select aria-label="Report" value={report.name} onChange={e => { setChoice(e.target.value); setPicked([]); }}>
         {reports.map(r => <option key={r.name}>{r.name}</option>)}
       </select>
     </label>}
+    {categories.length > 0 && <CategoryPicker categories={categories} picked={picked} onChange={setPicked} />}
     <div className="card-head">
       <button type="button" className="btn" onClick={close}>Close</button>
       <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => window.print()}>

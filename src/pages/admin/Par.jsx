@@ -264,7 +264,7 @@ export default function Par() {
               note: 'Saved template · ' + (followers(t.id).map(l => l.name).join(', ') || 'No linked stations') };
           });
           if (sheets.length > 1) reports.push({ name: 'All saved templates', sheets });
-          return reports.concat(sheets.map(s => ({ ...s, heading: null, name: 'Template · ' + s.heading })));
+          return reports.concat(sheets.map(s => ({ ...s, heading: null, name: 'Template · ' + s.heading }))).map(r => ({ ...r, categoryFirst: true }));
         }} />
       </PageHeader>
       {base.error && <Notice kind="error">{base.error}</Notice>}

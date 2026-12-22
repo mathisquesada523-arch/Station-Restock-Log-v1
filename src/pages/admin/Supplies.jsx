@@ -1,4 +1,4 @@
-import PrintReport, { ReportPicker } from '../../components/PrintReport.jsx';
+import PrintReport, { CategoryPicker, ReportPicker } from '../../components/PrintReport.jsx';
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -176,8 +176,8 @@ export default function Supplies() {
   return (
     <div className="stack-lg">
       <PageHeader eyebrow="Admin" title="Supplies" sub="Items and categories, used on every screen.">
-        <PrintReport title="Supplies" disabled={!shown.length && !chosen.length}>
-          {props => <SupplyPrint {...props} shown={shown} chosen={chosen} search={search} sort={sort} />}
+        <PrintReport title="Supplies" disabled={!items.length}>
+          {props => <SupplyPrint {...props} catalog={items.filter(i => showInactive || i.active)} shown={shown} chosen={chosen} search={search} sort={sort} />}
         </PrintReport>
         <Link className="btn" to="/admin/supplies/par">
           <Gauge size={18} aria-hidden /> PAR <ArrowRight size={16} aria-hidden />
@@ -396,10 +396,10 @@ export default function Supplies() {
   );
 }
 
-function SupplyPrint({ shown, chosen, search, sort, ...props }) {
-  const [selectedOnly, setSelectedOnly] = useState(!!chosen.length);
+function SupplyPrint({ catalog, shown, chosen, search, sort, ...props }) {
+  const [scope, setScope] = useState('catalog');
   const [picked, setPicked] = useState([]);
-  const list = selectedOnly ? chosen : shown;
+  const list = scope === 'selected' ? chosen : scope === 'matches' ? shown : catalog;
   const categories = [...new Set(list.map(i => i.category))].sort();
   const groups = categories.filter(c => !picked.length || picked.includes(c)).map(name => ({
     name,
@@ -408,26 +408,17 @@ function SupplyPrint({ shown, chosen, search, sort, ...props }) {
     ]),
   }));
   const controls = <>
-    {chosen.length > 0 && <label className="field">Print from
-      <select value={selectedOnly ? 'selected' : 'shown'} onChange={e => {
-        setSelectedOnly(e.target.value === 'selected');
-        setPicked([]);
-      }}>
-        <option value="selected">Selected supplies ({chosen.length})</option>
-        <option value="shown">Current list ({shown.length})</option>
+    {(chosen.length > 0 || search.trim()) && <label className="field">Print from
+      <select value={scope} onChange={e => { setScope(e.target.value); setPicked([]); }}>
+        <option value="catalog">Full catalog ({catalog.length})</option>
+        {chosen.length > 0 && <option value="selected">Selected supplies ({chosen.length})</option>}
+        {search.trim() && <option value="matches">Search results ({shown.length})</option>}
       </select>
     </label>}
-    <details>
-      <summary>Categories · {picked.length ? picked.length + ' selected' : 'All'}</summary>
-      <button type="button" className="btn btn-sm" onClick={() => setPicked([])}>All categories</button>
-      <div className="print-filters print-categories">
-        {categories.map(c => <label key={c}><input type="checkbox" checked={picked.includes(c)}
-          onChange={e => setPicked(e.target.checked ? [...picked, c] : picked.filter(x => x !== c))} /> {c}</label>)}
-      </div>
-    </details>
+    <CategoryPicker categories={categories} picked={picked} onChange={setPicked} />
   </>;
   return <ReportPicker {...props} controls={controls} reports={[{
-    name: selectedOnly ? 'Selected supplies' : search.trim() ? 'Matching supplies · ' + search.trim() : 'Supply catalog',
+    name: scope === 'selected' ? 'Selected supplies' : scope === 'matches' ? 'Matching supplies · ' + search.trim() : 'Supply catalog',
     roomy: true, columns: ['Supply', 'Unit', 'Pack', 'Track expiry'], groups, rows: groups.flatMap(g => g.rows),
   }]} />;
 }
