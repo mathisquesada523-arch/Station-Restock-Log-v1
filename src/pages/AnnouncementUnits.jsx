@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { CategoryList, Notice } from '../components/ui.jsx';
+import UnitTag from '../components/UnitTag.jsx';
 import { unitPlan, unitRows, unitsByRegion, vehiclesFor } from '../lib/announcements.js';
 import { unitName } from '../lib/unitNames.js';
 
@@ -37,8 +38,8 @@ export default function AnnouncementUnits({ page, draft, setDraft, busy, error, 
                   const offered = groups.some((g) => g.list.some((v) => v.id === row.now[0]));
                   const changed = changes.some((c) => c.unit === row.unit);
                   return (
-                    <li key={row.unit} className={unitName(row.unit).length > 9 ? 'long-unit' : undefined}>
-                      <label><strong>{unitName(row.unit)}</strong>
+                    <li key={row.unit}>
+                      <label><UnitTag unit={row.unit} />
                         <select disabled={busy} value={draft[row.unit] ?? (row.now.length > 1 ? SEVERAL : row.now[0] || '')}
                           onChange={(e) => setDraft({ ...draft, [row.unit]: e.target.value })}>
                           {row.now.length > 1 && <option value={SEVERAL} disabled>{names(row.now)}: pick one</option>}

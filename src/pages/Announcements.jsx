@@ -3,12 +3,12 @@ import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth/context.js';
 import { Badge, CategoryList, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
+import UnitTag from '../components/UnitTag.jsx';
 import AnnouncementUnits from './AnnouncementUnits.jsx';
 import { nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/announcements.js';
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
 import { askConfirm } from '../lib/ask.js';
-import { unitName } from '../lib/unitNames.js';
 
 function OnOff({ label, hint, value, disabled, onChange }) {
   return (
@@ -137,7 +137,7 @@ export default function Announcements() {
                 <ul className="plain-list ann-units">
                   {rows.map((u) => (
                     <li key={`${u.unit} ${u.vehicle}`}>
-                      <strong>{unitName(u.unit)}</strong><span>{u.vehicle}</span>
+                      <UnitTag unit={u.unit} /><span>{u.vehicle}</span>
                       {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
                     </li>
                   ))}

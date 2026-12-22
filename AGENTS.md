@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 22 (owner: order units on the announcement page), LOCAL, NOT pushed, front end only.** In each region, for crews and in Edit page: units lowest to highest, then the spare, then the FTO unit (MS110 / 210 / 310 / 410) last (`byUnit` in `src/lib/announcements.js`). 411 tests, lint, build OK; read on 5175 in both views, nothing saved. Only the announcement page changed; EOM, Rig checks and the rig check unit picker keep their order. **Next:** unchanged, see the save entry right below.
+**Claude, Dec 22 (owner: order units on the announcement page), LOCAL, NOT pushed, front end only.** In each region, for crews and in Edit page: units lowest to highest, then the spare, then the FTO unit (MS110 / 210 / 310 / 410) last (`byUnit` in `src/lib/announcements.js`). 411 tests, lint, build OK; read on 5175 in both views, nothing saved. Owner: this order is for the announcement page ONLY; EOM, Rig checks and the rig check unit picker keep theirs. Then (owner: spares must not stick out): on this page a spare shows as its number with a small "Spare" under it (`src/components/UnitTag.jsx`; the region heading says which one), all boxes the same height and a little shorter; the full name stays in messages, dropdowns and everywhere else. Checked: Edit page on desktop, crew list on desktop + 375px. **Next:** unchanged, see the save entry right below.
 
 **Claude, Dec 22 (save, spare unit names + MS352):** nothing half-done. Live still = `3f408fe` + migrations through `20261222000100`. Local only, NOT pushed: official sign-in, crew entry lock, top bar, announcement page, editable units and vehicles, in-page "are you sure?" boxes, spare unit names, MS352; migrations 0200 to 0600 on Docker 5175 only. Test copy is running with the owner's entries; no throwaway people left. **Next:** owner reloads 5175 and keeps looking through the units (megaphone > Edit page); owner decides on the offered rig check warning (crew picks a different truck than the one their unit is on; not built); then Codex finishes the roster import; then go live (steps below: 0200, 0400, 0500 and 0600 before the push, 0300 after; owner yes needed).
 
@@ -406,7 +406,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
-- Dec 22, 2026 (local, not pushed): announcement page units lowest to highest, then the spare, then the FTO unit.
+- Dec 22, 2026 (local, not pushed): announcement page units lowest to highest, then the spare, then the FTO unit; spares fit the same box as other units.
 
 - Dec 22, 2026 (local, not pushed): spare units shown as West / Central / Bayshore Spare everywhere; MS352 added (migration 20261222000600 on Docker only).
 
