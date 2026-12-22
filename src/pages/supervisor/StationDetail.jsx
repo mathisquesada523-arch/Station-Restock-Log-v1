@@ -21,9 +21,9 @@ export default function StationDetail() {
   const draftKey = countDraftKey(session?.user?.id, id);
   const [draftItems, setDraftItems] = useState(() => draftItemCount(draftKey ? readLocal(draftKey, null) : null));
   const summary = useAsync(() => rpc('location_summary'), 'summary');
-  const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
+  const stock = useAsync(() => rpc('count_snapshot', { p_location_id: id, p_report: false }), id);
   const loc = summary.data?.find((l) => l.location_id === id);
-  const rows = stock.data || [];
+  const rows = stock.data?.station === id ? stock.data.rows : [];
   const short = rows.filter((r) => r.par_set && r.shortfall > 0);
   const unitsShort = short.reduce((sum, r) => sum + r.shortfall, 0);
   const checks = rows.filter((r) => r.check_flag).length;
@@ -65,13 +65,19 @@ export default function StationDetail() {
     setBackMsg(null);
     try {
       const why = backReason.trim();
-      await rpc('record_walkthrough', {
+      const result = await rpc('save_checked_count', {
         p_location_id: id,
         p_lines: back.lines,
-        p_confirm_recount: true,
+        p_report: false, p_versions: stock.data.versions,
         p_client_submission_id: backSid,
         p_note: `Back up to PAR: numbers were off, restocked to PAR${why ? `. ${why}` : ''}`,
       });
+      if (result.status === 'conflict') {
+        setBackOpen(false);
+        stock.reload();
+        setBackMsg({ kind: 'error', text: 'Stock changed. Nothing saved. Review the refreshed quantities before trying again.' });
+        return;
+      }
       setBackOpen(false);
       setBackMsg({ kind: 'ok', text: `${loc?.name || 'Station'} is back up to PAR (${back.lines.length} items). Undo it in Activity > Counts if needed.` });
       stock.reload();
@@ -238,7 +244,7 @@ export default function StationDetail() {
                 }}><RotateCcw size={15} aria-hidden /> Start a new count instead</button>
               )}
               {loc.type !== 'hub' && (
-                <button type="button" className="btn btn-sm btn-ghost" disabled={busy || stock.loading || back.lines.length === 0}
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy || stock.loading || stock.refreshing || back.lines.length === 0}
                   title={back.lines.length === 0 && !stock.loading ? 'No PAR set here yet' : 'Crews forgot to log and you topped the station up to PAR'}
                   onClick={openBack}><Undo2 size={15} aria-hidden /> Back up to PAR</button>
               )}
@@ -292,7 +298,7 @@ export default function StationDetail() {
       )}
 
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
-      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} />}
+      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={rows} />}
     </div>
   );
 }

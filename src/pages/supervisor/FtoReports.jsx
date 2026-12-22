@@ -20,6 +20,8 @@ export default function FtoReports() {
     `fto-reports-stock-${openIds.join(',')}-${list.updatedAt}`,
   );
   const lookup = view === 'open' ? stockLookup(stock.data) : null;
+  const stale = useAsync(() => view === 'open' ? rpc('stale_report_ids') : [], `stale-${view}-${list.updatedAt}`);
+  const [rejected, setRejected] = useState([]);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -40,7 +42,11 @@ export default function FtoReports() {
       setPending(null);
       list.reload();
     } catch (err) {
-      setError(err.message);
+      if (err.message.includes('Stock changed after this report')) {
+        setRejected(ids => [...ids, pending.report.id]);
+        setPending(null);
+        list.reload();
+      } else setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -57,6 +63,7 @@ export default function FtoReports() {
         <button type="button" role="radio" aria-checked={view === 'done'} className={view === 'done' ? 'seg on' : 'seg'} onClick={() => setView('done')}>Reviewed</button>
       </div>
       {msg && <Notice kind="ok">{msg}</Notice>}
+      {stale.error && <Notice kind="warn">Unable to check for stock changes. Refresh before accepting counts.</Notice>}
       {stock.error && <Notice kind="warn">Current stock unavailable. Refresh before accepting counts.</Notice>}
       {list.error && <Notice kind="error">{list.error}</Notice>}
       {list.loading && !list.data ? <Loading /> : rows.length === 0 ? (
@@ -112,8 +119,10 @@ export default function FtoReports() {
             )}
             {r.status === 'open' && (
               <div className="row-wrap">
-                {r.lines.length > 0 && <button type="button" className="btn btn-primary" disabled={stock.loading || Boolean(stock.error)} onClick={() => { setMsg(null); setPending({ report: r, action: 'accept', offCount }); }}>Accept and save</button>}
-                <button type="button" className="btn" onClick={() => { setMsg(null); setPending({ report: r, action: 'dismiss' }); }}>{r.lines.length ? 'Dismiss' : 'Mark read'}</button>
+                {r.lines.length > 0 && (stale.data?.includes(r.id) || rejected.includes(r.id)
+                  ? <Notice kind="warn" title="New count required">Stock changed after submission. Ask the FTO to recount and dismiss this report.</Notice>
+                  : <button type="button" className="btn btn-primary" disabled={stock.loading || stale.loading || stale.refreshing || Boolean(stale.error || stock.error)} onClick={() => { setMsg(null); setError(null); setPending({ report: r, action: 'accept', offCount }); }}>Accept and save</button>)}
+                <button type="button" className="btn" onClick={() => { setMsg(null); setError(null); setPending({ report: r, action: 'dismiss' }); }}>{r.lines.length ? 'Dismiss' : 'Mark read'}</button>
               </div>
             )}
           </article>

@@ -18,10 +18,15 @@ export default function Restock() {
   // ?source=<location id>: e.g. a tank drop-off from Station 32.
   const fromId = /^[0-9a-f-]{36}$/i.test(params.get('source') || '') ? params.get('source') : null;
   const [visit, setVisit] = useState(0);
-  return <RestockStation key={`${id}-${visit}-${fromHub}-${fromId}`} id={id} fromHub={fromHub} fromId={fromId} onRestart={() => setVisit((n) => n + 1)} />;
+  const [retry, setRetry] = useState(null);
+  const restart = (draft = null) => {
+    setRetry(draft);
+    setVisit(n => n + 1);
+  };
+  return <RestockStation key={`${id}-${visit}-${fromHub}-${fromId}`} id={id} fromHub={fromHub} fromId={fromId} retry={retry?.id === id ? retry : null} onRestart={restart} />;
 }
 
-function RestockStation({ id, fromHub, fromId, onRestart }) {
+function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
   const { state } = useLocation();
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const needs = useAsync(async () => {
@@ -37,7 +42,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
 
   const locations = useMemo(() => summary.data || [], [summary.data]);
   const dest = locations.find((l) => l.location_id === id);
-  const [sourceChoice, setSourceChoice] = useState(null);
+  const [sourceChoice, setSourceChoice] = useState(retry?.source ?? null);
   const supply = useSupply(query);
   const source = sourceChoice ?? fromId ?? (fromHub
     ? locations.find((location) => location.type === 'hub')?.location_id
@@ -46,9 +51,10 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
   const [qty, setQty] = useState({}); // row key -> qty (default: remaining)
   const [extras, setExtras] = useState([]); // { key, item_id, name, qty }
   const [picking, setPicking] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(retry?.note ?? '');
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
@@ -86,6 +92,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
       setExtras([]);
       setSubmissionId(null);
     } catch (err) {
+      if (err.message.includes('Stock changed')) setStale(true);
       setError(err.message);
     } finally {
       setBusy(false);
@@ -123,7 +130,7 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
         )}
         <Link to={`/stations/${id}`} className="btn btn-primary btn-xl">Back to {name}</Link>
         <Link to={{ pathname: '/needs', search: state?.needsSearch || '' }} className="btn btn-xl">{state?.needsSearch ? 'Back to regional needs' : 'All needs'}</Link>
-        <button type="button" className="btn" onClick={onRestart}>Restock more</button>
+        <button type="button" className="btn" onClick={() => onRestart()}>Restock more</button>
       </div>
     );
   }
@@ -210,14 +217,16 @@ function RestockStation({ id, fromHub, fromId, onRestart }) {
       <button type="button" className="btn" onClick={() => setPicking(true)}><Plus size={20} aria-hidden /> Add an item</button>
 
       <div className="submit-bar">
-        {error && <Notice kind="error">{error}</Notice>}
+        {stale ? <Notice kind="warn">Stock changed. Refresh to reset quantities and added items. Your note and source are kept.</Notice>
+          : error && <Notice kind="error">{error}</Notice>}
         <label className="field small">
           <span>Note (optional)</span>
           <input value={note} maxLength={500} placeholder="Note (optional)" onChange={(e) => setNote(e.target.value)} />
         </label>
-        <button type="button" className="btn btn-primary btn-xl" disabled={busy || !source || lines.length === 0} onClick={send}>
+        {stale ? <button type="button" className="btn btn-primary btn-xl" onClick={() => onRestart({ id, source, note })}>Refresh quantities</button>
+          : <button type="button" className="btn btn-primary btn-xl" disabled={busy || !source || lines.length === 0} onClick={send}>
           {busy ? 'Saving…' : !source ? 'Pick where the stock comes from' : lines.length === 0 ? 'Nothing to restock' : `Restock ${lines.length} item${lines.length === 1 ? '' : 's'}`}
-        </button>
+        </button>}
       </div>
 
       <ItemPicker open={picking} items={catalog.data || []} onClose={() => setPicking(false)}

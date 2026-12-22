@@ -22,27 +22,27 @@ export default function Walkthrough() {
   const { session } = useAuth();
   const key = countDraftKey(session?.user?.id, id);
   const last = useAsync(async () => {
-    const [events, rows] = await Promise.all([
+    const [events, snapshot] = await Promise.all([
       query((sb) => sb.from('stock_events')
         .select('item_id, quantity, recorded_at, expiry_date, is_void, event_type')
         .eq('location_id', id).eq('event_type', 'count').eq('is_void', false)
         .order('recorded_at', { ascending: false }).limit(1000)),
-      rpc('stock_levels', { p_location: id }),
+      rpc('count_snapshot', { p_location_id: id, p_report: false }),
     ]);
     const lastCount = lastCountEntries(events);
-    return { at: lastCount.at, entries: onHandEntries(rows, lastCount) };
+    return { ...snapshot, at: lastCount.at, entries: onHandEntries(snapshot.rows, lastCount) };
   }, `last-count-${id}`);
-  if (last.loading && !last.data) return <Loading />;
-  if (last.error) return <Notice kind="error">{last.error}</Notice>;
-  return <CountWalkthrough key={key ?? id} id={id} draftKey={key} prefill={last.data} />;
+  if (last.error) return <Notice kind="error">{last.error} <button type="button" onClick={last.reload}>Retry</button></Notice>;
+  if (last.loading || last.refreshing || last.data?.station !== id) return <Loading />;
+  return <CountWalkthrough key={key ?? id} id={id} draftKey={key} prefill={last.data} restart={last.reload} />;
 }
 
-function CountWalkthrough({ id, draftKey, prefill }) {
+function CountWalkthrough({ id, draftKey, prefill, restart }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const stock = useAsync(() => rpc('stock_levels', { p_location: id }), id);
+
   const units = useItemUnits(query);
-  const rows = useMemo(() => naturalByGroup(stock.data || [], (r) => r.category, (r) => r.item_name), [stock.data]);
+  const rows = useMemo(() => naturalByGroup(prefill.rows, (r) => r.category, (r) => r.item_name), [prefill.rows]);
   const isHub = rows[0]?.location_type === 'hub';
   // Oxygen tanks here (none at the hub or Station 32): fulls are counted like any item, empties get their own box.
   const oxygen = useAsync(() => rpc('oxygen_status', { p_location: id }).catch(() => []), `oxygen-${id}`);
@@ -57,6 +57,15 @@ function CountWalkthrough({ id, draftKey, prefill }) {
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
   // Every item starts at today's on-hand; a draft on this device wins for what it holds.
   const [entries, setEntries] = useState(() => ({ ...prefill.entries, ...(savedDraft?.entries ?? {}) }));
+  const [conflict, setConflict] = useState(null);
+  // Never attach a fresh baseline to a previously entered draft count.
+  const [versions] = useState(() => {
+    const result = { ...prefill.versions };
+    for (const k of Object.keys(savedDraft?.entries ?? {})) {
+      result[k] = savedDraft.versions ? savedDraft.versions[k] : 'unverified';
+    }
+    return result;
+  });
   const [search, setSearch] = useState('');
   const [onlyEntered, setOnlyEntered] = useState(false);
   const [note, setNote] = useState(savedDraft?.note ?? '');
@@ -75,8 +84,8 @@ function CountWalkthrough({ id, draftKey, prefill }) {
     // Only typed (changed) numbers are kept; an Edit refills the rest from today's on-hand.
     const typed = changedEntries(entries);
     const keep = draftItemCount({ entries: typed }) > 0 || note.trim() !== '';
-    writeLocal(draftKey, keep ? { entries: typed, note, submissionId, savedAt: new Date().toISOString() } : null);
-  }, [draftKey, entries, note, submissionId]);
+    writeLocal(draftKey, keep ? { entries: typed, versions, note, submissionId, savedAt: new Date().toISOString() } : null);
+  }, [draftKey, entries, note, submissionId, versions]);
 
   const lines = walkthroughLines(changedEntries(entries));
   const asides = asideLines(entries);
@@ -98,15 +107,15 @@ function CountWalkthrough({ id, draftKey, prefill }) {
     setBusy(true);
     setError(null);
     try {
-      const r = lines.length ? await rpc('record_walkthrough', {
-        p_location_id: id,
-        p_lines: lines,
-        p_confirm_recount: true,
-        p_client_submission_id: sid,
-        p_note: note.trim() || null,
-      }) : { status: 'ok', counts: 0, needs: 0 };
-      // Empty tanks: saved only after the count went through (setting a number twice is harmless).
-      for (const f of emptyFixes) await rpc('set_empty_tanks', { p_location_id: id, p_full_item_id: f.item_id, p_qty: f.qty });
+      const r = await rpc('save_checked_count', {
+        p_location_id: id, p_report: false, p_versions: versions,
+        p_lines: lines, p_empties: emptyFixes,
+        p_client_submission_id: sid, p_note: note.trim() || null,
+      });
+      if (r.status === 'conflict') {
+        setConflict(r.items);
+        return;
+      }
       r.empties = emptyFixes.length;
       if (emptyFixes.length) oxygen.reload();
       // Extras taken out of the count wait on the Set aside list for an Add elsewhere.
@@ -119,20 +128,13 @@ function CountWalkthrough({ id, draftKey, prefill }) {
       setNote('');
       setSubmissionId(null);
       writeLocal(draftKey, null);
-      // Saved numbers are now the live on-hand: reopen the count from them.
-      setEntries(Object.fromEntries(Object.entries(entries).map(([k, e]) => [k, e?.count != null
-        ? { count: Math.max(e.count - asideQty(e), 0), prev: Math.max(e.count - asideQty(e), 0), ...(e.expiry ? { expiry: e.expiry } : {}) }
-        : {}])));
-      stock.reload();
+      setEntries({});
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
   };
-
-  if (stock.loading && !stock.data) return <Loading />;
-  if (stock.error && !stock.data) return <Notice kind="error">{stock.error}</Notice>;
 
   const name = rows[0]?.location_name || 'Station';
 
@@ -147,7 +149,7 @@ function CountWalkthrough({ id, draftKey, prefill }) {
         {!isHub && <Link to={`/stations/${id}/restock`} className="btn btn-primary btn-xl">Restock {name} now</Link>}
         {state?.needsSearch && <Link to={{ pathname: '/needs', search: state.needsSearch }} className="btn btn-xl">Back to regional needs</Link>}
         <Link to={`/stations/${id}`} className="btn btn-xl">Back to {name}</Link>
-        <button type="button" className="btn" onClick={() => setDone(null)}>Update more items</button>
+        <button type="button" className="btn" onClick={restart}>Update more items</button>
       </div>
     );
   }
@@ -284,6 +286,17 @@ function CountWalkthrough({ id, draftKey, prefill }) {
       </CategoryList>
       {shown.length === 0 && search.trim() && <EmptyState title="No items match">Nothing matches "{search.trim()}". Check the spelling or try another word.</EmptyState>}
 
+      <Modal open={Boolean(conflict)} title="Recount needed" onClose={() => setConflict(null)}
+        actions={<button type="button" className="btn btn-primary" onClick={() => {
+          const keep = changedEntries(entries);
+          for (const k of conflict) delete keep[k];
+          writeLocal(draftKey, { entries: keep, versions, note, savedAt: new Date().toISOString() });
+          restart();
+        }}>Refresh affected items</button>}>
+        Stock changed or the saved count could not be verified. Nothing saved.
+        Refresh to clear only these entries and count them again. Other entries are kept.
+        <ul>{rows.filter(r => conflict?.includes(r.item_id)).map(r => <li key={r.item_id}>{r.item_name}</li>)}</ul>
+      </Modal>
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
         {tooMuchAside.length > 0 && <Notice kind="error">More is set aside than was counted for {tooMuchAside.length} item{tooMuchAside.length === 1 ? '' : 's'}. Fix it to save.</Notice>}

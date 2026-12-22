@@ -7,7 +7,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
-import { CategoryList, CategorySection, Loading, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
+import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
 
 // FTO station report: an on-hand count plus a note for ANY station (counts only: needs
 // come from PAR minus the count). Every item opens at the station's live on-hand (last count,
@@ -30,13 +30,13 @@ export default function StationReport() {
       ? { set: new Set(r.map((x) => x.item_id)), tanks: new Set(r.filter((x) => x.tank).map((x) => x.item_id)) }
       : null), () => null)
     : null), `kept-${station}`);
-  // Live on-hand for this station (needs migration 1600; without it the boxes start blank).
   const [round, setRound] = useState(0);
+  const [conflict, setConflict] = useState(null);
   const live = useAsync(() => (station
-    ? rpc('station_live_counts', { p_location_id: station })
-      .then((r) => new Map((r || []).map((x) => [x.item_id, x.on_hand])), () => null)
+    ? rpc('count_snapshot', { p_location_id: station, p_report: true }).then(r => ({ ...r, round }))
     : null), `live-${station}-${round}`);
-  const liveMap = live.data || null;
+  const ready = live.data?.station === station && live.data?.round === round;
+  const liveMap = ready ? new Map(live.data.rows.map(x => [x.item_id, x.on_hand])) : null;
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -65,7 +65,7 @@ export default function StationReport() {
   const edit = (itemId, patch) => {
     setSubmissionId(null);
     setError(null);
-    setEntries((e) => ({ ...e, [itemId]: { ...valueOf(itemId, e), ...patch } }));
+    setEntries((e) => ({ ...e, [itemId]: { version: live.data.versions[itemId] ?? null, ...valueOf(itemId, e), ...patch } }));
   };
 
   // Numbers belong to one station: switching starts a clean count (asks first if any were typed).
@@ -87,9 +87,14 @@ export default function StationReport() {
     setBusy(true);
     setError(null);
     try {
-      const r = await rpc('submit_fto_report', {
+      const r = await rpc('save_checked_count', {
+        p_report: true, p_versions: Object.fromEntries(lines.map(({ item_id }) => [item_id, entries[item_id].version])),
         p_location_id: station, p_lines: lines, p_note: note.trim() || null, p_client_submission_id: sid,
       });
+      if (r.status === 'conflict') {
+        setConflict(r.items);
+        return;
+      }
       setDone({ ...r, name: stationName, noteOnly: lines.length === 0 });
       setEntries({});
       setNote('');
@@ -143,7 +148,8 @@ export default function StationReport() {
         </select>
       </label>
 
-      {station && <>
+      {station && !ready && (live.error ? <Notice kind="error">{live.error} <button type="button" onClick={live.reload}>Retry</button></Notice> : <Loading />)}
+      {station && ready && <>
         {liveMap && liveMap.size > 0 && (
           <Notice kind="info" title="These are live counts">
             Each box shows what should be on {stationName || 'this station'}'s shelf now (last count, minus crew use, plus restocks). As you count, change any number that is off. Counted the same number? Tap Same. Only changed or Same items are submitted.
@@ -210,10 +216,22 @@ export default function StationReport() {
         {shown.length === 0 && <EmptyState title="No items match">{search.trim() ? `Nothing matches "${search.trim()}". Check the spelling or try another word.` : "No items entered yet."}</EmptyState>}
       </>}
 
+      <Modal open={Boolean(conflict)} title="Recount needed" onClose={() => setConflict(null)}
+        actions={<button type="button" className="btn btn-primary" onClick={() => {
+          setEntries(Object.fromEntries(Object.entries(entries).filter(([id]) => !conflict.includes(id))));
+          setOnlyEntered(false);
+          setSearch('');
+          setConflict(null);
+          setSubmissionId(null);
+          setRound(n => n + 1);
+        }}>Refresh affected items</button>}>
+        Stock changed. Nothing submitted. Refresh to clear only these entries and count them again. Other entries are kept.
+        <ul>{items.filter(i => conflict?.includes(i.id)).map(i => <li key={i.id}>{i.name}</li>)}</ul>
+      </Modal>
       <div className="submit-bar">
         {error && <Notice kind="error">{error}</Notice>}
         <NoteToggle label="Note" maxLength={1000} value={note} onChange={(v) => { setNote(v); setSubmissionId(null); }}>
-          <button type="button" className="btn btn-primary btn-xl" disabled={busy || !station || (lines.length === 0 && !note.trim())} onClick={send}>
+          <button type="button" className="btn btn-primary btn-xl" disabled={busy || !ready || !station || (lines.length === 0 && !note.trim())} onClick={send}>
             {busy ? 'Submitting…' : !station ? 'Pick a station' : lines.length === 0 && !note.trim() ? 'Enter a count or note'
               : `Submit${lines.length ? ` (${lines.length} item${lines.length === 1 ? '' : 's'})` : ''}`}
           </button>
