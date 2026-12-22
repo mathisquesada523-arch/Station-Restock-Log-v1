@@ -50,11 +50,11 @@ export default function App() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
-            <Route path="log" element={<UsageLog />} />
+            <Route path="log" element={guard(null, <UsageLog />)} />
             <Route path="signin" element={<SignIn />} />
-            <Route path="eom" element={<Suspense fallback={<Loading />}><Eom /></Suspense>} />
-            <Route path="eom/check" element={<Suspense fallback={<Loading />}><EomCheck /></Suspense>} />
-            <Route path="rig" element={<Suspense fallback={<Loading />}><RigCheck /></Suspense>} />
+            <Route path="eom" element={guard(null, <Eom />)} />
+            <Route path="eom/check" element={guard(null, <EomCheck />)} />
+            <Route path="rig" element={guard(null, <RigCheck />)} />
             <Route path="vpm/rig-checks" element={guard('walkthrough.write', <RigChecks />)} />
             <Route path="eom/roster" element={guard('walkthrough.write', <EomRoster />)} />
             <Route path="eom/print" element={guard('admin.manage', <EomPrint />)} />

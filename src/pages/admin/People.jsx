@@ -1,16 +1,17 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Download, KeyRound, Search, Upload } from 'lucide-react';
-import { friendlyError, query, rpc, supabase } from '../../lib/supabase.js';
+import { Download, Search, Upload } from 'lucide-react';
+import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth, ROLE_LABELS } from '../../auth/context.js';
 import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
 import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 
-// Badge + PIN sign-ins use a placeholder account email (never mailed); the roster email is contact info.
+// Test rows can hold a placeholder email (never mailed).
 const isPlaceholder = (email) => /@restock\.invalid$/i.test(email || '');
-const signInState = (p) => (!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? 'Badge only'
-  : p.auth_user_id ? (p.must_change_password ? 'Temp password' : 'Yes') : p.email ? 'Not set up' : 'Needs email');
+const signInState = (p) => (!p.username ? 'No username' : p.login?.locked ? 'Locked 15 min' : p.login?.reset_requested_at ? 'Asked for reset'
+  : p.login?.password_set ? 'Yes' : 'Not yet');
+const SIGN_IN_KIND = { Yes: 'ok', 'Locked 15 min': 'warn', 'Asked for reset': 'warn' };
 const PAGE_SIZE = 8;
 const PEOPLE_SORT = {
   badge: (p) => p.badge,
@@ -22,30 +23,14 @@ const PEOPLE_SORT = {
 };
 
 async function loadPeople() {
-  const load = (extra = '') => query((sb) => sb
-      .from('app_users')
-      .select(`id, badge, display_name, role, email, active, auth_user_id, must_change_password, home_location_id, home:locations!app_users_home_location_id_fkey(name)${extra}`)
-      .order('active', { ascending: false }).order('badge'));
-  try {
-    return { rows: await load(', position'), editable: true };
-  } catch (err) {
-    if (!/position.*(does not exist|schema cache)/i.test(err.message)) throw err;
-    return { rows: await load(), editable: false };
-  }
-}
-
-async function callCreateUser(appUserId, action) {
-  const { data, error } = await supabase.functions.invoke('admin-create-user', { body: { app_user_id: appUserId, action } });
-  if (error) {
-    // The function returns { error: "plain English" } with a 4xx; surface that text.
-    let msg = error.message;
-    try {
-      const body = await error.context?.json?.();
-      if (body?.error) msg = body.error;
-    } catch { /* keep the generic message */ }
-    throw new Error(friendlyError({ message: msg }));
-  }
-  return data;
+  const [rows, logins] = await Promise.all([
+    query((sb) => sb.from('app_users')
+      .select('id, badge, username, display_name, role, position, email, active, home_location_id, home:locations!app_users_home_location_id_fkey(name)')
+      .order('active', { ascending: false }).order('badge')),
+    rpc('people_login_state'),
+  ]);
+  const byId = new Map(logins.map((l) => [l.user_id, l]));
+  return rows.map((p) => ({ ...p, login: byId.get(p.id) }));
 }
 
 export default function People() {
@@ -56,7 +41,6 @@ export default function People() {
   const [showInactive, setShowInactive] = useState(false);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
-  const [tempPw, setTempPw] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [page, setPage] = useState(0);
@@ -73,10 +57,11 @@ export default function People() {
   const { sort, onSort } = useSort();
   const th = (label, key, className) => <SortTh label={label} sortKey={key} sort={sort} onSort={key => { changePage(0); onSort(key); }} className={className} />;
 
-  const roster = people.data?.rows;
+  const roster = people.data;
+  const asked = (roster || []).filter((p) => p.active && p.login?.reset_requested_at);
   const rows = useMemo(() => (roster || []).filter((p) =>
     (showInactive || p.active)
-    && `${p.badge} ${p.display_name} ${p.email || ''} ${p.position || ''} ${ROLE_LABELS[p.role]}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
+    && `${p.badge} ${p.display_name} ${p.username || ''} ${p.email || ''} ${p.position || ''} ${ROLE_LABELS[p.role]}`.toLowerCase().includes(search.trim().toLowerCase())), [roster, search, showInactive]);
 
   const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1)) * PAGE_SIZE;
   const visible = sortRows(rows, PEOPLE_SORT, sort).slice(start, start + PAGE_SIZE);
@@ -94,12 +79,16 @@ export default function People() {
     }
   };
 
-  const login = (p, action) => act(p, async () => {
-    if (action === 'reset' && !window.confirm(`Reset the password for ${p.display_name} (${p.badge})? Their current password will stop working.`)) return;
-    const r = await callCreateUser(p.id, action);
-    setTempPw({ name: p.display_name, email: p.email, password: r.temp_password });
-    people.reload();
-  });
+  // Forgot password: back to the starting password, and they choose a new one when they sign in.
+  const resetLogin = (p) => {
+    if (!window.confirm(`Reset the password for ${p.display_name} (${p.username})? Their current password stops working and they are signed out.`)) return;
+    return act(p, async () => {
+      await rpc('admin_reset_login', { p_user_id: p.id });
+      setExpanded(null);
+      setMessage(`Password reset for ${p.display_name}. They sign in as ${p.username} with the starting password, then choose a new one.`);
+      people.reload();
+    });
+  };
 
   const setActive = (p, active) => act(p, async () => {
     if (!active && !window.confirm(`Deactivate ${p.display_name} (${p.badge})? They will lose access until reactivated.`)) return;
@@ -108,16 +97,6 @@ export default function People() {
     setMessage(`${p.display_name} is now ${active ? 'active' : 'deactivated'}.`);
     people.reload();
   });
-
-  // Forgot PIN: the badge goes back to the shared PIN and must create a new 4-digit PIN.
-  const resetPin = (p) => {
-    if (!window.confirm(`Reset the PIN for ${p.display_name} (${p.badge})? They sign in once with the shared PIN, then create a new 4-digit PIN.`)) return;
-    return act(p, async () => {
-      await rpc('admin_reset_badge_pin', { p_badge: p.badge });
-      setExpanded(null);
-      setMessage(`PIN reset for ${p.display_name}. They sign in once with the shared PIN, then create a new 4-digit PIN.`);
-    });
-  };
 
   const savePerson = (event) => {
     event.preventDefault();
@@ -142,9 +121,18 @@ export default function People() {
       <section className="stack">
         <div className="card-head">
           <h2 className="section-title">Roster ({(roster || []).filter((p) => p.active).length} active)</h2>
-          {people.data?.editable && <button type="button" className="btn btn-primary" onClick={() => { setError(null); setDraft({ display_name: '', badge: '', position: '', role: 'emt', email: '' }); }}>Add person</button>}
+          {roster && <button type="button" className="btn btn-primary" onClick={() => { setError(null); setDraft({ display_name: '', badge: '', position: '', role: 'emt', email: '' }); }}>Add person</button>}
         </div>
-        {people.data && !people.data.editable && <Notice kind="info">Roster editing becomes available after the database update.</Notice>}
+        {asked.length > 0 && (
+          <Notice kind="warn" title="Forgot their password">
+            <ul className="plain-list">
+              {asked.map((p) => (
+                <li key={p.id}>{p.display_name} ({p.badge}){' '}
+                  <button type="button" className="link-btn" disabled={Boolean(busyId)} onClick={() => resetLogin(p)}>Reset password</button></li>
+              ))}
+            </ul>
+          </Notice>
+        )}
         <div className="search-row">
           <Search size={20} aria-hidden className="search-icon" />
           <input type="search" className="search" placeholder="Search people" value={search} onChange={(e) => { changePage(0); setSearch(e.target.value); }} aria-label="Search people" />
@@ -172,15 +160,15 @@ export default function People() {
                   <td className="mono">{p.badge}</td>
                   <td>
                     {p.display_name}{!p.active && <> <Badge>inactive</Badge></>}
+                    {p.username && <div className="muted small">{p.username}</div>}
                     <div className="muted small show-sm">{p.position || ROLE_LABELS[p.role]} · Sign-in: {signInState(p)}</div>
                   </td>
                   <td className="hide-sm">{p.position || ROLE_LABELS[p.role]}</td>
-                  <td className="hide-sm small">{p.email && !isPlaceholder(p.email) ? p.email : <span className="muted">{p.email ? 'Badge sign-in' : '—'}</span>}</td>
+                  <td className="hide-sm small">{p.email && !isPlaceholder(p.email) ? p.email : <span className="muted">—</span>}</td>
                   <td className="hide-sm small">{p.home?.name || <span className="muted">—</span>}</td>
                   <td className="small hide-sm">
-                    {!EMAIL_ROLES.includes(p.role) && p.role !== 'fto' ? <span className="muted">Badge only</span>
-                      : p.auth_user_id ? (p.must_change_password ? <Badge kind="warn">Temp password</Badge> : <Badge kind="ok">Yes</Badge>)
-                        : p.email ? <span className="muted">Not set up</span> : <span className="muted">Needs email</span>}
+                    {SIGN_IN_KIND[signInState(p)] ? <Badge kind={SIGN_IN_KIND[signInState(p)]}>{signInState(p)}</Badge>
+                      : <span className="muted">{signInState(p)}</span>}
                   </td>
                   <td className="num">
                     <button type="button" className="btn btn-sm" aria-label={`Actions for ${p.display_name}, ${p.badge}`}
@@ -189,15 +177,9 @@ export default function People() {
                 </tr>
                 {expanded === p.id && <tr><td colSpan={7}>
                   <div className="row-wrap">
-                    {people.data?.editable && <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => { setError(null); setDraft(p); }}>Edit</button>}
-                    {p.active && p.email && p.role !== 'emt' && !p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => login(p, 'create')}><KeyRound size={16} aria-hidden /> Create sign-in</button>
-                    )}
-                    {p.active && p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => login(p, 'reset')}>Reset password</button>
-                    )}
-                    {p.active && p.auth_user_id && (
-                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => resetPin(p)}>Reset PIN</button>
+                    <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => { setError(null); setDraft(p); }}>Edit</button>
+                    {p.active && p.username && (
+                      <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => resetLogin(p)}>Reset password</button>
                     )}
                     {p.id !== profile?.id && (
                       <button type="button" className="btn btn-sm btn-ghost" disabled={Boolean(busyId)} onClick={() => setActive(p, !p.active)}>
@@ -218,7 +200,7 @@ export default function People() {
           <label className="field"><span>Name</span><input required maxLength={100} value={draft.display_name}
             onChange={(event) => setDraft({ ...draft, display_name: event.target.value })} /></label>
           <label className="field"><span>Badge number</span><input required pattern="70[0-9]{3}" inputMode="numeric" maxLength={5} value={draft.badge}
-            readOnly={Boolean(draft.auth_user_id)} onChange={(event) => setDraft({ ...draft, badge: event.target.value })} /></label>
+            readOnly={Boolean(draft.login?.password_set)} onChange={(event) => setDraft({ ...draft, badge: event.target.value })} /></label>
           <label className="field"><span>Position shown on roster</span><input maxLength={80} value={draft.position ?? ''}
             onChange={(event) => setDraft({ ...draft, position: event.target.value })} /></label>
           <label className="field"><span>App access</span><select value={draft.role} disabled={draft.id === profile?.id && Boolean(draft.id)}
@@ -233,8 +215,7 @@ export default function People() {
             <span className="muted small">FTOs see this station's stock on My station.</span></label>
           <label className="field"><span>Email</span><input type="email" value={draft.email ?? ''} required={EMAIL_ROLES.includes(draft.role)}
             onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
-            {draft.auth_user_id && <span className="muted small">Badge + PIN sign-ins keep working when this changes; it is contact info only.
-              (Someone who signs in with their email can't change it here: saving will say so.)</span>}</label>
+          </label>
           {error && <Notice kind="error">{error}</Notice>}
           <div className="modal-actions">
             <button type="button" className="btn" disabled={Boolean(busyId)} onClick={closeEditor}>Cancel</button>
@@ -243,15 +224,6 @@ export default function People() {
         </form>}
       </Modal>
 
-      <Modal open={Boolean(tempPw)} onClose={() => setTempPw(null)} title="Temporary password"
-        actions={<button type="button" className="btn btn-primary" onClick={() => setTempPw(null)}>I've handed it over</button>}>
-        {tempPw && (
-          <div className="stack">
-            <p>Give this to <strong>{tempPw.name}</strong> in person. It is shown only once. They sign in with <strong>{tempPw.email}</strong> and must set their own password.</p>
-            <p className="temp-pw mono" aria-label="Temporary password">{tempPw.password}</p>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

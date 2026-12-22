@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/context.js';
 import { friendlyError, rpc, supabase } from '../lib/supabase.js';
 import { Notice, PageHeader } from '../components/ui.jsx';
-import { MIN_PASSWORD, passwordProblem } from '../lib/password.js';
-
+import { passwordProblem } from '../lib/password.js';
+import NewPasswordFields from '../components/NewPasswordFields.jsx';
 
 export default function ChangePassword() {
   const { profile, refreshProfile } = useAuth();
@@ -41,14 +41,7 @@ export default function ChangePassword() {
         sub={forced ? 'You signed in with a temporary password. Pick your own before continuing.' : null}
       />
       <form className="stack" onSubmit={submit}>
-        <label className="field">
-          <span>New password (at least {MIN_PASSWORD} characters)</span>
-          <input type="password" autoComplete="new-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Type it again</span>
-          <input type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        </label>
+        <NewPasswordFields pw={pw} confirm={confirm} onPw={setPw} onConfirm={setConfirm} />
         {error && <Notice kind="error">{error}</Notice>}
         <button className="btn btn-primary btn-xl" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
       </form>

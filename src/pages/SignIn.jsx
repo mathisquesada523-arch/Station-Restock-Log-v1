@@ -1,142 +1,121 @@
-import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { Package } from 'lucide-react';
 import { useAuth } from '../auth/context.js';
-import { Notice, PageHeader } from '../components/ui.jsx';
-import { cleanBadge, cleanPin, isValidBadge, newPinProblem } from '../lib/badge.js';
-import { readLocal, writeLocal } from '../lib/device.js';
+import { Notice } from '../components/ui.jsx';
+import NewPasswordFields from '../components/NewPasswordFields.jsx';
+import { rpc } from '../lib/supabase.js';
+import { cleanUsername, passwordProblem } from '../lib/password.js';
 
+const SUB = {
+  login: 'Sign in to continue.',
+  create: 'First time signing in. Choose your own password to continue.',
+  forgot: 'Enter your username and an admin will reset your password.',
+};
+
+// The start page for everyone who is not signed in. Steps: login, create (first sign-in:
+// choose your own password), forgot (asks the admins for a reset).
 export default function SignIn() {
-  const { status, profile, signIn, signInWithBadge } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  // Testing phase: badge + PIN is the main sign-in; email stays available underneath.
-  const [mode, setMode] = useState('badge');
-  const [badge, setBadge] = useState(() => cleanBadge(readLocal('restock.badge', '')));
-  const [pin, setPin] = useState('');
-  // First sign-in with the shared PIN: the person creates their own 4-digit PIN.
-  const [creatingPin, setCreatingPin] = useState(false);
-  const [newPin, setNewPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-  const [email, setEmail] = useState('');
+  const { status, profile, signIn } = useAuth();
+  const from = useLocation().state?.from || '/';
+  const [step, setStep] = useState('login');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const from = location.state?.from || '/';
+  const [asked, setAsked] = useState(false);
 
-  useEffect(() => {
-    if (status === 'signed_in') {
-      navigate(profile?.must_change_password ? '/change-password' : from, { replace: true });
-    }
-  }, [status, profile, from, navigate]);
+  if (status === 'signed_in') return <Navigate to={profile?.must_change_password ? '/change-password' : from} replace />;
 
-  if (status === 'signed_in') return <Navigate to={from} replace />;
+  const go = (next) => {
+    setStep(next);
+    setError(null);
+    setAsked(false);
+    setShow(false);
+    setPassword('');
+    setNewPw('');
+    setConfirm('');
+  };
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    if (step === 'create') {
+      const problem = passwordProblem(newPw, confirm);
+      if (problem) return setError(problem);
+    }
+    setBusy(true);
     try {
-      if (mode === 'badge') {
-        if (!isValidBadge(badge)) throw new Error('Enter your 5-digit badge number (70001 to 70999).');
-        if (creatingPin) {
-          const problem = newPinProblem(newPin, confirmPin);
-          if (problem) throw new Error(problem);
-        }
-        const result = await signInWithBadge(badge, pin, creatingPin ? newPin : null);
-        if (result?.needNewPin) {
-          setCreatingPin(true);
-          setBusy(false);
-          return;
-        }
-        writeLocal('restock.badge', badge);
+      if (step === 'forgot') {
+        await rpc('request_password_reset', { p_username: username });
+        setAsked(true);
       } else {
-        await signIn(email, password);
+        const result = await signIn(username, password, step === 'create' ? newPw : null);
+        if (!result.needNewPassword) return; // stays busy until the profile loads
+        setShow(false);
+        setStep('create');
       }
+      setBusy(false);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   };
 
-  const switchMode = (next) => {
-    setMode(next);
-    setError(null);
-    setCreatingPin(false);
-  };
-
-  const restartBadge = () => {
-    setCreatingPin(false);
-    setPin('');
-    setNewPin('');
-    setConfirmPin('');
-    setError(null);
-  };
-
   return (
-    <div className="narrow stack-lg">
-      <PageHeader eyebrow="Staff" title="Sign in" sub="Crew can log supplies without signing in." />
-      {status === 'not_rostered' && (
-        <Notice kind="error" title="This sign-in is not on the roster">Ask an admin to add you.</Notice>
-      )}
-      <form className="stack" onSubmit={submit}>
-        {mode === 'badge' && creatingPin ? (
+    <form className="stack narrow card badge-cover" onSubmit={submit}>
+      <div className="cover-head">
+        <span className="cover-icon" aria-hidden><Package size={24} /></span>
+        <h1>Stay at Par</h1>
+        <p>{SUB[step]}</p>
+      </div>
+      <div className="cover-body">
+        {status === 'not_rostered' && (
+          <Notice kind="error" title="This account is not on the active roster">Ask an admin.</Notice>
+        )}
+        {asked ? (
+          <Notice kind="ok" title="Request sent">
+            If that username is on the roster, the admins can now see your request. Once they reset it, sign in with the starting password you were given.
+          </Notice>
+        ) : step === 'create' ? (
           <>
-            <Notice kind="info" title="Create your own PIN">
-              First sign-in for badge {badge}. Choose a 4-digit PIN that only you know. From now on, sign in with it instead of the shared PIN.
-            </Notice>
-            <label className="field">
-              <span>New 4-digit PIN</span>
-              <input type="password" inputMode="numeric" autoComplete="new-password" required maxLength={4} value={newPin}
-                onChange={(e) => setNewPin(cleanPin(e.target.value))} autoFocus />
-            </label>
-            <label className="field">
-              <span>Type it again</span>
-              <input type="password" inputMode="numeric" autoComplete="new-password" required maxLength={4} value={confirmPin}
-                onChange={(e) => setConfirmPin(cleanPin(e.target.value))} />
-            </label>
-          </>
-        ) : mode === 'badge' ? (
-          <>
-            <label className="field">
-              <span>Badge number</span>
-              <input inputMode="numeric" autoComplete="username" required value={badge}
-                onChange={(e) => setBadge(cleanBadge(e.target.value))} />
-            </label>
-            <label className="field">
-              <span>PIN</span>
-              <input type="password" inputMode="numeric" autoComplete="current-password" required value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\s/g, ''))} />
-            </label>
+            {/* Lets password managers save the new password under the right name. */}
+            <input type="text" autoComplete="username" value={username} readOnly hidden />
+            <NewPasswordFields pw={newPw} confirm={confirm} onPw={setNewPw} onConfirm={setConfirm} show={show} />
           </>
         ) : (
-          <>
-            <label className="field">
-              <span>Agency email</span>
-              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Password</span>
-              <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            </label>
-          </>
+          <label className="field">
+            <span>Username</span>
+            <input key={step} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus
+              value={username} onChange={(e) => setUsername(cleanUsername(e.target.value))} />
+            <span className="muted small">First initial and last name, no spaces.</span>
+          </label>
+        )}
+        {step === 'login' && (
+          <label className="field">
+            <span>Password</span>
+            <input type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" required
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+        )}
+        {step !== 'forgot' && (
+          <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> <span>Show password</span></label>
         )}
         {error && <Notice kind="error">{error}</Notice>}
-        <button className="btn btn-primary btn-xl" disabled={busy}>
-          {busy ? 'Signing in…' : creatingPin ? 'Save PIN and sign in' : 'Sign in'}
-        </button>
-        {creatingPin && (
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={restartBadge}>Start over</button>
+        {!asked && (
+          <button className="btn btn-primary btn-xl" disabled={busy}>
+            {step === 'forgot' ? (busy ? 'Sending…' : 'Ask for a reset')
+              : step === 'create' ? (busy ? 'Saving…' : 'Save password and sign in')
+                : busy ? 'Signing in…' : 'Sign in'}
+          </button>
         )}
-        <p className="muted small">
-          {mode === 'badge'
-            ? 'Testing version: first time, use the shared PIN; you will then create your own 4-digit PIN. Forgot it? Ask an admin to reset it. '
-            : 'Forgot your password? Ask an admin for a new temporary one. '}
-          You stay signed in until you close this tab.
-        </p>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => switchMode(mode === 'badge' ? 'email' : 'badge')}>
-          {mode === 'badge' ? 'Sign in with email instead' : 'Sign in with badge and PIN'}
-        </button>
-      </form>
-    </div>
+        {step === 'login'
+          ? <button type="button" className="link-btn login-link" disabled={busy} onClick={() => go('forgot')}>Forgot password?</button>
+          : <button type="button" className="link-btn login-link" disabled={busy} onClick={() => go('login')}>Back to sign in</button>}
+      </div>
+    </form>
   );
 }

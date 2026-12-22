@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './context.js';
 import { friendlyError, supabase } from '../lib/supabase.js';
+import { writeLocal } from '../lib/device.js';
 
 // Roles and permissions come from the database (my_profile → app_users + role_permissions),
 // never from editable auth metadata. The UI uses them only to show the right screens;
@@ -49,23 +50,13 @@ export default function AuthProvider({ children }) {
     };
   }, [loadProfile]);
 
-  const signIn = useCallback(async (email, password) => {
+  // Username + password. The staff-login function checks them; on a first sign-in (preset
+  // password) it asks for the person's own password: this returns { needNewPassword: true }
+  // and the caller sends the same username + password again with newPassword.
+  const signIn = useCallback(async (username, password, newPassword = null) => {
     if (!supabase) throw new Error('The app is not connected to a database yet.');
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
-      if (/invalid login credentials/i.test(error.message)) throw new Error('Wrong email or password.');
-      throw new Error(friendlyError(error));
-    }
-  }, []);
-
-  // Testing phase: badge + PIN, checked by the pin-login Edge Function, which returns a
-  // normal session for that badge's own account. On a first sign-in (shared PIN) it asks
-  // for a personal 4-digit PIN: this returns { needNewPin: true } and the caller sends
-  // the same badge + PIN again with newPin.
-  const signInWithBadge = useCallback(async (badge, pin, newPin = null) => {
-    if (!supabase) throw new Error('The app is not connected to a database yet.');
-    const body = newPin ? { badge, pin, new_pin: newPin } : { badge, pin };
-    const { data, error } = await supabase.functions.invoke('pin-login', { body });
+    const body = newPassword ? { username, password, new_password: newPassword } : { username, password };
+    const { data, error } = await supabase.functions.invoke('staff-login', { body });
     if (error) {
       let msg = null;
       try {
@@ -75,14 +66,12 @@ export default function AuthProvider({ children }) {
       }
       throw new Error(msg || friendlyError(error));
     }
-    if (data?.need_new_pin) return { needNewPin: true };
-    if (!data?.access_token || !data?.refresh_token) throw new Error('Could not sign in. Try again.');
-    const { error: setErr } = await supabase.auth.setSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-    });
-    if (setErr) throw new Error(friendlyError(setErr));
-    return { needNewPin: false };
+    if (data?.need_new_password) return { needNewPassword: true };
+    if (!data?.email) throw new Error('Could not sign in. Try again.');
+    writeLocal('restock.badge', data.badge); // crew forms start on this person's badge
+    const { error: inErr } = await supabase.auth.signInWithPassword({ email: data.email, password: newPassword ?? password });
+    if (inErr) throw new Error(friendlyError(inErr));
+    return { needNewPassword: false };
   }, []);
 
   const signOut = useCallback(async () => {
@@ -101,12 +90,11 @@ export default function AuthProvider({ children }) {
       profile,
       status,
       signIn,
-      signInWithBadge,
       signOut,
       refreshProfile,
       can: (p) => perms.has(p),
     };
-  }, [session, profile, status, signIn, signInWithBadge, signOut, refreshProfile]);
+  }, [session, profile, status, signIn, signOut, refreshProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,6 +1,6 @@
 # Local test copy (safe testing, never touches live)
 
-A full copy of the app on this PC: local Supabase in Docker (database, sign-in, `pin-login`)
+A full copy of the app on this PC: local Supabase in Docker (database, `staff-login` sign-in)
 plus the app in test mode. Live (`restock-v2`) is never written. Every page shows an orange
 "TEST COPY" banner.
 
@@ -16,12 +16,13 @@ plus the app in test mode. Live (`restock-v2`) is never written. Every page show
 
 ## Reset / refresh
 - `npm.cmd run testcopy:reset`: wipe the copy and reload the snapshot `supabase/testcopy/live-data.sql`
-  (git-ignored: real names, badges, counts). Clears sign-ins and personal PINs.
+  (git-ignored: real names, badges, counts). Clears everyone's own passwords.
 - `npm.cmd run testcopy:snapshot`: re-copy live data into the snapshot (read only; needs
-  `npx.cmd supabase login` once, done Dec 20). Skips test_login, badge_pins, submission_guard, config_changes.
+  `npx.cmd supabase login` once, done Dec 20). Skips test_login, badge_pins, staff_logins, login_settings, submission_guard, config_changes.
 - After new migrations: `npx.cmd supabase db reset` re-applies them on an empty DB, then `testcopy:reset`.
 
 ## Test sign-ins (test copy only, never live)
-- Shared PIN for first sign-in: `2580` (`TEST_COPY_PIN` in `scripts/testcopy-reset.mjs`).
-- Personal PINs set so far: 70999 Test FTO = `1357`. Use `2468` for 70998 Test Supervisor and
-  `1470` for 70019 when first signing in. A reset clears them (use the shared PIN again).
+- Username = first initial + last name (`tfto` Test FTO, `tsupervisor` Test Supervisor).
+- Everyone starts on the starting password, `TEST_PRESET_PASSWORD` in `.env.testcopy.local` (git-ignored),
+  and must choose their own at first sign-in. A reset puts everyone back on it.
+- Never write the starting password in Git: it is the real one.

@@ -5,14 +5,11 @@
 // Refresh it from live (read only; needs `npx.cmd supabase login` once):
 //   npm run testcopy:snapshot
 //
-// After a reset: every person signs in fresh (no personal PINs, no sign-in links),
-// with the LOCAL test shared PIN below. It only works on the test copy.
+// After a reset: every person signs in with their username and the starting password, then
+// chooses their own. The starting password is TEST_PRESET_PASSWORD in .env.testcopy.local (git-ignored).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { delimiter } from 'node:path';
-
-export const TEST_COPY_PIN = '2580'; // local test copy only, never the live shared PIN
 
 const DOCKER_BIN = 'C:\\Program Files\\Docker\\Docker\\resources\\bin';
 const env = { ...process.env, PATH: `${DOCKER_BIN}${delimiter}${process.env.PATH}` };
@@ -32,7 +29,11 @@ if (!existsSync(SNAPSHOT)) {
 
 const tables = psql(`select string_agg(format('%I.%I', schemaname, tablename), ', ')
   from pg_tables where schemaname = 'public';`).trim();
-const pinHash = createHash('sha256').update(TEST_COPY_PIN).digest('hex');
+const preset = readFileSync('.env.testcopy.local', 'utf8').match(/^TEST_PRESET_PASSWORD=(.+?)\s*$/m)?.[1];
+if (!preset) {
+  console.error('Add TEST_PRESET_PASSWORD=<starting password> to .env.testcopy.local first.');
+  process.exit(1);
+}
 
 // Replica mode turns off triggers (ledger guard, audit) and FK checks while loading.
 const sql = `
@@ -41,8 +42,12 @@ set session_replication_role = replica;
 truncate ${tables} restart identity cascade;
 ${readFileSync(SNAPSHOT, 'utf8').replace(/^\\restrict.*$|^\\unrestrict.*$/gm, '')}
 update public.app_users set auth_user_id = null;
-insert into public.test_login (id, pin_sha256) values (true, '${pinHash}')
-  on conflict (id) do update set pin_sha256 = excluded.pin_sha256;
+insert into public.login_settings (preset_hash)
+  values (extensions.crypt('${preset.replaceAll("'", "''")}', extensions.gen_salt('bf', 10)));
+do $$ declare r record; begin -- snapshots taken before usernames existed
+  for r in select id, display_name from public.app_users where username is null order by created_at, badge loop
+    update public.app_users set username = public._free_username(public._username_base(r.display_name), r.id) where id = r.id;
+  end loop; end $$;
 set session_replication_role = origin;
 commit;
 delete from auth.users;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useMatch, useNavigationType } from 'react-router-dom';
-import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
 import { useAuth } from '../auth/context.js';
@@ -27,16 +27,18 @@ export default function AppShell() {
   const [theme, setTheme] = useState(loadTheme);
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
-  // The crew badge screen hides the tabs until a badge is entered (signed-out only).
-  const [badgeScreen, setBadgeScreen] = useState(false);
   // The crew station step shows its own EOM link, so it hides the EOM tab.
   const [hideEomTab, setHideEomTab] = useState(false);
-  const onCover = badgeScreen && !signedIn;
-  const onSignIn = Boolean(useMatch('/signin'));
   const { crew, fto, staff, admin } = navGroups(can, signedIn, profile?.role);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
   const { pathname, search } = useLocation();
   const navType = useNavigationType();
+  const navigate = useNavigate();
+  // The next person starts on their own first page, not on the page this one left.
+  const leave = async () => {
+    await signOut();
+    navigate('/', { replace: true });
+  };
   // A newly opened page starts at the top (on a phone the page you came from was usually scrolled
   // down, so the new heading was off screen). Back / forward keep the browser's place.
   useEffect(() => {
@@ -87,19 +89,14 @@ export default function AppShell() {
               </span>
             )}
             {signedIn || status === 'not_rostered' ? (
-              <button type="button" className="icon-btn" onClick={signOut} title="Sign out" aria-label="Sign out">
+              <button type="button" className="icon-btn" onClick={leave} title="Sign out" aria-label="Sign out">
                 <LogOut size={19} aria-hidden />
                 <span className="icon-btn-label">Sign out</span>
               </button>
-            ) : status === 'signed_out' && (
-              <NavLink to="/signin" className="icon-btn topbar-signin">
-                <LogIn size={18} aria-hidden />
-                Sign in
-              </NavLink>
-            )}
+            ) : null}
           </div>
         </div>
-        {!onCover && !onSignIn && <nav className="tabs" aria-label="Main">
+        {signedIn && <nav className="tabs" aria-label="Main">
           <div className="tabs-inner" ref={tabsRef}>
             <div className={fto.length ? 'tabs-crew many' : 'tabs-crew'}>
               {crew.filter((n) => !(hideEomTab && n.to === '/eom')).map((n) => (
@@ -138,7 +135,7 @@ export default function AppShell() {
             Supply records are unavailable until this app is connected to its database.
           </Notice>
         )}
-        <Outlet context={{ setBadgeScreen, setHideEomTab }} />
+        <Outlet context={{ setHideEomTab }} />
       </main>
     </div>
   );

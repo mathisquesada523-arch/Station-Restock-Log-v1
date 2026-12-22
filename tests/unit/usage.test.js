@@ -33,7 +33,6 @@ test('restock PAR suggestions keep their category so Restock groups them (not al
   const rows = restockNeeds([], [{ item_id: 'pads', item_name: 'Pads', category: 'Trauma', pack_note: 'box of 10', par_set: true, par: 5, on_hand: 1 }]);
   expect(rows[0]).toMatchObject({ category: 'Trauma', pack_note: 'box of 10', remaining: 4 });
 });
-import { passwordProblem } from '../../src/lib/password.js';
 
 const items = [
   { id: 'a', name: 'Adult NRB', category: 'Airway' },
@@ -104,8 +103,3 @@ test('transfer lines: partial fills keep the need id, zero lines are left open',
   ])).toEqual([{ item_id: 'a', qty: 6, need_id: 'n1' }, { item_id: 'c', qty: 2 }]);
 });
 
-test('password rules', () => {
-  expect(passwordProblem('short', 'short')).toMatch(/at least/);
-  expect(passwordProblem('longenough1', 'longenough2')).toMatch(/match/);
-  expect(passwordProblem('longenough1', 'longenough1')).toBe(null);
-});

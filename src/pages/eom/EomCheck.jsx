@@ -74,7 +74,7 @@ export default function EomCheck() {
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
           <h1>EOM check</h1>
-          <p>Check a vehicle or unitized items for expired and missing items. No sign-in needed.</p>
+          <p>Check a vehicle or unitized items for expired and missing items.</p>
           <div className="cover-steps" aria-hidden>
             <span className="now"><b>1</b>Badge</span>
             <span><b>2</b>Vehicle + unitized items</span>

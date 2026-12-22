@@ -130,7 +130,7 @@ export default function RigCheck() {
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardCheck size={24} /></span>
           <h1>Rig check</h1>
-          <p>Check your vehicle and unit at the start of every shift. No sign-in needed.</p>
+          <p>Check your vehicle and unit at the start of every shift.</p>
         </div>
         <div className="cover-body">
           <label className="field">

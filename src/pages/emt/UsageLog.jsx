@@ -22,14 +22,14 @@ async function loadCatalog() {
   return { locations, items };
 }
 
-export default function UsageLog({ requireBadge = false }) {
+export default function UsageLog() {
   const cached = useMemo(() => readLocal(CATALOG_KEY, null), []);
   const catalog = useAsync(loadCatalog, 'catalog');
   const data = catalog.data || cached;
 
   const [badge, setBadge] = useState(() => {
     const saved = readLocal('restock.badge', '');
-    return !requireBadge && isValidBadge(saved) ? saved : '';
+    return isValidBadge(saved) ? saved : '';
   });
   const [badgeDraft, setBadgeDraft] = useState('');
   const [editingBadge, setEditingBadge] = useState(false);
@@ -37,7 +37,7 @@ export default function UsageLog({ requireBadge = false }) {
   const { profile } = useAuth();
   const [pickedId, setStationId] = useState(null);
   const stationId = pickedId ?? profile?.home_location_id ?? readLocal('restock.station', null);
-  const [pickingStation, setPickingStation] = useState(requireBadge);
+  const [pickingStation, setPickingStation] = useState(false);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
   const [showList, setShowList] = useState(false);
@@ -136,11 +136,10 @@ export default function UsageLog({ requireBadge = false }) {
   if (editingBadge || !badge) {
     return (
       <form className="stack narrow card badge-cover" onSubmit={saveBadge}>
-        <HideTabs />
         <div className="cover-head">
           <span className="cover-icon" aria-hidden><ClipboardList size={24} /></span>
           <h1>Log supplies</h1>
-          <p>Record what you took from a station. About 30 seconds, no sign-in needed.</p>
+          <p>Record what you took from a station. About 30 seconds.</p>
           <div className="cover-steps" aria-hidden>
             <span className="now"><b>1</b>Badge</span>
             <span><b>2</b>Station</span>
@@ -199,11 +198,7 @@ export default function UsageLog({ requireBadge = false }) {
           {receipt.duplicate && <Notice kind="info">This entry was already saved, so it was not counted twice.</Notice>}
         </div>
         <button type="button" className="btn btn-primary btn-xl" onClick={() => setReceipt(null)}>Log more</button>
-        {requireBadge ? <button type="button" className="btn btn-xl" onClick={() => {
-          setReceipt(null);
-          setBadge('');
-          setPickingStation(true);
-        }}>Done</button> : <Link to="/" className="btn btn-xl">Done</Link>}
+        <Link to="/" className="btn btn-xl">Done</Link>
         <p className="muted small center">Made a mistake? Tell a supervisor. They can void an entry.</p>
       </div>
     );
@@ -215,7 +210,7 @@ export default function UsageLog({ requireBadge = false }) {
     return (
       <div className="stack-lg">
         <WhoBar badge={badge} onChange={() => setEditingBadge(true)}>
-          <HideTabs flag="setHideEomTab" />
+          <HideEomTab />
           <Link to="/eom" className="who-eom">
             <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
             <span className="eom-callout-text">
@@ -378,10 +373,9 @@ function ItemList({ items, cart, setQty }) {
   );
 }
 
-// While mounted, tells the app shell to hide the top tabs (badge screen), or with
-// flag="setHideEomTab" only the EOM tab (station step, which has its own EOM link).
-function HideTabs({ flag = 'setBadgeScreen' }) {
-  const set = useOutletContext()?.[flag];
+// While mounted, hides the EOM tab (the station step has its own EOM link).
+function HideEomTab() {
+  const set = useOutletContext()?.setHideEomTab;
   useEffect(() => {
     set?.(true);
     return () => set?.(false);
