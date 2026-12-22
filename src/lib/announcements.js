@@ -22,6 +22,9 @@ export function unitsByRegion(units) {
   return [...groups].map(([region, list]) => [region, list.sort(byUnit)]);
 }
 
+// The boxes read down the left column first, then the next one: how many rows 2 or 4 columns need (.ann-units).
+export const columnRows = (n) => ({ '--rows2': Math.ceil(n / 2), '--rows4': Math.ceil(n / 4) });
+
 // Every unit to edit, with the vehicles it is on now (`now`, normally none or one). A unit typed in
 // VPM that is not on the units lists can only be taken off its vehicle.
 export function unitRows(page) {

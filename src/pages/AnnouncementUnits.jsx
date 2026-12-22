@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { CategoryList, Notice } from '../components/ui.jsx';
 import UnitTag from '../components/UnitTag.jsx';
-import { unitPlan, unitRows, unitsByRegion, vehiclesFor } from '../lib/announcements.js';
+import { columnRows, unitPlan, unitRows, unitsByRegion, vehiclesFor } from '../lib/announcements.js';
 import { unitName } from '../lib/unitNames.js';
 
 const SEVERAL = 'several';
@@ -32,7 +32,7 @@ export default function AnnouncementUnits({ page, draft, setDraft, busy, error, 
                 <span className="small muted">{n > 0 ? `${n} changed` : `${placed} of ${list.length} on a vehicle`}</span>
                 <ChevronRight size={18} aria-hidden />
               </summary>
-              <ul className="plain-list ann-units ann-units-edit">
+              <ul className="plain-list ann-units ann-units-edit" style={columnRows(list.length)}>
                 {list.map((row) => {
                   const groups = vehiclesFor(row, page.vehicles);
                   const offered = groups.some((g) => g.list.some((v) => v.id === row.now[0]));

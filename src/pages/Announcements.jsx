@@ -5,7 +5,7 @@ import { useAuth } from '../auth/context.js';
 import { Badge, CategoryList, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
 import UnitTag from '../components/UnitTag.jsx';
 import AnnouncementUnits from './AnnouncementUnits.jsx';
-import { nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/announcements.js';
+import { columnRows, nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/announcements.js';
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
 import { askConfirm } from '../lib/ask.js';
@@ -134,7 +134,7 @@ export default function Announcements() {
                   <span className="small muted">{rows.length} {rows.length === 1 ? 'unit' : 'units'}</span>
                   <ChevronRight size={18} aria-hidden />
                 </summary>
-                <ul className="plain-list ann-units">
+                <ul className="plain-list ann-units" style={columnRows(rows.length)}>
                   {rows.map((u) => (
                     <li key={`${u.unit} ${u.vehicle}`}>
                       <UnitTag unit={u.unit} /><span>{u.vehicle}</span>
