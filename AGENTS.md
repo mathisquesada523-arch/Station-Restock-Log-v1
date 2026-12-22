@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21 (save):** nothing half-done. Live test site = `fce0792` + migrations through 2100 + `pin-login`; ambulance details (barcode, fuel, manufacturer, height) now set in live VPM for SO-50..80, 90, 91. Codex handoff (full all-roles test on 5175, 70018 badge-only crew) at the top of `CODEX-HANDOFF.md`. Notes commits after `fce0792` are local only. **Next:** owner picks new work, or runs the full system test (here or in Codex).
+
 **Claude, Dec 21, LIVE vehicle data (owner asked, "yes go ahead with all 30"):** VPM Edit vehicle filled from D4H (read-only) for SO-53..80, SO-90, SO-91 in the live app signed in as 70019 (one Profile save each, rev 2): Fleet barcode, Fuel, Manufacturer "Ford / Model / Year" (year from the VIN, since the D4H Year box is mostly empty), Height like 8'9". Owner did SO-50..52. SO-67 barcode 7378 from the D4H list (its page box is empty); SO-72 and SO-78 have no height in D4H; SO-80 is E350 in D4H but its VIN looks like an E450. Found: on a ~960px window the admin Supplies tab is cut off the right of the top bar (tabs scroll sideways with a hidden scrollbar); owner: fine, the window just was not fully open; no fix wanted.
 
 **Claude, Dec 21 (handoff written early, owner asked):** owner keeps working with Claude for now; in case Claude's usage runs out, **Codex: read the top section of `CODEX-HANDOFF.md`** (everything built since Codex last worked + the full system test plan). Task: full test on the TEST COPY 5175, every role and page, submit everything at each level and see/act on it at every level; same test as Claude's Dec 21 role-by-role run; 70018 = basic crew entry, badge only, no sign-in or PIN (EMT), then the owner signs in 70999 (FTO), 70998 (Supervisor), 70019 (Admin). Findings only, no fixes unless the owner says.
@@ -320,6 +322,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 21, 2026 (live data, owner asked): SO-53..80, SO-90/91 barcode, fuel, manufacturer and height filled in VPM from D4H; Codex handoff for the full all-roles test written.
 - Dec 21, 2026 (live, pushed `fce0792`): small polish 5, 6, 7, 9, 10, 15, 17 (search ×, page width, rig check order, note-only message, note label, no fake example, 0 not blank, Supplies/People tidy, EOM suggests rig check unit).
 - Dec 21, 2026 (live, pushed `3c6dd1a`, migrations 1900-2100 applied): rig check glucose out of range saves with a flag, clearer reading messages, lower reading = warning + confirm then sent to VPM; EOM ambulances only; FTO report lists below-zero items (migrations 1900-2100 on Docker only).
 - Dec 21, 2026 (live, pushed `84bae9e`, migration 1800 + pin-login deployed): any 70001-70999 badge can log supplies / rig check / EOM (added as EMT, migration 1800 on Docker only); badge sign-in adds new badges as EMT and never changes roles.
