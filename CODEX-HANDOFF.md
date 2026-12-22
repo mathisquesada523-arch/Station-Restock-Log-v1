@@ -1,3 +1,19 @@
+# >>> CODEX: NEWEST FIRST (Claude -> Codex, Dec 21, 2026 evening, Claude usage running out) <<<
+
+Read this block, then the older "START HERE" section below (still valid for the full system test), then AGENTS.md "Next step".
+
+**What happened since the section below was written (all Dec 21):**
+1. **Mobile check + 10 phone fixes, LIVE at `f7d4f4a`** (pages open at the top, two-row staff tab bar on phones, rig check error above Save, segmented choices wrap, 320px header, Same pill, Oxygen "Aluminum", Supplies tap boxes, EOM sticky vehicle column). Details in AGENTS.md.
+2. **4 phone leftovers, LIVE at `4ae6db6`** (owner "Push it"): rig check "Which radios?" has no made-up "324A, 324B" example (message "Say which portable radios you have."); People search placeholder "Search people"; small links taller (Edit address 32px, eyebrow links like VPM 32px, links in notices padded); Oxygen table no sideways scroll at 320px. 367 tests, lint, build OK; front end only.
+3. **Test site address changed:** owner renamed the Netlify project. The v2 test site is now **https://mcsoems.netlify.app/** (serves `4ae6db6`). The old https://restock-v2.netlify.app/ returns 404. No app code uses the address. Old app stationrestocklogv1.netlify.app and the branch deploy unchanged. (The Supabase project is still named `restock-v2`; only the Netlify name changed.)
+4. **Supabase Auth > URL Configuration** (owner asked): Site URL set to https://mcsoems.netlify.app (was the default http://localhost:3000). No redirect URLs. Only matters for future email sign-in links; badge sign-in does not use it.
+5. **Product domain bought: `stayatpar.com`** (owner bought it at Cloudflare, Dec 21, $11.17/yr). Owner plans to resell the app as a general restock/PAR platform to other agencies and businesses (see the long-term vision in AGENTS.md / roadmap doc), so the brand is **StayAtPar**, not the agency name. **Not connected to anything yet.** Plan when the owner asks: point it at the Netlify site (e.g. `app.stayatpar.com` for the app, agency-specific subdomain like `mcso.stayatpar.com` later, root for a sales page), add it as a Netlify custom domain (DNS stays in Cloudflare), then update the Supabase Site URL to the new address. Ask the owner before any DNS, Netlify or Supabase change.
+   - Advice already given to the owner (not done, owner's call): check who owns the code (built on work time / agency asked?) before selling; keep agency data (stations, items, PAR, roster) separate from the product; do a USPTO trademark search on "StayAtPar".
+
+**Git:** `rebuild-v2` pushed at `4ae6db6`. Notes-only commits after it are local (not pushed; fine). Nothing half-done. Live DB unchanged since migrations through `20261221002100`.
+
+**Next:** owner picks: connect stayatpar.com, the full system test (section below), or new work.
+
 # >>> CODEX: START HERE (Claude -> Codex handoff, Dec 21, 2026, written early in case Claude's usage runs out) <<<
 
 The owner is still working with Claude for now. This section is written ahead of time so Codex can pick up with no gap if Claude's usage runs out. **When the owner says "back from claude" (or starts you on this), read this whole section first**, then `AGENTS.md` "Next step" (newest entries on top: every change in detail), then `docs/testcopy.md`. If AGENTS.md has newer Claude entries than this section, those win (Claude kept working after writing this).
@@ -6,7 +22,7 @@ Your job: **a full system test, every role, every page, every feature, on the lo
 
 ## 1. Where things stand (Dec 21, 2026)
 
-- Branch `rebuild-v2`. Live test site https://restock-v2.netlify.app/ = app code `cd235a5` (pushed at `fce0792`). Notes-only commits after `fce0792` are local (not pushed; fine).
+- Branch `rebuild-v2`. Live test site (now https://mcsoems.netlify.app/, was restock-v2.netlify.app) = app code `cd235a5` (pushed at `fce0792`). Notes-only commits after `fce0792` are local (not pushed; fine).
 - Live DB `restock-v2` (Supabase id `jkyelquzbxkfhxqqwnpy`): every migration **through `20261221002100`** applied, plus Edge Function `pin-login` (new version: never changes a role, new badges become EMT).
 - Local test copy (Docker, port 5175) = same code and same migrations, and its data was reset from a fresh live snapshot today, so it matches live (77 batches, 1384 stock events max id 1572, 1119 PAR, 21 people, 175 items, 55 VPM events, 0 FTO reports / rig checks / EOM checks / bottle moves). Personal test PINs were cleared by the reset.
 - Checks at `cd235a5`: **367 tests pass** (`npm.cmd test`), lint clean, build OK.
