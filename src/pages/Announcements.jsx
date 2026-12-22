@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth/context.js';
 import { Badge, CategoryList, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
-import { nextStop, showing, unitsByRegion } from '../lib/announcements.js';
+import AnnouncementUnits from './AnnouncementUnits.jsx';
+import { nextStop, showing, unitPlan, unitRows, unitsByRegion } from '../lib/announcements.js';
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
 
@@ -29,6 +30,7 @@ export default function Announcements() {
   const navigate = useNavigate();
   const next = useLocation().state?.next;
   const [editing, setEditing] = useState(false);
+  const [unitDraft, setUnitDraft] = useState({}); // unit -> vehicle id picked, not saved yet
   const [draft, setDraft] = useState(null); // { id, title, body, active }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -56,6 +58,18 @@ export default function Announcements() {
     e.preventDefault();
     if (await run('save_announcement', { p_id: draft.id, p_title: draft.title, p_body: draft.body, p_active: draft.active })) setDraft(null);
   };
+  const unsaved = editing && unitPlan(unitRows(page), unitDraft).changes.length > 0;
+  const saveUnits = async (changes) => {
+    // Refused because a rig check moved one meanwhile: show what is current, keep the picks.
+    if (await run('set_unit_vehicles', { p_changes: changes })) setUnitDraft({});
+    else reload();
+  };
+  const toggleEditing = () => {
+    if (unsaved && !window.confirm('Your unit changes are not saved. Leave without saving them?')) return;
+    setError(null);
+    setUnitDraft({});
+    setEditing(!editing);
+  };
   const remove = (a) => {
     if (window.confirm(`Delete "${a.title}"? To hide it for now, turn it off instead.`)) run('delete_announcement', { p_id: a.id });
   };
@@ -64,24 +78,24 @@ export default function Announcements() {
   const all = page?.announcements || [];
   const list = editing ? all : page?.on ? all.filter((a) => a.active) : [];
   const units = page?.units || [];
-  const showUnits = !!page?.show_units && (editing || page.on);
+  const showUnits = !editing && !!page?.show_units && page.on && units.length > 0;
 
   return (
     <div className="stack-lg ann-page">
       <PageHeader title="Announcements">
-        {editor && <button type="button" className="btn" onClick={() => { setError(null); setEditing(!editing); }}>
+        {editor && <button type="button" className="btn" onClick={toggleEditing}>
           {editing ? 'Done editing' : <><Pencil size={16} aria-hidden /> Edit page</>}</button>}
         {!editing && <button type="button" className="btn btn-primary" onClick={() => navigate(nextStop(next, can))}>
           Continue <ArrowRight size={18} aria-hidden /></button>}
       </PageHeader>
       {loadError && <Notice kind="error">{loadError}</Notice>}
-      {error && !draft && <Notice kind="error">{error}</Notice>}
+      {error && !draft && !unsaved && <Notice kind="error">{error}</Notice>}
 
       {editing && (
         <section className="card stack">
           <OnOff label="Announcement page" hint="On: everyone sees this page right after signing in." value={page.on} disabled={busy}
             onChange={(v) => run('set_announcement_page', { p_on: v, p_show_units: page.show_units })} />
-          <OnOff label="Units and vehicles" hint="Shows which vehicle each unit is on. Comes from VPM and rig checks." value={page.show_units} disabled={busy}
+          <OnOff label="Units and vehicles" hint="Shows crews which vehicle each unit is on. Change it below; rig checks and VPM change it too." value={page.show_units} disabled={busy}
             onChange={(v) => run('set_announcement_page', { p_on: page.on, p_show_units: v })} />
           {page.on && !showing(page) && <p className="muted small">Nothing is turned on to show yet, so people still go straight to their usual page.</p>}
           <div><button type="button" className="btn btn-primary" onClick={() => { setError(null); setDraft({ id: null, title: '', body: '', active: true }); }}>
@@ -105,30 +119,30 @@ export default function Announcements() {
         </article>
       ))}
 
-      {showUnits && (units.length > 0 || editing) && (
+      {editing && page.all_units && <AnnouncementUnits page={page} draft={unitDraft} setDraft={setUnitDraft} busy={busy} error={draft ? null : error} save={saveUnits} />}
+
+      {showUnits && (
         <section className="stack-sm">
           <h2 className="ann-title">Units and vehicles</h2>
-          {units.length === 0 ? <p className="muted small">No unit is on a vehicle yet. Rig checks and VPM fill this in.</p> : (
-            <CategoryList>
-              {unitsByRegion(units).map(([region, rows]) => (
-                <details key={region} name="ann-regions">
-                  <summary>
-                    <span>{region}</span>
-                    <span className="small muted">{rows.length} {rows.length === 1 ? 'unit' : 'units'}</span>
-                    <ChevronRight size={18} aria-hidden />
-                  </summary>
-                  <ul className="plain-list ann-units">
-                    {rows.map((u) => (
-                      <li key={`${u.unit} ${u.vehicle}`}>
-                        <strong>{u.unit}</strong><span>{u.vehicle}</span>
-                        {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
-            </CategoryList>
-          )}
+          <CategoryList>
+            {unitsByRegion(units).map(([region, rows]) => (
+              <details key={region} name="ann-regions">
+                <summary>
+                  <span>{region}</span>
+                  <span className="small muted">{rows.length} {rows.length === 1 ? 'unit' : 'units'}</span>
+                  <ChevronRight size={18} aria-hidden />
+                </summary>
+                <ul className="plain-list ann-units">
+                  {rows.map((u) => (
+                    <li key={`${u.unit} ${u.vehicle}`}>
+                      <strong>{u.unit}</strong><span>{u.vehicle}</span>
+                      {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </CategoryList>
         </section>
       )}
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nextStop, showing, unitsByRegion } from '../../src/lib/announcements.js';
+import { nextStop, showing, unitPlan, unitRows, unitsByRegion, vehiclesFor } from '../../src/lib/announcements.js';
 
 const page = (x) => ({ on: true, show_units: false, announcements: [], units: [], ...x });
 const unit = { unit: 'MS311', vehicle: 'SO-58' };
@@ -23,4 +23,24 @@ test('Continue goes where the person was heading, else their first page', () => 
   const none = () => false;
   expect(nextStop('/rig', none)).toBe('/rig');
   for (const n of [undefined, null, '/', '/signin', '/announcements']) expect(nextStop(n, none)).toBe('/log');
+});
+
+const edit = {
+  units: [{ unit: 'MS311', vehicle_id: 'a', region: 'Central' }, { unit: 'MS213', vehicle_id: 'b' }, { unit: 'Old 9', vehicle_id: 'c' }, { unit: 'old 9', vehicle_id: 'd' }],
+  all_units: [{ unit: 'MS213', suv: false }, { unit: 'MS311', suv: false }, { unit: 'MS101', suv: true }],
+  vehicles: [{ id: 'a', label: 'SO-60', info: { type: 'Ambulance' } }, { id: 'q', label: 'SO-20', info: { type: 'QRV' } }],
+};
+test('editing lists every unit, with or without a vehicle', () => {
+  const rows = unitRows(edit);
+  expect(rows.map((r) => [r.unit, r.now])).toEqual([['MS213', ['b']], ['MS311', ['a']], ['MS101', []], ['Old 9', ['c', 'd']]]);
+  const labels = (r) => vehiclesFor(r, edit.vehicles).flatMap((g) => g.list.map((v) => v.label));
+  expect(rows.map(labels)).toEqual([['SO-60'], ['SO-60'], ['SO-20'], []]);
+});
+test('picks: what is saved, who loses a vehicle, two units on one vehicle', () => {
+  const rows = unitRows(edit);
+  expect(unitPlan(rows, { MS311: 'a' })).toEqual({ changes: [], lost: [], clash: null });
+  expect(unitPlan(rows, { MS311: 'b' })).toEqual({ changes: [{ unit: 'MS311', vehicle: 'b', was: ['a'] }], lost: ['MS213'], clash: null });
+  expect(unitPlan(rows, { MS311: 'b', MS213: 'a' })).toMatchObject({ lost: [], clash: null });
+  expect(unitPlan(rows, { MS311: '', MS101: 'z', MS213: 'z' }).clash).toEqual({ units: ['MS213', 'MS101'], vehicle: 'z' });
+  expect(unitPlan(rows, { 'Old 9': '' }).changes).toEqual([{ unit: 'Old 9', vehicle: null, was: ['c', 'd'] }]);
 });

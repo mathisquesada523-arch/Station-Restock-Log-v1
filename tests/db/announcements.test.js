@@ -50,7 +50,7 @@ test('crews see only what is on; editors always see everything', async () => {
   }
   await call(db, sup, 'set_announcement_page', [true, true]);
   // The current unit (after a transfer), not the home one.
-  expect((await page(emt)).units).toContainEqual({ unit: 'MS213', vehicle: 'SO-60', status: 'Reserve', region: 'South' });
+  expect((await page(emt)).units).toContainEqual(expect.objectContaining({ unit: 'MS213', vehicle: 'SO-60', status: 'Reserve', region: 'South' }));
   // Grouped by the unit's first digit, in region order; units without a region come last.
   for (const [label, unit] of [['SO-61', 'Event 1'], ['SO-62', 'MS402'], ['SO-63', 'MS902'], ['SO-64', 'MS111']]) {
     await db.query(`insert into public.vpm_profiles (vehicle, info) select id, $2::jsonb from public.eom_vehicles where label = $1
@@ -75,4 +75,52 @@ test('limits, and every change is kept in the audit log', async () => {
   expect((await call(db, sup, 'set_announcement_page', [null, true])).error).toMatch(/on or off/);
   const n = (await db.query(`select count(*)::int as n from public.config_changes where table_name = 'announcements' and changed_by is not null`)).rows[0].n;
   expect(n).toBe(4);
+});
+
+test('supervisors change which vehicle a unit is on; VPM and rig checks follow', async () => {
+  const id = Object.fromEntries((await db.query('select id, label from public.eom_vehicles')).rows.map((r) => [r.label, r.id]));
+  await db.query(`update public.eom_vehicles set active = true where label = 'SO-60'`);
+  await db.query(`update public.vpm_profiles set info = info || '{"type":"QRV"}' where vehicle = $1`, [id['SO-63']]);
+  const set = (who, ...changes) => call(db, who, 'set_unit_vehicles', [JSON.stringify(changes)]);
+  const on = async () => Object.fromEntries((await page(sup)).units.map((u) => [u.unit, u.vehicle]));
+  const before = await on();
+  expect(before).toEqual({ MS111: 'SO-64', MS213: 'SO-60', MS402: 'SO-62', 'Event 1': 'SO-61', MS902: 'SO-63' });
+
+  // Editors get everything to pick from; crews do not.
+  const p = await page(sup);
+  expect(p.all_units).toContainEqual({ unit: 'MS311', suv: false, region: 'Central' });
+  expect(p.all_units).toContainEqual({ unit: 'MS902', suv: true, region: null });
+  expect(p.vehicles.find((v) => v.label === 'SO-60')).toMatchObject({ id: id['SO-60'], status: 'Reserve' });
+  expect(await page(emt)).not.toHaveProperty('vehicles');
+
+  const move = { unit: 'MS111', vehicle: id['SO-65'], was: [id['SO-64']] };
+  for (const who of [ANON, emt, fto, director]) {
+    expect((await set(who, move)).error).toMatch(/Only supervisors and admins|permission denied/);
+  }
+  // One bad line refuses the whole save.
+  for (const [bad, why] of [
+    [{ unit: 'MS213', vehicle: id['SO-65'], was: [id['SO-60']] }, /same vehicle/],
+    [{ unit: 'ms111', vehicle: null, was: [] }, /listed once/],
+    [{ unit: 'MS213', vehicle: id['SO-66'], was: [] }, /changed by someone else/],
+    [{ unit: 'MS213', vehicle: id['SO-63'], was: [id['SO-60']] }, /cannot go on SO-63/],
+    [{ unit: 'MS902', vehicle: id['SO-66'], was: [id['SO-63']] }, /cannot go on SO-66/],
+    [{ unit: 'Nope', vehicle: id['SO-66'], was: [] }, /cannot go on/],
+    [{ unit: 'MS213', vehicle: '00000000-0000-4000-8000-000000000009', was: [id['SO-60']] }, /vehicle from the list/],
+  ]) expect((await set(sup, move, bad)).error).toMatch(why);
+  expect((await set(sup)).error).toMatch(/Nothing changed/);
+  expect(await on()).toEqual(before);
+
+  // Swap two, take one off, all in one save.
+  expect((await set(sup, { unit: 'MS111', vehicle: id['SO-60'], was: [id['SO-64']] },
+    { unit: 'MS213', vehicle: id['SO-64'], was: [id['SO-60']] }, { unit: 'Event 1', vehicle: null, was: [id['SO-61']] })).error).toBeFalsy();
+  expect(await on()).toEqual({ MS111: 'SO-60', MS213: 'SO-64', MS402: 'SO-62', MS902: 'SO-63' });
+  // Taking a vehicle another unit had leaves that unit without one.
+  expect((await set(admin, { unit: 'MS311', vehicle: id['SO-64'], was: [] })).error).toBeFalsy();
+  expect(await on()).toEqual({ MS111: 'SO-60', MS311: 'SO-64', MS402: 'SO-62', MS902: 'SO-63' });
+
+  const form = (await call(db, emt, 'rig_check_form')).value;
+  expect(form.vehicles.find((v) => v.label === 'SO-60').unit).toBe('MS111');
+  const log = (await db.query(`select author, details from public.vpm_events where vehicle = $1 and kind = 'Transfer'`, [id['SO-61']])).rows;
+  expect(log).toMatchObject([{ author: 'Sue Super', details: { source: 'Announcement page' } }]);
+  expect(log[0].details.note).toMatch(/Event 1 taken off this vehicle/);
 });

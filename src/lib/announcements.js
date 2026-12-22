@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from './supabase.js';
 import { landingRoute } from './nav.js';
+import { rigForm, vehicleGroups } from './rigcheck.js';
 
 // Is there anything to show crews right now?
 export const showing = (page) => !!page?.on
@@ -14,6 +15,36 @@ export function unitsByRegion(units) {
     groups.set(region, [...(groups.get(region) || []), u]);
   }
   return [...groups];
+}
+
+// Every unit to edit, with the vehicles it is on now (`now`, normally none or one). A unit typed in
+// VPM that is not on the units lists can only be taken off its vehicle.
+export function unitRows(page) {
+  const same = (a, b) => a.toUpperCase() === b.toUpperCase();
+  const all = page.all_units || [];
+  const extra = (page.units || []).filter((u, i, list) => !all.some((x) => same(x.unit, u.unit))
+    && list.findIndex((x) => same(x.unit, u.unit)) === i).map((u) => ({ unit: u.unit, region: u.region, unlisted: true }));
+  return [...all, ...extra].map((row) => ({ ...row, now: (page.units || []).filter((u) => same(u.unit, row.unit)).map((u) => u.vehicle_id) }));
+}
+
+// Vehicles a unit can go on: supervisor and FTO units the SUVs / QRVs, the rest everything else (as in the rig check).
+export const vehiclesFor = (row, vehicles) =>
+  (row.unlisted ? [] : vehicleGroups(vehicles.filter((v) => (rigForm(v) === 'suv') === !!row.suv)));
+
+// What the picks (`draft`: unit -> vehicle id, '' = no vehicle) change:
+// changes = what to save, lost = units left without a vehicle, clash = two units picked for one vehicle.
+export function unitPlan(rows, draft) {
+  const changed = (r) => draft[r.unit] !== undefined && (r.now.length > 1 || (r.now[0] || '') !== draft[r.unit]);
+  const changes = rows.filter(changed).map((r) => ({ unit: r.unit, vehicle: draft[r.unit] || null, was: r.now }));
+  const taken = new Map();
+  let clash = null;
+  for (const c of changes) {
+    if (!c.vehicle) continue;
+    if (taken.has(c.vehicle)) clash ||= { units: [taken.get(c.vehicle), c.unit], vehicle: c.vehicle };
+    else taken.set(c.vehicle, c.unit);
+  }
+  const lost = rows.filter((r) => !changed(r) && r.now.length > 0 && r.now.every((v) => taken.has(v))).map((r) => r.unit);
+  return { changes, lost, clash };
 }
 
 // Where Continue goes: the page the person was opening before sign-in, else their usual first page.
