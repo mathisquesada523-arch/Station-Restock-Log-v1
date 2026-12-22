@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 22 (owner: order units on the announcement page), LOCAL, NOT pushed, front end only.** In each region, for crews and in Edit page: units lowest to highest, then the spare, then the FTO unit (MS110 / 210 / 310 / 410) last (`byUnit` in `src/lib/announcements.js`). 411 tests, lint, build OK; read on 5175 in both views, nothing saved. Only the announcement page changed; EOM, Rig checks and the rig check unit picker keep their order. **Next:** unchanged, see the save entry right below.
+
 **Claude, Dec 22 (save, spare unit names + MS352):** nothing half-done. Live still = `3f408fe` + migrations through `20261222000100`. Local only, NOT pushed: official sign-in, crew entry lock, top bar, announcement page, editable units and vehicles, in-page "are you sure?" boxes, spare unit names, MS352; migrations 0200 to 0600 on Docker 5175 only. Test copy is running with the owner's entries; no throwaway people left. **Next:** owner reloads 5175 and keeps looking through the units (megaphone > Edit page); owner decides on the offered rig check warning (crew picks a different truck than the one their unit is on; not built); then Codex finishes the roster import; then go live (steps below: 0200, 0400, 0500 and 0600 before the push, 0300 after; owner yes needed).
 
 **Claude, Dec 22 (owner: spare unit names + missing MS352), LOCAL, NOT pushed; migration `20261222000600_v2_ms352.sql` (one new row) applied to Docker 5175 ONLY (psql, no history entry), NOT live.** Everywhere in the app MS124 shows as "West Spare / MS129", MS313 as "Central Spare / MS313", MS422 as "Bayshore Spare / MS422" (announcement page, rig check, Rig checks, EOM incl. roster and print, VPM, error messages). Display only: the database, history and what the app sends keep MS124 / MS313 / MS422, so nothing already saved changed. Names live in `src/lib/unitNames.js`: **show units with `unitName()` from now on**; the VPM unit box turns the name (or MS129) back into the number (`unitCode`). MS352 added at Station 35 like MS351. 410 tests, lint, build OK; checked on 5175 (desktop + 375px) as a throwaway admin, removed after; not tried: saving a unit from VPM's Edit vehicle.
@@ -403,6 +405,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 22, 2026 (local, not pushed): announcement page units lowest to highest, then the spare, then the FTO unit.
 
 - Dec 22, 2026 (local, not pushed): spare units shown as West / Central / Bayshore Spare everywhere; MS352 added (migration 20261222000600 on Docker only).
 

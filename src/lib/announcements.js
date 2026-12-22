@@ -2,19 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from './supabase.js';
 import { landingRoute } from './nav.js';
 import { rigForm, vehicleGroups } from './rigcheck.js';
+import { unitName } from './unitNames.js';
 
 // Is there anything to show crews right now?
 export const showing = (page) => !!page?.on
   && ((page.announcements || []).some((a) => a.active) || !!(page.show_units && page.units?.length));
 
-// [[region, units]] in the order the database sends them; units without a region are "Other".
+// In a region: units from lowest to highest, then the spare, then the FTO unit (MS110, MS210...) last.
+const place = (unit) => (/^MS\d10$/i.test(unit) ? 2 : /spare/i.test(unitName(unit)) ? 1 : 0);
+const byUnit = (a, b) => place(a.unit) - place(b.unit) || a.unit.localeCompare(b.unit, 'en', { numeric: true, sensitivity: 'base' });
+
+// [[region, units]], regions in the order the database sends them; units without a region are "Other".
 export function unitsByRegion(units) {
   const groups = new Map();
   for (const u of units) {
     const region = u.region || 'Other';
     groups.set(region, [...(groups.get(region) || []), u]);
   }
-  return [...groups];
+  return [...groups].map(([region, list]) => [region, list.sort(byUnit)]);
 }
 
 // Every unit to edit, with the vehicles it is on now (`now`, normally none or one). A unit typed in

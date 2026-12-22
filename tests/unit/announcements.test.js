@@ -19,6 +19,12 @@ test('units are grouped by region, the rest under Other', () => {
   expect(unitsByRegion([a, b, c])).toEqual([['West', [a, b]], ['Other', [c]]]);
   expect(unitsByRegion([])).toEqual([]);
 });
+test('in a region: lowest to highest, then the spare, then the FTO unit', () => {
+  const order = (...units) => unitsByRegion(units.map((u) => ({ unit: u, region: 'R' })))[0][1].map((r) => r.unit);
+  expect(order('MS110', 'MS124', 'MS131', 'MS111', 'MS121')).toEqual(['MS111', 'MS121', 'MS131', 'MS124', 'MS110']);
+  expect(order('MS310', 'MS352', 'MS313', 'MS351', 'MS311')).toEqual(['MS311', 'MS351', 'MS352', 'MS313', 'MS310']);
+  expect(order('Event 10', 'Event 2', 'Event 1')).toEqual(['Event 1', 'Event 2', 'Event 10']);
+});
 test('Continue goes where the person was heading, else their first page', () => {
   const none = () => false;
   expect(nextStop('/rig', none)).toBe('/rig');
