@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 21 (save, owner "going to codex"):** nothing half-done. Owner chose to keep the app at **app.stayatpar.com** (root stayatpar.com saved for a sales page later). Live = `4ae6db6` + migrations through 2100 + `pin-login`. Notes commits after `4ae6db6` are local only. **Codex: read the top block of `CODEX-HANDOFF.md` first.** Next: owner tries app.stayatpar.com on a phone, then the full system test or new work.
+
 **Claude, Dec 21, LIVE (owner asked): stayatpar.com connected.** The test app now lives at **https://app.stayatpar.com** (Netlify primary domain, HTTPS OK, serves `4ae6db6`; mcsoems.netlify.app still works). Cloudflare DNS: CNAME `app` -> mcsoems.netlify.app (DNS only, keep proxy off) + Netlify TXT `subdomain-owner-verification`. Supabase Site URL = https://app.stayatpar.com. Details in the top block of `CODEX-HANDOFF.md`. **Next:** owner tries it on a phone.
 
 **Claude, Dec 21 (save, handoff to Codex, Claude usage running out):** owner bought **stayatpar.com** (Cloudflare) as the product brand for reselling the app; not connected to anything yet. Everything since the last Codex section (phone fixes live, test site renamed to mcsoems.netlify.app, Supabase Site URL, domain) is in the new top block of `CODEX-HANDOFF.md`. Nothing half-done. **Next:** owner picks: connect stayatpar.com (ask first), full system test, or new work.
