@@ -20,6 +20,7 @@
 .sticky-actions { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--bg, var(--surface)) 94%, transparent); backdrop-filter: blur(10px); }
 .sticky-actions .btn { width: 100%; }
+.sticky-actions .notice { margin: 0 0 8px; }
 .rig-done { display: flex; align-items: center; gap: 8px; margin: 0; }
 .rig-problems { margin: 0; padding-left: 18px; }
 .rig-conflict { display: flex; gap: 8px; align-items: flex-start; }

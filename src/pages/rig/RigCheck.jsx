@@ -310,8 +310,8 @@ export default function RigCheck() {
         </section>
       </>}
 
-      {error && !conflicts && <Notice kind="error">{error}</Notice>}
       <div className="sticky-actions">
+        {error && !conflicts && <Notice kind="error">{error}</Notice>}
         <button className="btn btn-primary btn-xl" disabled={busy}>{busy ? 'Saving…' : 'Save rig check'}</button>
       </div>
 

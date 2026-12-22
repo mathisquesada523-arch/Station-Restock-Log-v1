@@ -238,7 +238,7 @@ export default function Supplies() {
                     <tbody>
                       {page.map((i) => (
                         <tr key={i.id} className={i.active ? '' : 'row-inactive'}>
-                          <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></td>
+                          <td><label className="cell-check"><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} /></label></td>
                           <td>
                             {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                             <UnitNote unit={i.unit} />

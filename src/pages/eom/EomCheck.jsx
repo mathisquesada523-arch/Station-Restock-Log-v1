@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, CircleCheck, ClipboardCheck, Plus, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
@@ -40,6 +40,8 @@ export default function EomCheck() {
   const [vehicleId, setVehicleId] = useState(null); // id | NONE | null (not picked yet)
   const [kitId, setKitId] = useState(null);
   const [step, setStep] = useState('vehicle'); // vehicle, kit, dates (once a month), progress (pick pieces), check, done
+  // Each step opens at the top (on a phone the previous step was usually scrolled down).
+  useEffect(() => { window.scrollTo(0, 0); }, [step]);
   const [dateValues, setDateValues] = useState({});
   const [dateText, setDateText] = useState({});
   const [pieces, setPieces] = useState([]);

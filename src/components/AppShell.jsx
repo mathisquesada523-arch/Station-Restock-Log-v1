@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigationType } from 'react-router-dom';
 import { Activity, Ambulance, Boxes, ClipboardCheck, Gauge, Truck, Building2, ClipboardList, House, ListChecks, LogIn, LogOut, Monitor, Moon, Package, Sun, Users, CalendarCheck } from 'lucide-react';
 import FridayCount from './FridayCount.jsx';
 import FeedbackButton from './FeedbackButton.jsx';
@@ -35,7 +35,13 @@ export default function AppShell() {
   const onSignIn = Boolean(useMatch('/signin'));
   const { crew, fto, staff, admin } = navGroups(can, signedIn, profile?.role);
   const tabClass = (base) => ({ isActive }) => (isActive ? `${base} on` : base);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navType = useNavigationType();
+  // A newly opened page starts at the top (on a phone the page you came from was usually scrolled
+  // down, so the new heading was off screen). Back / forward keep the browser's place.
+  useEffect(() => {
+    if (navType === 'PUSH') window.scrollTo(0, 0);
+  }, [pathname, search, navType]);
   const tabsRef = useRef(null);
   // On a phone the tab row scrolls sideways: keep the current page's tab in view.
   useEffect(() => {
