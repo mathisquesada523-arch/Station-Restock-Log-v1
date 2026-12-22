@@ -6,6 +6,16 @@ import { landingRoute } from './nav.js';
 export const showing = (page) => !!page?.on
   && ((page.announcements || []).some((a) => a.active) || !!(page.show_units && page.units?.length));
 
+// [[region, units]] in the order the database sends them; units without a region are "Other".
+export function unitsByRegion(units) {
+  const groups = new Map();
+  for (const u of units) {
+    const region = u.region || 'Other';
+    groups.set(region, [...(groups.get(region) || []), u]);
+  }
+  return [...groups];
+}
+
 // Where Continue goes: the page the person was opening before sign-in, else their usual first page.
 export const nextStop = (next, can) => (next && !['/', '/signin', '/announcements'].includes(next) ? next : landingRoute(can));
 

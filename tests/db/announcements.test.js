@@ -50,7 +50,14 @@ test('crews see only what is on; editors always see everything', async () => {
   }
   await call(db, sup, 'set_announcement_page', [true, true]);
   // The current unit (after a transfer), not the home one.
-  expect((await page(emt)).units).toContainEqual({ unit: 'MS213', vehicle: 'SO-60', status: 'Reserve' });
+  expect((await page(emt)).units).toContainEqual({ unit: 'MS213', vehicle: 'SO-60', status: 'Reserve', region: 'South' });
+  // Grouped by the unit's first digit, in region order; units without a region come last.
+  for (const [label, unit] of [['SO-61', 'Event 1'], ['SO-62', 'MS402'], ['SO-63', 'MS902'], ['SO-64', 'MS111']]) {
+    await db.query(`insert into public.vpm_profiles (vehicle, info) select id, $2::jsonb from public.eom_vehicles where label = $1
+      on conflict (vehicle) do update set info = excluded.info`, [label, JSON.stringify({ unit })]);
+  }
+  expect((await page(emt)).units.map((u) => [u.unit, u.region])).toEqual([
+    ['MS111', 'West'], ['MS213', 'South'], ['MS402', 'Bayshore'], ['Event 1', null], ['MS902', null]]);
   await db.query(`update public.eom_vehicles set active = false where label = 'SO-60'`);
   expect((await page(emt)).units.map((u) => u.vehicle)).not.toContain('SO-60');
 

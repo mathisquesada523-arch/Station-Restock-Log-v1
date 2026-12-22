@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth/context.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
-import { nextStop, showing } from '../lib/announcements.js';
+import { Badge, CategoryList, EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
+import { nextStop, showing, unitsByRegion } from '../lib/announcements.js';
 import { rpc } from '../lib/supabase.js';
 import { formatDateTime } from '../lib/time.js';
 
@@ -106,17 +106,28 @@ export default function Announcements() {
       ))}
 
       {showUnits && (units.length > 0 || editing) && (
-        <section className="card stack-sm">
+        <section className="stack-sm">
           <h2 className="ann-title">Units and vehicles</h2>
           {units.length === 0 ? <p className="muted small">No unit is on a vehicle yet. Rig checks and VPM fill this in.</p> : (
-            <ul className="plain-list ann-units">
-              {units.map((u) => (
-                <li key={`${u.unit} ${u.vehicle}`}>
-                  <strong>{u.unit}</strong><span>{u.vehicle}</span>
-                  {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
-                </li>
+            <CategoryList>
+              {unitsByRegion(units).map(([region, rows]) => (
+                <details key={region} name="ann-regions">
+                  <summary>
+                    <span>{region}</span>
+                    <span className="small muted">{rows.length} {rows.length === 1 ? 'unit' : 'units'}</span>
+                    <ChevronRight size={18} aria-hidden />
+                  </summary>
+                  <ul className="plain-list ann-units">
+                    {rows.map((u) => (
+                      <li key={`${u.unit} ${u.vehicle}`}>
+                        <strong>{u.unit}</strong><span>{u.vehicle}</span>
+                        {u.status && u.status !== 'In service' && <span className="muted small">{u.status}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ))}
-            </ul>
+            </CategoryList>
           )}
         </section>
       )}

@@ -53,9 +53,12 @@ begin
       from public.announcements a left join public.app_users u on u.id = a.updated_by
       where a.organization_id = v_org and (v_edit or (v_on and a.active))), '[]'::jsonb),
     'units', case when v_edit or (v_on and v_units) then coalesce((
-      select jsonb_agg(jsonb_build_object('unit', public._rig_unit_of(p.info), 'vehicle', v.label, 'status', p.info ->> 'status')
-        order by public._rig_unit_of(p.info), v.sort_order, v.label)
+      select jsonb_agg(jsonb_build_object('unit', public._rig_unit_of(p.info), 'vehicle', v.label, 'status', p.info ->> 'status', 'region', r.name)
+        order by r.sort_order nulls last, public._rig_unit_of(p.info), v.sort_order, v.label)
       from public.eom_vehicles v join public.vpm_profiles p on p.vehicle = v.id
+      -- The first digit of the unit number is its region (MS311 = 3, Central). Event and MS9xx units have none.
+      left join public.regions r on r.organization_id = v_org
+        and r.code::text = substring(upper(public._rig_unit_of(p.info)) from '^MS([0-9])')
       where v.organization_id = v_org and v.active and public._rig_unit_of(p.info) is not null), '[]'::jsonb)
       else '[]'::jsonb end);
 end $$;

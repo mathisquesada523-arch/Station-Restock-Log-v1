@@ -1063,6 +1063,6 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .ann-off .ann-title, .ann-off .ann-body { color: var(--muted); }
 .ann-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .ann-switch .segmented { width: auto; flex: none; }
-.ann-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ann-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 12px; }
 .ann-units li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .ann-units li .small { flex-basis: 100%; }
