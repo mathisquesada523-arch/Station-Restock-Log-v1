@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Test site address changed (owner renamed the Netlify project, Dec 21):** the v2 test site is now **https://mcsoems.netlify.app/** (serves the latest build, `4ae6db6`). The old https://restock-v2.netlify.app/ now returns 404; older entries below still say restock-v2. No app code points at the address. The old app at stationrestocklogv1.netlify.app and the branch deploy are unchanged.
+
 **Claude, Dec 21 (phone leftovers), LIVE (owner "Push it"): `rebuild-v2` pushed at `4ae6db6`, test site serves the new CSS, `main` 200; front end only.** The 4 small items left from the mobile check: rig check "Which radios?" has no made-up "324A, 324B" placeholder (message now "Say which portable radios you have."); People search placeholder "Search people" (was cut off at 375); small links taller to tap (Edit address 32px, eyebrow links like VPM 32px, links inside notices such as My station > Station report get padding); Oxygen table at 320px no longer scrolls sideways ("Last changed" arrow drops below). 367 tests, lint, build OK; checked on 5175 at 320/375 (nothing saved). **Next:** owner tries it on a phone, or picks new work.
 
 **Claude, Dec 21 (save):** nothing half-done. Live test site = `f7d4f4a` (phone fixes) + migrations through 2100 + `pin-login`. Notes commits after `f7d4f4a` are local only. **Next:** owner tries the test site on a phone, or picks new work / the full system test.
