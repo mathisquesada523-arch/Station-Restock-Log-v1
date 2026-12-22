@@ -58,12 +58,23 @@ export default function AppShell() {
       )}
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="Stay at Par home">
-            <span className="brand-mark" aria-hidden><Package size={19} strokeWidth={2.1} /></span>
-            <span className="brand-text">
-              <span className="brand-name">Stay at Par</span>
-            </span>
-          </Link>
+          <div className={signedIn ? 'topbar-who signed-in' : 'topbar-who'}>
+            <Link to="/" className="brand" aria-label="Stay at Par home">
+              <span className="brand-mark" aria-hidden><Package size={19} strokeWidth={2.1} /></span>
+              <span className="brand-text">
+                <span className="brand-name">Stay at Par</span>
+              </span>
+            </Link>
+            {signedIn && profile && (
+              <span className="user-chip" title={`${profile.display_name} · ${jobTitle(profile)}`}>
+                <span className="avatar" aria-hidden>{initials(profile.display_name)}</span>
+                <span className="user-meta">
+                  <span className="user-name">{profile.display_name}</span>
+                  <span className="user-role">{jobTitle(profile)}</span>
+                </span>
+              </span>
+            )}
+          </div>
           <div className="topbar-actions">
             <FeedbackButton />
             <button
@@ -79,15 +90,6 @@ export default function AppShell() {
             >
               <ThemeIcon size={19} aria-hidden />
             </button>
-            {signedIn && profile && (
-              <span className="user-chip" title={`${profile.display_name} · ${jobTitle(profile)}`}>
-                <span className="avatar" aria-hidden>{initials(profile.display_name)}</span>
-                <span className="user-meta">
-                  <span className="user-name">{profile.display_name}</span>
-                  <span className="user-role">{jobTitle(profile)}</span>
-                </span>
-              </span>
-            )}
             {signedIn || status === 'not_rostered' ? (
               <button type="button" className="icon-btn" onClick={leave} title="Sign out" aria-label="Sign out">
                 <LogOut size={19} aria-hidden />

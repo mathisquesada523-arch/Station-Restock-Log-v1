@@ -10,7 +10,6 @@ import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { tankSize } from '../../lib/oxygen.js';
 import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
-import CrewMe from '../../components/CrewMe.jsx';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -280,7 +279,6 @@ function WhoBar({ children }) {
   return (
     <div className="who-bar">
       {children}
-      <CrewMe />
     </div>
   );
 }

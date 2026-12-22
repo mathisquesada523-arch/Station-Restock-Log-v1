@@ -10,7 +10,6 @@ import {
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
-import CrewMe from '../../components/CrewMe.jsx';
 
 const DRAFT = 'restock.rig.draft';
 
@@ -201,10 +200,7 @@ export default function RigCheck() {
 
   return (
     <form className="stack narrow rig" onSubmit={submit} noValidate>
-      <div className="who-bar">
-        <span className="who-station">{vehicle ? vehicle.label + (unit ? ' · ' + unit : '') : 'Rig check'}</span>
-        <CrewMe />
-      </div>
+      <h1>Rig check</h1>
 
       <section className="card stack">
         <h2>Vehicle and unit</h2>

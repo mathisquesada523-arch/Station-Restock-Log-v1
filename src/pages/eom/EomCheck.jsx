@@ -11,7 +11,6 @@ import {
   expiryTone, parseMonthText, toMonthInput, unansweredDates,
 } from '../../lib/eom.js';
 import { Badge, Loading, Notice } from '../../components/ui.jsx';
-import CrewMe from '../../components/CrewMe.jsx';
 
 const PAIR_KEY = 'restock.eom.pair';
 const NONE = 'none';
@@ -67,14 +66,13 @@ export default function EomCheck() {
   // Dates asked inside one piece's check (shown under its section).
   const pieceDefs = (pk) => [...(vehicle ? VEHICLE_DATES : []), ...(kit ? KIT_DATES : [])].filter((def) => def.piece === pk);
 
-  const whoBar = (
+  const whoBar = (vehicleId || kitId) && (
     <div className="who-bar">
       <span className="who-station">
         {vehicle ? vehicle.label : vehicleId === NONE ? 'No vehicle' : ''}
         {(vehicle || vehicleId === NONE) && (kit || kitId === NONE) ? ' · ' : ''}
         {kit ? kit.label : kitId === NONE ? 'No kit' : ''}
       </span>
-      <CrewMe />
     </div>
   );
 

@@ -127,9 +127,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .brand { gap: 8px; } .brand-name { font-size: 0.92rem; }
   .topbar-inner { padding-inline: 10px; gap: 6px; }
   .topbar-actions .icon-btn { min-width: 38px; padding: 0 6px; }
-  .topbar-actions .user-chip { margin-left: 0; padding-right: 4px; }
 }
-.topbar-actions { display: flex; align-items: center; gap: 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+/* Who is signed in sits beside the brand. On a phone the logo stands for the brand, so the full name fits. */
+.topbar-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-who .brand { flex: none; }
+@media (max-width: 639px) { .topbar-who { gap: 6px; } .topbar-who.signed-in .brand-text { display: none; } }
 .icon-btn {
   min-width: var(--tap); min-height: var(--tap); padding: 0 10px;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -142,15 +145,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn-label { display: none; }
 @media (min-width: 640px) { .icon-btn-label { display: inline; } }
 
-.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 8px 4px 4px; margin-left: 4px; }
+.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 0 4px 12px; border-left: 1px solid var(--border); min-width: 0; }
 .avatar {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--text-2); font-size: 0.72rem; font-weight: 600;
 }
-.user-meta { display: none; flex-direction: column; line-height: 1.2; }
-.user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; }
-@media (min-width: 900px) { .user-meta { display: flex; } }
 
 .tabs { background: transparent; }
 .tabs-inner { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; }
@@ -512,7 +514,6 @@ details.card[open] > summary { margin-bottom: 10px; }
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 14px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm);
 }
-.who-me { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.9rem; }
 .who-station {
   min-height: 40px;
   display: inline-flex; align-items: center; gap: 10px; padding: 4px 2px; background: none; border: 0;
@@ -520,7 +521,6 @@ details.card[open] > summary { margin-bottom: 10px; }
 }
 .who-station strong { font-size: 1.2rem; font-weight: 650; }
 .who-change { font-size: 0.9rem; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.who-badge { font-family: var(--mono); font-size: 1.05rem; letter-spacing: 0.06em; color: var(--text); }
 .who-bar .link-btn { font-size: 0.88rem; }
 .who-eom {
   display: flex; align-items: center; gap: 12px; padding: 4px 10px 4px 2px; margin: -2px 0; border-radius: var(--radius-sm);
