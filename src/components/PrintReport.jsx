@@ -52,7 +52,7 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
     const heading = <>
       <header className="eom-sheet-head">
         <div>
-          <div className="tiny muted">{import.meta.env.VITE_TEST_COPY === '1' && 'TEST COPY · '}Stay at Par · {title}</div>
+          <div className="tiny muted">{import.meta.env.VITE_TEST_COPY === '1' && (import.meta.env.MODE === 'demo' ? 'ADMIN DEMO · ' : 'TEST COPY · ')}Stay at Par · {title}</div>
           <h2>{s.heading || report.name}</h2>
           {s.heading && <strong>{report.name}</strong>}
         </div>
@@ -75,7 +75,7 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
           <thead>
             <tr className="report-running"><th colSpan={(s.columns || report.columns).length}>
               {s.heading || title} · {report.name} · {formatDate(opened)}
-              {import.meta.env.VITE_TEST_COPY === '1' && ' · TEST COPY'}
+              {import.meta.env.VITE_TEST_COPY === '1' && (import.meta.env.MODE === 'demo' ? ' · ADMIN DEMO' : ' · TEST COPY')}
             </th></tr>
             <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
           </thead>

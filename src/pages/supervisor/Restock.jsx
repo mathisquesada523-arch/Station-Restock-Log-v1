@@ -35,7 +35,7 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
       rpc('stock_levels', { p_location: id }),
     ]);
     // Older open requests (from before counts replaced them) still close when restocked.
-    return restockNeeds(requests, stock);
+    return restockNeeds(requests, import.meta.env.MODE === 'demo' ? stock.filter(r => r.last_count_at) : stock);
   }, id);
   const catalog = useAsync(() => rpc('public_items'), 'items');
   const units = useItemUnits(query);

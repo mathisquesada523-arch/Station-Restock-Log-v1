@@ -30,7 +30,7 @@ export default function Walkthrough() {
       rpc('count_snapshot', { p_location_id: id, p_report: false }),
     ]);
     const lastCount = lastCountEntries(events);
-    return { ...snapshot, at: lastCount.at, entries: onHandEntries(snapshot.rows, lastCount) };
+    return { ...snapshot, at: lastCount.at, entries: onHandEntries(import.meta.env.MODE === 'demo' ? snapshot.rows.filter(r => r.last_count_at) : snapshot.rows, lastCount) };
   }, `last-count-${id}`);
   if (last.error) return <Notice kind="error">{last.error} <button type="button" onClick={last.reload}>Retry</button></Notice>;
   if (last.loading || last.refreshing || last.data?.station !== id) return <Loading />;
@@ -218,7 +218,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                     <span>{r.item_name}</span>
                     {!tank && <UnitNote unit={units[r.item_id]} />}
                     <span className="muted small">
-                      {tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${r.on_hand}`}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
+                      {import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${r.on_hand}`}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
                       {e.prev != null && e.count !== e.prev && ' · changed'}
                       {same && e.confirm && ' · counted, same'}
                     </span>

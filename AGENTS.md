@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 22 admin demo. Live app unchanged at 3f408fe. Do not push or migrate restock-v2. Old Station Restock Log v1 deleted with explicit approval after restoring its public schema and data locally (backups/v1-dec22, Docker v1_archive_check). Demo database and site build ready. Next finish Netlify authorization and deploy the separate demo site only. See CLAUDE-HANDOFF.md.
+
 [Codex] Dec 22 save. Read CLAUDE-HANDOFF.md first. Four roles complete on Docker 5175 only. Mathis chose Admin for the one former Director, keeping job title. No unfinished edits. Await owner review and separate live roster and release approvals. Include 0800 after 0700 before push. Older Director and prior release notes superseded.
 
 [Codex] Dec 22. Three layout fixes ready for owner review on 5175. Director is under consideration only. Do not remove roles or change permissions. No live changes. See CLAUDE-HANDOFF.md.
@@ -429,6 +431,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 22 isolated admin demo. Hosted database, sign-in and initial stock verified. 415 tests, lint, both builds pass. Separate site publication pending.
 
 [Codex] Dec 22. Removed Director access option, role grants and imports. Admin highest. 20261222000800 applied to Docker only via psql. Verified 182 people, one role change only. 415 tests, lint, build passed. See Claude handoff.
 

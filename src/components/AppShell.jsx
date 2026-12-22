@@ -59,7 +59,7 @@ export default function AppShell() {
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
       {TEST_COPY && (
-        <div className="testcopy-banner" role="note">TEST COPY: nothing here changes the live app</div>
+        <div className="testcopy-banner" role="note">{import.meta.env.MODE === 'demo' ? 'ADMIN DEMO · Practice only' : 'TEST COPY: nothing here changes the live app'}</div>
       )}
       <header className="topbar">
         <div className="topbar-inner">

@@ -72,9 +72,9 @@ export default function StockView({ rows, showHistory = true, showPackNotes = tr
                           {showPackNotes && r.pack_note && <div className="muted small">{r.pack_note}</div>}
                           {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
                         </td>
-                        <td className="num strong">{r.on_hand}</td>
+                        <td className="num strong">{import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : r.on_hand}</td>
                         <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
-                        <td className="num">{r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
+                        <td className="num">{import.meta.env.MODE === 'demo' && !r.last_count_at ? '—' : r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
                         {showHistory && <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>}
                         {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
                       </tr>

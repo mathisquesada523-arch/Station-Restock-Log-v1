@@ -73,6 +73,7 @@ export default function SignIn() {
       <div className="cover-head">
         <span className="cover-icon" aria-hidden><Package size={24} /></span>
         <h1>Stay at Par</h1>
+        {import.meta.env.MODE === 'demo' && <strong>Admin demo · Use your demo password</strong>}
         <p>{SUB[step]}</p>
       </div>
       <div className="cover-body">
