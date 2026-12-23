@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 23 (owner: simple how-it-works PDF), no app changes, nothing live touched; commit local, not pushed.** `docs/Stay-at-Par-How-It-Works.pdf` (14 pages, copy in Downloads): who sees what, Announcements, Rig check, supplies and Freehold, EOM, VPM, Oxygen, what the app does for supervisors. Pictures come from an offline database with made-up people. It says plainly that a rig check moves the unit right away and supervisors review or reassign after. **Next:** owner reads it; owner decides whether Continue on the announcement page should open Rig check (today EMTs land on Log supplies). The live next step below is unchanged.
+
 **Claude, Dec 23 (owner: Reset Demo also takes units off vehicles), admin demo ONLY; live and Docker 5175 untouched; commit local, not pushed.** The reset now removes every unit from its vehicle (home and current); a temporary station set by staff and all other vehicle details stay, and so does the unit list (27). This replaces "units keep the vehicle they are on" in the entry below. Clicked on the demo as 70019: 20 units came off, 0 left, all 55 vehicles' other details identical. Compared demo and live read-only: same pages and setup; differences are the banner and reset, 16 demo sign-ins, no stock/VPM history on demo, uncounted items show "Not counted" on demo, announcement page on, feedback saved in the demo database. **Next:** the live next step below is unchanged.
 
 **Claude, Dec 23 (owner: Reset Demo keeps the setup), PUBLISHED on the admin demo only; live app, `restock-v2` and Docker 5175 untouched; commit local, not pushed.** Reset Demo now clears only what was sent: supply logs, counts, needs, restocks, deliveries, set asides, FTO reports, rig and EOM checks (with EOM dates), vehicle readings / damage / LOF tickets / shop status, oxygen trips, Activity and the change log. It keeps people, vehicles and details, which vehicle each unit is on, bottles, supplies, PARs, templates, stations, storage spots, checklists and now announcements (before, it wiped announcements, bottle places and vehicle placements). A unit moved by a rig check goes back to where staff put it; a bottle goes back to where staff last marked it; what is kept becomes the start for the next reset. `scripts/admin-demo-reset-keep-setup.sql` (replaces `admin_demo_reset`, applied to demo `zcvemhmzupaizenvkmlm`; NEVER on live), test in `scripts/admin-demo-reset-test.sql` (throwaway local copy only). Verified: local test, rolled-back run on the hosted demo (setup identical, test rows 0), 416 tests, lint. First real click (owner asked, signed in as 70019) FAILED with nothing changed: the web connection refuses DELETE without WHERE (pg-safeupdate; the original reset had the same bug). Fixed with `where true`, re-applied to the demo, test now loads `safeupdate`. Second click worked: 68 count lines, 1 batch, 1 set aside cleared; all 12 setup checks identical. **Next:** the live next step below is unchanged.
@@ -449,6 +451,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 23, 2026: simple how-it-works PDF guide (`docs/Stay-at-Par-How-It-Works.pdf`).
 
 - Dec 23, 2026 (admin demo only): Reset Demo also takes every unit off its vehicle; vehicle details stay.
 
