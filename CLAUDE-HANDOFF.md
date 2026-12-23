@@ -1,3 +1,9 @@
+## Dec 23 · LIVE e9bb48b supersedes older release holds
+
+Owner approved full release except Reset Demo. Production rebuild-v2 verified, migrations through 20261222000900 including 0300 installed, never replay. Only staff-login deployed, public signup off. Live login_settings has separate elevated_hash (Admin and Supervisor) and preset_hash (EMT and FTO). Keep starters private. Live public.staff_session_guard via authenticator pgrst.db_pre_request checks session existence. Old linked Auth passwords randomized and 5 sessions revoked. 161 new EMTs, Director to Admin, two preexisting test accounts inactive. 8 admins, 8 supervisors, 3 FTOs and 161 EMTs active.
+
+416 tests, lint and build passed. Production first-login prompt verified all roles, no personal passwords set. Owner should refresh and complete first sign-in. Simulated authenticated SQL usage save and wrong badge refusal rolled back. 32 of 36 original table fingerprints identical, only app_users, role_permissions, eom_kits and config_changes changed. Private snapshots in ignored supabase/testcopy. No hosted demo changes. Do not apply the live starters to the demo.
+
 Demo update: 16 invites now use the owner-requested shared starter, private CSV updated. Demo bottles reset to Not seen yet. Oxygen lists all 11 stations with zeroes on screen and print. Published to demo only.
 
 # Admin demo · Dec 22

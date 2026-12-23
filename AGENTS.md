@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 23 LIVE e9bb48b, 0200–0900 complete including 0300, older holds superseded. Owner refreshes app.stayatpar.com and chooses a personal password. No pending deploy. Keep demo separate. See CLAUDE-HANDOFF.md.
+
 [Codex] Reset Demo deployed to admin demo only. Refresh the demo to see it as an Admin. No hosted reset performed. Live hold unchanged.
 
 [Codex] Dec 22. Admin demo guide complete in Downloads (Stay-at-Par-Admin-Guide.pdf). Keep private, contains trial sign-in information. No deployment or live changes. Wait for owner feedback.
@@ -439,6 +441,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Live roster and staff sign-in release e9bb48b. 180 active, two test rows inactive, five old sessions closed. No demo reset on live. 416 tests passed. See CLAUDE-HANDOFF.md.
 
 [Codex] Admin-only reset in demo banner, typed RESET, last operator/time, refresh on generation change. scripts/admin-demo-reset.sql installed once on demo ONLY, never run on live or replay. Netlify demo 6b2afea76098090d5cad5c5c. Disposable database + simulated phone/desktop checks, 416 tests and lint passed. Existing PDF predates reset.
 
