@@ -28,7 +28,7 @@ test('in a region: lowest to highest, then the spare, then the FTO unit', () => 
 test('Continue goes where the person was heading, else their first page', () => {
   const none = () => false;
   expect(nextStop('/rig', none)).toBe('/rig');
-  for (const n of [undefined, null, '/', '/signin', '/announcements']) expect(nextStop(n, none)).toBe('/log');
+  for (const n of [undefined, null, '/', '/signin', '/announcements']) expect(nextStop(n, none)).toBe('/rig');
 });
 
 const edit = {

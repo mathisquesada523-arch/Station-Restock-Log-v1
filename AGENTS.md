@@ -4,7 +4,9 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Claude, Dec 23 (owner: simple how-it-works PDF), no app changes, nothing live touched; commit local, not pushed.** `docs/Stay-at-Par-How-It-Works.pdf` (14 pages, copy in Downloads): who sees what, Announcements, Rig check, supplies and Freehold, EOM, VPM, Oxygen, what the app does for supervisors. Pictures come from an offline database with made-up people. It says plainly that a rig check moves the unit right away and supervisors review or reassign after. **Next:** owner reads it; owner decides whether Continue on the announcement page should open Rig check (today EMTs land on Log supplies). The live next step below is unchanged.
+**Claude, Dec 23 (owner yes: EMTs start on Rig check), front end only; commit local, NOT pushed, not on live or demo.** After signing in, or pressing Continue on the announcement page, EMTs land on Rig check instead of Log supplies (`landingRoute` in `src/lib/nav.js`). FTOs still land on Station report and supervisors / admins on Needs. Clicked through offline as all three. **Next:** owner says push (the live next step below is unchanged).
+
+**Claude, Dec 23 (owner: simple how-it-works PDF), no app changes, nothing live touched; commit local, not pushed.** `docs/Stay-at-Par-How-It-Works.pdf` (14 pages, copy in Downloads): who sees what, Announcements, Rig check, supplies and Freehold, EOM, VPM, Oxygen, what the app does for supervisors. Pictures come from an offline database with made-up people. It says plainly that a rig check moves the unit right away and supervisors review or reassign after. **Next:** owner reads it; Continue now opens Rig check for EMTs (entry above). The live next step below is unchanged.
 
 **Claude, Dec 23 (owner: Reset Demo also takes units off vehicles), admin demo ONLY; live and Docker 5175 untouched; commit local, not pushed.** The reset now removes every unit from its vehicle (home and current); a temporary station set by staff and all other vehicle details stay, and so does the unit list (27). This replaces "units keep the vehicle they are on" in the entry below. Clicked on the demo as 70019: 20 units came off, 0 left, all 55 vehicles' other details identical. Compared demo and live read-only: same pages and setup; differences are the banner and reset, 16 demo sign-ins, no stock/VPM history on demo, uncounted items show "Not counted" on demo, announcement page on, feedback saved in the demo database. **Next:** the live next step below is unchanged.
 
@@ -451,6 +453,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 23, 2026 (local, not pushed): EMTs land on Rig check after sign-in and announcements.
 
 - Dec 23, 2026: simple how-it-works PDF guide (`docs/Stay-at-Par-How-It-Works.pdf`).
 

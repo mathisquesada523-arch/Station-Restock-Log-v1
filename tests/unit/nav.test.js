@@ -11,7 +11,7 @@ test('landing opens a working screen for the current permissions', () => {
   expect(landingRoute(perms('stock.read_home'))).toBe('/stock');
   expect(landingRoute(perms('stock.read_all', 'walkthrough.write'))).toBe('/needs');
   expect(landingRoute(perms('stock.read_all'))).toBe('/stations');
-  expect(landingRoute(perms())).toBe('/log');
+  expect(landingRoute(perms())).toBe('/rig');
 });
 test('FTO: crew side only', () => {
   expect(labels(navGroups(perms('stock.read_home'), true))).toEqual({ crew: ['Rig check', 'Log supplies', 'EOM'], fto: ['My station'], staff: [], admin: [] });
