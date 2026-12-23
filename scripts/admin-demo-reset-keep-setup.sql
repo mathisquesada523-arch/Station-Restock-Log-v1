@@ -86,26 +86,27 @@ begin
    order by v.entered desc,v.id limit 1) typed on true
  where q.vehicle=p.vehicle;
 
+ -- The web connection refuses DELETE without WHERE (pg-safeupdate).
  perform set_config('restock.admin_delete','on',true);
- delete from public.eom_findings;
- delete from public.eom_reviews;
- delete from public.eom_dates;
- delete from public.eom_checks;
- delete from public.rig_checks;
- delete from public.vpm_events;
- delete from public.oxygen_bottle_moves;
- delete from public.set_aside_adds;
- delete from public.set_asides;
- delete from public.stock_events;
- delete from public.needs;
- delete from public.batches;
- delete from public.fto_reports;
- delete from public.submission_guard;
+ delete from public.eom_findings where true;
+ delete from public.eom_reviews where true;
+ delete from public.eom_dates where true;
+ delete from public.eom_checks where true;
+ delete from public.rig_checks where true;
+ delete from public.vpm_events where true;
+ delete from public.oxygen_bottle_moves where true;
+ delete from public.set_aside_adds where true;
+ delete from public.set_asides where true;
+ delete from public.stock_events where true;
+ delete from public.needs where true;
+ delete from public.batches where true;
+ delete from public.fto_reports where true;
+ delete from public.submission_guard where true;
  perform set_config('restock.admin_delete','off',true);
- delete from public.config_changes;
+ delete from public.config_changes where true;
 
  -- What was kept is the starting point for the next reset.
- delete from demo_private.fleet_start;
+ delete from demo_private.fleet_start where true;
  insert into demo_private.fleet_start(vehicle,info) select vehicle,info from public.vpm_profiles;
  insert into demo_private.reset_log(operator_id,operator_name) values(actor.id,actor.display_name);
 end $$;

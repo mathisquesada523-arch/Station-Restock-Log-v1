@@ -1,6 +1,8 @@
 -- Run ONLY on a throwaway local copy of the demo database with both reset scripts installed.
 -- Everything rolls back. Setup work, then test entries, then a reset: setup must be identical.
 \set ON_ERROR_STOP 1
+-- The web connection blocks DELETE/UPDATE without WHERE, so test under the same rule.
+load 'safeupdate';
 begin;
 update app_users set auth_user_id=id,must_change_password=false where id in (select person from demo_private.invites);
 create function pg_temp.act(r text) returns void language sql as $$
