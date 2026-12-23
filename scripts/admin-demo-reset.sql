@@ -1,4 +1,5 @@
 -- Install ONCE on the isolated admin demo only. Never a production migration.
+-- Then run admin-demo-reset-keep-setup.sql, which replaces admin_demo_reset (what is cleared and kept).
 begin;
 do $$
 begin

@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 23 (owner: Reset Demo keeps the setup), PUBLISHED on the admin demo only; live app, `restock-v2` and Docker 5175 untouched; commit local, not pushed.** Reset Demo now clears only what was sent: supply logs, counts, needs, restocks, deliveries, set asides, FTO reports, rig and EOM checks (with EOM dates), vehicle readings / damage / LOF tickets / shop status, oxygen trips, Activity and the change log. It keeps people, vehicles and details, which vehicle each unit is on, bottles, supplies, PARs, templates, stations, storage spots, checklists and now announcements (before, it wiped announcements, bottle places and vehicle placements). A unit moved by a rig check goes back to where staff put it; a bottle goes back to where staff last marked it; what is kept becomes the start for the next reset. `scripts/admin-demo-reset-keep-setup.sql` (replaces `admin_demo_reset`, applied to demo `zcvemhmzupaizenvkmlm`; NEVER on live), test in `scripts/admin-demo-reset-test.sql` (throwaway local copy only). Verified: local test, rolled-back run on the hosted demo (setup identical, test rows 0), 416 tests, lint. No real reset was run (demo still has its 68 count lines); the button was not clicked signed in. **Next:** owner refreshes the demo and tries Reset Demo as an Admin; the live next step below is unchanged.
+
 **Claude, Dec 23 (back from Codex):** no code changes; Claude is the editor now. Codex's handoff checked read-only against live and it matches: `rebuild-v2` pushed at `e9bb48b`, app.stayatpar.com 200, 180 active people (admin 8, supervisor 8, fto 3, emt 161) plus 2 test accounts off, crew entry lock on, signed-out saves refused, only `staff-login` deployed (`pin-login` and `admin-create-user` gone), batches 77 / events 1384 (max 1572) unchanged, 0 rig checks, 0 EOM checks. Demo site 200. Two notes-only commits are local. Test copy 5175 was not running. **Next:** owner refreshes app.stayatpar.com, chooses their own password, and checks the signed-in pages (nobody has done this on live yet); then tells staff to sign in soon, because an account is open to anyone with the shared starting password until its owner sets one.
 
 [Codex] Dec 23 save for Claude. Read CLAUDE-HANDOFF.md first. No unfinished edits or pending deploy. Owner to complete personal sign-in and verify live access. Await feedback.
@@ -445,6 +447,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Dec 23, 2026 (admin demo only): Reset Demo clears only test entries and keeps all setup, announcements included.
 
 [Codex] Dec 23 save. Recorded live verification limits, demo separation and owner sign-in follow-up in CLAUDE-HANDOFF.md. Notes only since e9bb48b.
 
