@@ -1,6 +1,7 @@
 -- Isolated admin demo ONLY, after admin-demo-reset.sql. Never a production migration.
 -- Owner, Dec 23, 2026: Reset Demo clears what people SENT as tests and keeps everything they
--- SET UP (people, vehicles, units, bottles, supplies, PARs, templates, announcements).
+-- SET UP (people, vehicles, unit list, bottles, supplies, PARs, templates, announcements).
+-- Units come off their vehicles, so every round starts with none assigned.
 -- Replaces one function. Changes no data by itself, safe to run again.
 begin;
 do $$
@@ -14,7 +15,6 @@ create or replace function public.admin_demo_reset(confirmation text, expected_g
 language plpgsql security definer set search_path='' set lock_timeout='3s' as $$
 declare
  actor public.app_users%rowtype;
- e record; o record; b jsonb; t jsonb; unit_now text;
 begin
  select u.* into actor from public.app_users u join demo_private.invites i on i.person=u.id
  where u.auth_user_id=auth.uid() and u.active and not u.must_change_password and u.role='admin'
@@ -44,33 +44,13 @@ begin
  ) k
  where k.bottle_id=x.id and (x.status,x.location_id) is distinct from (k.status,k.place);
 
- -- Vehicle details stay as entered. Units stay as staff set them. If a rig check moved a unit,
- -- replay only the staff changes over the last kept assignments.
- if exists(select from public.vpm_events where kind='Transfer' and details->>'source'='Rig check') then
-  create temp table fleet_kept on commit drop as
-   select p.vehicle, (p.info-'transfer') || case when f.info ? 'transfer'
-     then jsonb_build_object('transfer',f.info->'transfer') else '{}'::jsonb end info
-   from public.vpm_profiles p left join demo_private.fleet_start f using (vehicle);
-  for e in select * from public.vpm_events where kind='Transfer'
-    and details->>'source' is distinct from 'Rig check' order by entered,id loop
-   select info into b from pg_temp.fleet_kept where vehicle=e.vehicle;
-   t:=e.details-'status';
-   if e.details->>'source'='Announcement page' then t:=t-'source'-'note'; end if;
-   if not t ? 'region' and (e.details->>'source' is distinct from 'Announcement page'
-     or upper(btrim(t->>'unit'))=upper(btrim(b->>'unit'))) then t:=null; end if;
-   b:=(b-'transfer') || case when t is null then '{}'::jsonb else jsonb_build_object('transfer',t) end;
-   update pg_temp.fleet_kept set info=b where vehicle=e.vehicle;
-   unit_now:=upper(public._rig_unit_of(b));
-   -- One vehicle per unit, as the app does.
-   for o in select * from pg_temp.fleet_kept where vehicle<>e.vehicle and upper(public._rig_unit_of(info))=unit_now loop
-    update pg_temp.fleet_kept set info=(o.info-'transfer') || jsonb_build_object('transfer',
-     coalesce(o.info->'transfer',jsonb_strip_nulls(jsonb_build_object('region',o.info->'region','station',o.info->'station')))-'unit')
-     where vehicle=o.vehicle;
-   end loop;
-  end loop;
-  update public.vpm_profiles p set info=k.info from pg_temp.fleet_kept k where k.vehicle=p.vehicle and p.info<>k.info;
-  drop table pg_temp.fleet_kept;
- end if;
+ -- Every unit comes off its vehicle (owner, Dec 23). A temporary station set by staff stays;
+ -- a leftover assignment that only repeats the home station goes. All other details stay.
+ update public.vpm_profiles p set info=(p.info-'unit'-'transfer') || case
+   when p.info->'transfer' ? 'region' and (p.info->'transfer'->>'region',p.info->'transfer'->>'station')
+     is distinct from (p.info->>'region',p.info->>'station')
+   then jsonb_build_object('transfer',(p.info->'transfer')-'unit') else '{}'::jsonb end
+ where p.info ? 'unit' or p.info ? 'transfer';
 
  -- Shop trips and LOF tickets are test activity. The next service number stays as last typed
  -- in Edit vehicle; a test pickup does not move it.

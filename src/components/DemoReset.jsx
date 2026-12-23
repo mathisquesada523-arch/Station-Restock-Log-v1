@@ -64,8 +64,8 @@ export default function DemoReset({ admin }) {
     <Modal open={open} title="Reset the demo for everyone?" onClose={() => !busy && setOpen(false)}>
       <div className="stack" style={{ textAlign: 'left', fontWeight: 400 }}>
         <p>Check that everyone is finished. Open demo pages will refresh and unsaved work may be lost.</p>
-        <p><strong>Clears what was sent as a test:</strong> supply logs, counts, needs, restocks, deliveries, FTO reports, rig checks, EOM checks, vehicle readings, damage reports, LOF tickets, oxygen trips and Activity.</p>
-        <p><strong>Keeps what was set up:</strong> people and passwords, vehicles and their details, units and the vehicle each is on, oxygen bottles and where staff marked them, supplies, PARs and templates, stations, storage spots, checklists and announcements.</p>
+        <p><strong>Clears what was sent as a test:</strong> supply logs, counts, needs, restocks, deliveries, FTO reports, rig checks, EOM checks, vehicle readings, damage reports, LOF tickets, oxygen trips and Activity. Takes every unit off its vehicle.</p>
+        <p><strong>Keeps what was set up:</strong> people and passwords, vehicles and their details, the unit list, oxygen bottles and where staff marked them, supplies, PARs and templates, stations, storage spots, checklists and announcements.</p>
         <label className="field"><span>Type RESET to confirm</span>
           <input autoComplete="off" spellCheck={false} disabled={busy} value={word} onChange={e => setWord(e.target.value)} />
         </label>

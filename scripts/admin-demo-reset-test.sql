@@ -20,7 +20,8 @@ declare n text; begin
  foreach n in array string_to_array('organizations app_settings role_permissions regions par_templates locations categories items app_users par_overrides storage_spots storage_spot_items eom_vehicles eom_kits rig_lists announcements announcement_settings staff_logins login_settings vpm_roster_changes feedback',' ') loop
   return query execute format('select %L::text, md5(coalesce(string_agg(x::text,%L order by x::text),%L)) from public.%I x',n,'|','',n); end loop;
  return query select 'bottles', md5(string_agg(to_jsonb(b)::text,'|' order by number)) from oxygen_bottles b;
- return query select 'fleet '||v.label, info::text from vpm_profiles p join eom_vehicles v on v.id=p.vehicle;
+ return query select 'fleet '||v.label, ((info-'unit'-'transfer')||case when info->'transfer' ? 'region' and (info->'transfer'->>'region',info->'transfer'->>'station') is distinct from (info->>'region',info->>'station')
+  then jsonb_build_object('transfer',(info->'transfer')-'unit') else '{}'::jsonb end)::text from vpm_profiles p join eom_vehicles v on v.id=p.vehicle;
 end $$;
 select pg_temp.act('admin');
 create temp table ids as select n,pg_temp.veh(n) v,pg_temp.unit(n) u from generate_series(1,9) n;
@@ -81,6 +82,8 @@ select pg_temp.rig(pg_temp.v(7),pg_temp.u(3));
 set local role authenticated; select admin_demo_reset('RESET',1); reset role;
 \echo '-- second reset: setup rows that differ (must be none)'
 select k.t from kept k full join pg_temp.snap() s using(t) where k.h is distinct from s.h;
+\echo '-- units still on a vehicle (0), vehicles with a staff temporary station (1 or more)'
+select count(*) filter (where _rig_unit_of(info) is not null or info ? 'unit'),count(*) filter (where info ? 'transfer') from vpm_profiles;
 \echo '-- signed out may reset (f)'
 select has_function_privilege('anon','admin_demo_reset(text,bigint)','execute');
 rollback;
