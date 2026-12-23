@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 23 (back from Codex):** no code changes; Claude is the editor now. Codex's handoff checked read-only against live and it matches: `rebuild-v2` pushed at `e9bb48b`, app.stayatpar.com 200, 180 active people (admin 8, supervisor 8, fto 3, emt 161) plus 2 test accounts off, crew entry lock on, signed-out saves refused, only `staff-login` deployed (`pin-login` and `admin-create-user` gone), batches 77 / events 1384 (max 1572) unchanged, 0 rig checks, 0 EOM checks. Demo site 200. Two notes-only commits are local. Test copy 5175 was not running. **Next:** owner refreshes app.stayatpar.com, chooses their own password, and checks the signed-in pages (nobody has done this on live yet); then tells staff to sign in soon, because an account is open to anyone with the shared starting password until its owner sets one.
+
 [Codex] Dec 23 save for Claude. Read CLAUDE-HANDOFF.md first. No unfinished edits or pending deploy. Owner to complete personal sign-in and verify live access. Await feedback.
 
 [Codex] Dec 23 LIVE e9bb48b, 0200–0900 complete including 0300, older holds superseded. Owner refreshes app.stayatpar.com and chooses a personal password. No pending deploy. Keep demo separate. See CLAUDE-HANDOFF.md.
