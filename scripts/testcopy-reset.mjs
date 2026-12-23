@@ -62,6 +62,7 @@ insert into public.role_permissions select * from snapshot_role_permissions
 update public.app_users set auth_user_id = null;
 insert into public.login_settings (preset_hash)
   values (extensions.crypt('${preset.replaceAll("'", "''")}', extensions.gen_salt('bf', 10)));
+update public.login_settings set elevated_hash = preset_hash;
 do $$ declare r record; begin -- snapshots taken before usernames existed
   for r in select id, display_name from public.app_users where username is null order by created_at, badge loop
     update public.app_users set username = public._free_username(public._username_base(r.display_name), r.id) where id = r.id;

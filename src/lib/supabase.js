@@ -13,6 +13,8 @@ export const configured = Boolean(url && key);
 export const supabase = configured
   ? createClient(url, key, {
       auth: {
+        // Do not reuse a legacy badge/PIN session after the live cutover.
+        ...(import.meta.env.MODE === 'production' && { storageKey: 'restock.staff.' + new URL(url).hostname }),
         storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
         persistSession: true,
         autoRefreshToken: true,
