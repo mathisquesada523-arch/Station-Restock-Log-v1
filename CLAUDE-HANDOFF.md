@@ -1,3 +1,9 @@
+## Dec 23 · Saved for Claude
+
+No work in progress or pending deployment. Read the release record below. The remaining check is the owner's first personal password setup and signed-in browser review on app.stayatpar.com. Do not set a password on anyone's behalf. Shared starters can let someone claim an unclaimed account, so keep them out of Git and recommend prompt enrollment. No staff messages sent.
+
+Reset Demo is exclusive to the separate hosted demo. The private guide in Downloads predates that button and contains demo credentials. Preserve the owner's Docker 5175 entries and leave the untracked .claude/ directory alone. Wait for the owner's next request.
+
 ## Dec 23 · LIVE e9bb48b supersedes older release holds
 
 Owner approved full release except Reset Demo. Production rebuild-v2 verified, migrations through 20261222000900 including 0300 installed, never replay. Only staff-login deployed, public signup off. Live login_settings has separate elevated_hash (Admin and Supervisor) and preset_hash (EMT and FTO). Keep starters private. Live public.staff_session_guard via authenticator pgrst.db_pre_request checks session existence. Old linked Auth passwords randomized and 5 sessions revoked. 161 new EMTs, Director to Admin, two preexisting test accounts inactive. 8 admins, 8 supervisors, 3 FTOs and 161 EMTs active.

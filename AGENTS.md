@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+[Codex] Dec 23 save for Claude. Read CLAUDE-HANDOFF.md first. No unfinished edits or pending deploy. Owner to complete personal sign-in and verify live access. Await feedback.
+
 [Codex] Dec 23 LIVE e9bb48b, 0200–0900 complete including 0300, older holds superseded. Owner refreshes app.stayatpar.com and chooses a personal password. No pending deploy. Keep demo separate. See CLAUDE-HANDOFF.md.
 
 [Codex] Reset Demo deployed to admin demo only. Refresh the demo to see it as an Admin. No hosted reset performed. Live hold unchanged.
@@ -441,6 +443,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+[Codex] Dec 23 save. Recorded live verification limits, demo separation and owner sign-in follow-up in CLAUDE-HANDOFF.md. Notes only since e9bb48b.
 
 [Codex] Live roster and staff sign-in release e9bb48b. 180 active, two test rows inactive, five old sessions closed. No demo reset on live. 416 tests passed. See CLAUDE-HANDOFF.md.
 
