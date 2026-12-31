@@ -189,3 +189,13 @@ Everything is stored as `timestamptz` (UTC). The UI formats times in `America/Ne
 - Free projects **pause after 7 days without activity** and have **no automatic backups** (see OQ-10 for the fix).
 
 **Who does what:** creating the project is the owner's call. I'll ask for a yes at Gate 1, then do it through the Supabase connector or give exact clicks.
+
+## 10. Oxygen bottles and MOG fills (added Dec 31, 2026)
+
+Bottles are tracked by number in `oxygen_bottles` (D and M). Moves live in `oxygen_bottle_moves`. Supervisors mark, move and vendor-swap through functions; the tables themselves stay locked.
+
+**`oxygen_bottle_fills`** (migration `20261231000100_v2_mog_fill.sql`, **NOT APPLIED**): one in-house refill on the Mobile Oxygen Generator.
+- Columns: `id`, `organization_id`, `bottle_id`, `location_id` (the station the MOG is at), `start_psi`, `end_psi`, `note`, `filled_by`, `filled_at`, `batch_id`.
+- RLS on. No direct grants. Reads and writes go through functions only.
+- `mog_fill(p_number, p_location_id, p_start_psi, p_end_psi, p_note)`: supervisors and admins (`walkthrough.write`). D bottles only for now. Blocks expired hydro and ending PSI that is not above starting PSI or outside 0–3000. Ending PSI below 1800 is allowed. Sets the bottle full at that station (`mog_fill` on the bottle history) and adjusts tank counts so Needs and PAR stay right.
+- `mog_fills(p_limit, p_before, p_number)`: fill history for supervisors and admins, newest first, display name of who filled (never a badge).

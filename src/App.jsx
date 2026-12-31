@@ -25,6 +25,7 @@ const Vpm = lazy(() => import('./pages/supervisor/Vpm.jsx'));
 const OxygenSwap = lazy(() => import('./pages/supervisor/OxygenSwap.jsx'));
 const OxygenBottles = lazy(() => import('./pages/supervisor/OxygenBottles.jsx'));
 const BottleMove = lazy(() => import('./pages/supervisor/BottleMove.jsx'));
+const MogFill = lazy(() => import('./pages/supervisor/MogFill.jsx'));
 const AddItems = lazy(() => import('./pages/supervisor/AddItems.jsx'));
 const StationReport = lazy(() => import('./pages/fto/StationReport.jsx'));
 const FtoReports = lazy(() => import('./pages/supervisor/FtoReports.jsx'));
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="vpm" element={guard('walkthrough.write', <Vpm />)} />
             <Route path="oxygen" element={guard('stock.read_all', <OxygenBottles />)} />
             <Route path="oxygen/move" element={guard('walkthrough.write', <BottleMove />)} />
+            <Route path="oxygen/mog" element={guard('walkthrough.write', <MogFill />)} />
             <Route path="needs" element={guard(['walkthrough.write', 'logs.read_all'], <Needs />)} />
             <Route path="report" element={guard('report.submit', <StationReport />)} />
             <Route path="fto-reports" element={<Navigate replace to="/needs/fto-reports" />} />

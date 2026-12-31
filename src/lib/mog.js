@@ -1,0 +1,67 @@
+import { bottleNumber, hydroStatus } from './bottles.js';
+
+// Only D is enabled. Add 'M' here when M fills are ready. E needs a numbering format first.
+export const MOG_SIZES = ['D'];
+// Default MOG station number. Change this one constant if the MOG moves.
+export const MOG_DEFAULT_STATION = 31;
+export const MOG_LOCATION_KEY = 'restock.mog.location';
+export const MOG_PSI_MIN = 0;
+export const MOG_PSI_MAX = 3000;
+export const MOG_TARGET_PSI = 2000;
+export const MOG_LOW_PSI = 1800;
+export const MOG_NOTE_MAX = 300;
+
+export const HYDRO_LABELS = {
+  expired: 'Expired', today: 'Due today', soon: 'Due within 60 days', current: 'Current', missing: 'Dates missing',
+};
+
+export function parsePsi(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+  if (!/^\d+$/.test(text)) return null;
+  return Number(text);
+}
+
+export function mogBottleNumber(raw) {
+  const size = MOG_SIZES[0] || 'D';
+  return bottleNumber(raw, size);
+}
+
+export function mogFillProblem({ number, bottle, startPsi, endPsi, today }) {
+  const typed = String(number ?? '').trim();
+  if (!typed) return 'Type a bottle number.';
+  const parsed = mogBottleNumber(typed);
+  if (!parsed) return 'That is not a D bottle number.';
+  if (!MOG_SIZES.includes(parsed[0])) return `The MOG fills ${MOG_SIZES.join(' and ')} bottles for now.`;
+  if (!bottle) return `Bottle ${parsed} is not on the bottle list.`;
+  if (!MOG_SIZES.includes(bottle.size)) return `The MOG fills ${MOG_SIZES.join(' and ')} bottles for now.`;
+  const hydro = hydroStatus(bottle.hydro_due, today);
+  if (hydro === 'expired') return `Bottle ${bottle.number} has an expired hydrostatic test and cannot be filled.`;
+  if (startPsi == null) return 'Enter the starting PSI.';
+  if (endPsi == null) return 'Enter the ending PSI.';
+  if (startPsi < MOG_PSI_MIN || startPsi > MOG_PSI_MAX || endPsi < MOG_PSI_MIN || endPsi > MOG_PSI_MAX) {
+    return 'PSI must be from 0 to 3000.';
+  }
+  if (endPsi <= startPsi) return 'Ending PSI must be higher than starting PSI.';
+  return null;
+}
+
+export function mogFillWarnings({ bottle, endPsi, today }) {
+  const warnings = [];
+  if (bottle) {
+    const hydro = hydroStatus(bottle.hydro_due, today);
+    if (hydro === 'today') warnings.push('Hydrostatic test is due today. You can still fill this bottle.');
+    else if (hydro === 'soon') warnings.push('Hydrostatic test is due within 60 days. You can still fill this bottle.');
+    else if (hydro === 'missing') warnings.push('Hydrostatic test dates are missing. You can still fill this bottle.');
+  }
+  if (endPsi != null && endPsi < MOG_LOW_PSI) {
+    warnings.push(`Ending PSI is below ${MOG_LOW_PSI}. Target is ${MOG_TARGET_PSI}. You can still save.`);
+  }
+  return warnings;
+}
+
+export function defaultMogLocation(locations, savedId) {
+  const list = locations || [];
+  if (savedId && list.some((l) => l.id === savedId)) return savedId;
+  return list.find((l) => l.station_number === MOG_DEFAULT_STATION)?.id || '';
+}

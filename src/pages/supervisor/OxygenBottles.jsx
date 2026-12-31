@@ -10,7 +10,7 @@ import { fleetTime } from '../../lib/vpm.js';
 import { formatDate, formatDateTime } from '../../lib/time.js';
 import { Modal, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
-const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
+const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor', mog_fill: 'MOG fill' };
 const titles = { number: 'Bottle', type: 'Type', status: 'Status', where: 'Where', changed: 'Last changed' };
 
 const hydroLabels = { expired: 'Expired', today: 'Due today', soon: 'Due within 60 days', current: 'Current', missing: 'Dates missing' };
@@ -86,7 +86,7 @@ export default function OxygenBottles() {
   return (
     <div className="stack">
       <PageHeader eyebrow="Oxygen" title="Oxygen bottles"
-        sub="Every bottle by number: mark, move, vendor swap.">
+        sub="Every bottle by number: mark, move, vendor swap, MOG fill.">
         <RefreshButton source={bottles} />
         <PrintReport title="Oxygen bottles" disabled={!all.length} reports={() => {
           const statusOf = b => hydroStatus(b.hydro_due, today);
@@ -108,10 +108,11 @@ export default function OxygenBottles() {
       </PageHeader>
 
       {write && (
-        <div className="row-wrap">
+        <div className="row-wrap oxygen-actions">
           <Link to={`/oxygen/move?mode=move${q}`} className="btn btn-primary">Move bottles</Link>
           <Link to={`/oxygen/move?mode=mark${q}`} className="btn">Mark bottles at a station</Link>
           <Link to="/oxygen/move?mode=vendor" className="btn">Vendor swap</Link>
+          <Link to="/oxygen/mog" className="btn mog-btn">MOG</Link>
         </div>
       )}
 
@@ -219,6 +220,10 @@ const PAGE_SIZE = 15;
 function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, admin, onSaved }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
+  const lastFill = useAsync(
+    () => (open ? rpc('mog_fills', { p_limit: 1, p_number: open }).catch(() => []) : []),
+    `mog-${open}`,
+  );
 
   const [page, setPage] = useState(0);
   const current = Math.max(0, Math.min(page, Math.ceil(shown.length / PAGE_SIZE) - 1));
@@ -256,7 +261,7 @@ function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, a
             {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
               <BottleRow picked={picks.includes(b.id)} togglePick={togglePick} today={today} key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
-                admin={admin} onSaved={onSaved} />
+                admin={admin} onSaved={onSaved} lastFill={lastFill} />
             ))}
           </tbody>
         </table>
@@ -265,7 +270,7 @@ function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, a
   );
 }
 
-function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admin, onSaved }) {
+function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admin, onSaved, lastFill }) {
   const hydro = hydroStatus(b.hydro_due, today);
   const [type, setType] = useState(b.material || '');
   const [saving, setSaving] = useState(false);
@@ -311,6 +316,13 @@ function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admi
               </div>
             )}
             <HydroDates key={[b.hydro_last,b.hydro_due].join()} b={b} today={today} admin={admin} onSaved={onSaved}/>
+            {lastFill?.data?.[0] && (
+              <p className="small">Last MOG fill · {lastFill.data[0].start_psi} → {lastFill.data[0].end_psi} PSI
+                {' · '}{formatDateTime(lastFill.data[0].filled_at)}
+                {lastFill.data[0].location_name ? ` · ${lastFill.data[0].location_name}` : ''}
+                {lastFill.data[0].filled_by_name ? ` · ${lastFill.data[0].filled_by_name}` : ''}
+              </p>
+            )}
             {history.loading && !history.data ? <Loading /> : history.error ? <Notice kind="error">{history.error}</Notice>
               : (history.data || []).length === 0 ? <p className="muted small">No history yet.</p> : (
                 <ul className="plain-list small">

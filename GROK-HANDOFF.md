@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Dec 31, 2026, MOG refill, branch `grok/mog`, no pull request**
+- What changed and why: The agency has a Mobile Oxygen Generator to refill D bottles in-house. Supervisors and admins get a MOG button on Oxygen, a Refill form (one bottle, start/end PSI, station defaulting to 31), and a History list. Vendor swap stays. Expired hydro blocks the fill. Ending PSI below 1800 warns and still saves. E sizes are not added: they need a numbering format first. M can be turned on later with `MOG_SIZES`.
+- Files: `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/App.jsx`, `src/index.css`, `supabase/migrations/20261231000100_v2_mog_fill.sql`, `tests/db/mog-fill.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 426 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175 or a preview (migration not applied; no pull request). Live and demo databases untouched.
+- Database change needed: new migration `20261231000100_v2_mog_fill.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes.
+- Next step: owner reviews `grok/mog`. Do not merge or apply the migration until he says yes. After a yes, apply on Docker 5175, then try one D fill, History, and that Needs/PAR still look right.
+
 **[Claude] Dec 31, 2026, start here (written for Grok)**
 - **The app:** Stay at Par, for an EMS agency. EMTs do rig checks, log supplies used and do the end of month check (EOM). FTOs also send station counts. Supervisors see what each station needs, restock it, and track oxygen bottles and vehicles (VPM). Admins also manage people, supplies and PAR (the target stock level).
 - **Built with:** React and Vite in `src/`, a Supabase database in `supabase/migrations/`, sign-in in `supabase/functions/staff-login/`, tests in `tests/`. Netlify publishes `rebuild-v2` to https://app.stayatpar.com. `main` is the old app; leave it alone.
