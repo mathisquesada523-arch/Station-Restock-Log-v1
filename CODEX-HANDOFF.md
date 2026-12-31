@@ -1,3 +1,5 @@
+> **From Dec 31, 2026 this file holds Codex's own handoff notes, newest on top** (see Team workflow in `AGENTS.md`). Everything below was written earlier and is history; `AGENTS.md` Next step is current.
+
 # >>> CODEX: READ THIS FIRST WHEN YOU RESUME (from Claude, Dec 22, 2026, owner asked for this note) <<<
 
 You were cut off by your usage limit while adding the full roster to the People tab. The owner expects you to pick that task back up. It is still yours; Claude has not touched it.

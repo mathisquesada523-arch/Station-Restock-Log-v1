@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 31 (owner: one team, previews on the demo), notes and Netlify preview settings only; no app or database changes.** The owner's team rules are in "Team workflow" and the answers about Docker, the demo, databases and testing are in the section after it. **PREVIEWS ARE READY:** pull request previews on `mcsoems` use the demo database, checked with a temporary pull request (closed, branch deleted). This replaces every older note below saying previews use live or wait on the owner. **Next:** the owner tells Grok "previews are ready" and assigns the first task. **Still the owner's call:** make the repository private or not; protect `rebuild-v2` or not (nothing on GitHub enforces "only the owner merges" today; Claude and Codex would then need pull requests too). Demo feedback step below is unchanged.
+
 **Claude, Dec 31 (save, Grok starting):** nothing half-done; live site serves `93c3c14` (notes and PDF only since `6738db2`, app code unchanged). The owner has a copy-paste briefing for Grok: it reads the repo, suggests three small screen or wording improvements (no database changes), and waits for the owner to pick one. Grok may push `grok/` branches but must not open a pull request until the owner says "previews are ready". **Waiting on the owner:** (1) yes or no to pointing PR previews on Netlify project `mcsoems` at the demo database (deploy-preview settings only: demo URL and publishable key, `VITE_TEST_COPY=1`, feedback to `supabase`; live settings stay the same; NOT done); (2) make the GitHub repo private or not (it is public, and old notes hold a few staff names and badge numbers; check Netlify and Grok access first); (3) protect `rebuild-v2` so changes need a pull request, or not (Claude and Codex would need them too). **Next:** get the answer to (1), then review Grok's first branch when the owner says "check Grok's branch". Demo feedback step below is unchanged.
 
 **Claude, Dec 31 (owner: Grok joins as a builder), notes only, no app or database changes.** Grok works through GitHub pull requests into `rebuild-v2`; the owner merges. Rules are in "Team workflow" below. **Before starting, Claude and Codex: `git pull --ff-only` and read `GROK-HANDOFF.md`.** Checked read-only: Netlify project `mcsoems` publishes app.stayatpar.com from `rebuild-v2`, so **every merge goes live**. PR previews are not turned off there, and its Supabase settings are the same for every kind of deploy, so **a PR preview would use the LIVE database** until the owner approves separate preview settings that point at the demo. **Next:** owner decides on the preview settings before Grok opens its first PR; the demo feedback step below is unchanged.
@@ -464,6 +466,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 31, 2026: owner's team rules written down; Netlify pull request previews moved to the demo database and checked; Docker, demo and testing answers added.
+
 - Dec 31, 2026: Grok added to the team notes as a pull-request builder; `GROK-HANDOFF.md` started.
 
 - Dec 23, 2026 (live, pushed `6738db2`): EMTs land on Rig check after sign-in and announcements.
@@ -691,26 +695,57 @@ The crew view records supplies taken from a station. The supervisor view shows r
 
 Make targeted edits in this checkout. Keep each change limited to the request. Use one editing agent at a time. Recheck the affected workflows after every change and report checks you could not run. Commit each verified fix locally when safe. Keep secrets out of Git and outputs. **Pushing to `main` on GitHub deploys straight to the live Netlify site** (auto-publish is on). Ask before pushing, deploying, or making any live database write, account, schema, or settings change. The owner signs in to live services personally. Use the approved offline fixture described in the README for submission tests. Ask before creating another isolated test setup.
 
-## Team workflow: Claude Code leads, Codex helps, Grok builds through pull requests
+## Team workflow: one team, the owner decides
 
-- **Claude Code is the boss.** It plans and builds in this folder.
-- **Codex is the employee**, called from inside Claude Code through OpenAI's official Codex plugin (`openai/codex-plugin-cc`):
-  - `/codex:review`: read-only second opinion on uncommitted changes. For work that's already committed (the normal case after a handoff commit), use `/codex:review --base <commit-before-the-work>`. Without `--base` it sees nothing to review.
-  - `/codex:rescue`: delegate a task (for example a stuck bug) to Codex.
-- One-time setup per PC: install the [official Codex plugin](https://github.com/openai/codex-plugin-cc#install) (`claude plugin marketplace add openai/codex-plugin-cc`, then `claude plugin install codex@openai-codex`). If Claude Code was already open, run `/reload-plugins`, then run `/codex:setup`.
-- **Grok is the third teammate, a builder that works only through GitHub** (never in this folder):
-  - Starts each task from the latest `rebuild-v2` on a new branch named `grok/<short-task>`, one task per branch, and opens a pull request into `rebuild-v2`. Never pushes to `rebuild-v2` or `main`, and never merges. Only the owner merges, and **a merge publishes the live app**.
+Owner's rules (Dec 31, 2026). They replace the older "Claude leads, Codex helps" setup.
+
+- **Mathis is the owner and makes every decision.** Claude Code, Codex and Grok are one team working side by side. No AI picks up work, merges, or changes settings unless the owner assigns it.
+- **Teammates and commit tags:** Claude Code `[Claude]`, Codex `[Codex]`, Grok `[Grok]`. Every commit message starts with the tag, then a plain-English summary of what changed and why.
+- **The owner says who is on each task**, for example "Grok: rig check wording" or "Claude: previews".
+- **One editor per area at a time.** Before starting, each AI pulls `rebuild-v2` (`git pull --ff-only`; if that fails, stop and sort it out, never force), then reads Next step above and the newest notes in `CLAUDE-HANDOFF.md`, `CODEX-HANDOFF.md` and `GROK-HANDOFF.md`, and checks open pull requests (`gh pr list`).
+- **Each AI leaves a dated handoff note at the top of its own file before it stops:** Claude in `CLAUDE-HANDOFF.md`, Codex in `CODEX-HANDOFF.md`, Grok in `GROK-HANDOFF.md`. (Before Dec 31, those files held notes written *to* that AI.)
+- **Only the owner merges. A merge into `rebuild-v2` publishes the live app**, and so does a direct push to it.
+- **Claude and Codex review Grok's work when the owner asks.**
+- **Grok builds on `grok/` branches**, never in this folder:
+  - Starts each task from the latest `rebuild-v2` on `grok/<short-task>`, one task per branch, and opens a pull request into `rebuild-v2`. Never pushes to `rebuild-v2` or `main`.
   - Runs `npm ci`, `npm run lint`, `npm test` and `npm run build`, and gives the results in the pull request.
-  - Adds a dated note at the top of `GROK-HANDOFF.md` in the same pull request: what changed and why, files, checks run and not run, any database change needed, next step.
-  - Never touches the live or demo database, Netlify or Supabase settings, or existing files in `supabase/migrations`. A new migration goes in the pull request as a new file, marked "NOT APPLIED". Claude or Codex tests it on Docker 5175 and applies it with the owner's yes before the merge.
-  - Never signs in to or saves anything through a PR preview while previews use the live database (see Next step).
-  - No passwords, keys, staff names, badge numbers or emails in code, notes, commits or pull requests. The repository is public.
-- **Claude and Codex, before starting any work:** `git pull --ff-only`, read `GROK-HANDOFF.md`, and check open pull requests (`gh pr list`) so two builders do not edit the same files. If the pull cannot fast-forward, stop and sort out the difference; never force it.
-- **One folder, one editor at a time.** Never make a separate copy of this project for Claude or Codex (Grok uses its own GitHub branch). While Codex works on a delegated task, Claude doesn't edit, and the reverse.
-- **Commit before every handoff**, so each side starts from a known commit.
-- **Commit tags:** every commit message starts with `[Claude]`, `[Codex]` or `[Grok]`, followed by a plain-English summary of what changed and why.
-- Commits use the owner's Git identity (Mathis Quesada, GitHub noreply email).
-- Codex only sees the files and the Git history. Keep this file's **Next step** and **Completed fixes** current and write clear commit messages.
+  - Puts its `GROK-HANDOFF.md` note in the same pull request.
+  - Never changes the live or demo database directly, Netlify or Supabase settings, or existing files in `supabase/migrations`. A new migration is a new file marked "NOT APPLIED"; whoever the owner assigns tests it on Docker and applies it with the owner's yes before the merge.
+- **This repository is public:** no passwords, keys, staff names, badge numbers or emails in code, notes, commits or pull requests.
+- **Claude and Codex share this one folder**, so they never edit at the same time and never make a second copy of the project. Commit before every handoff. Commits use the owner's Git identity (GitHub noreply email).
+- Claude can call Codex through the [official plugin](https://github.com/openai/codex-plugin-cc#install) when the owner asks: `/codex:review --base <commit-before-the-work>` for a second opinion, `/codex:rescue` for a delegated task.
 - At the end of a task, or before `/clear`: update **Next step** and **Completed fixes** here, commit, and tell the owner it's safe to clear.
+
+## How the copies, demo and previews work (answers, Dec 31, 2026)
+
+**1. Docker is for local testing only.** It runs a private copy of the database and sign-in on the owner's PC, for the orange TEST COPY on port 5175. The hosted admin demo does not run on Docker; Codex only used Docker to prepare it.
+- Files: `supabase/config.toml`, `supabase/migrations/`, `supabase/functions/staff-login/`, `scripts/testcopy-reset.mjs`, and `package.json` (`dev:test`, `testcopy:reset`, `testcopy:snapshot`). There is no Dockerfile or compose file; the Supabase command line tool creates the containers. Full guide: `docs/testcopy.md`.
+- Start: open Docker Desktop, then `npx.cmd supabase start -x imgproxy,logflare,vector,realtime,storage-api,mailpit,supavisor`, then `npm.cmd run dev:test`, and open http://127.0.0.1:5175. Stop with `npx.cmd supabase stop` (data is kept).
+
+**2. Publishing the admin demo by hand** (only when the owner asks; it is not connected to GitHub, so pushes and merges never update it):
+1. In this folder, on the commit to publish, run lint and tests.
+2. Build: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-admin-demo.ps1`. It fetches the demo's public key itself, refuses any other database, and writes `supabase/testcopy/admin-demo/site`.
+3. Upload **only that `site` folder** to the Netlify project `stayatpar-admin-demo`. From a folder that is not linked to any Netlify project: `npx.cmd netlify-cli deploy --prod --no-build --site stayatpar-admin-demo --dir <full path to the site folder>`. Never upload its parent folder: it holds private files.
+4. Open https://stayatpar-admin-demo.netlify.app, check for the "ADMIN DEMO" banner, open an inner page directly, and check app.stayatpar.com is unchanged.
+5. If the change needs a migration, apply it to the demo database first, with the owner's yes.
+
+**3. Databases:** Supabase project `restock-v2` is LIVE; `stayatpar-admin-demo` is the DEMO.
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` pick the database. They are fixed when the site is built.
+- `VITE_TEST_COPY` (`1` = orange practice banner) and `VITE_FEEDBACK_BACKEND` (`netlify` or `supabase`) go with them. `DEMO_PROJECT` is only a safety check in the demo build.
+- On the owner's PC, `.env.local` (port 5173) points at LIVE and `.env.testcopy.local` (port 5175) at Docker.
+
+**4. Pull request previews use the DEMO database (done and checked Dec 31).** Netlify project `mcsoems` has demo values for deploy previews only; production, branch and local values are still live. A temporary pull request's preview contained the demo address and no live address, and app.stayatpar.com the reverse.
+- Use the preview link for **`mcsoems`**, with the TEST COPY banner. The old project `stationrestocklogv1` also posts a preview; it has no database, so ignore it.
+- Netlify builds only `rebuild-v2` and pull requests, so a `grok/` branch gets a site only once its pull request is open.
+- Previews share the demo with the admins trying it: anything saved shows up there. Look around signed out, or sign in only with a demo login the owner gives. Never press Reset Demo or change someone else's entries.
+- A preview does not run new migrations. A change that needs one will not fully work there until it is applied to the demo with the owner's yes.
+
+**5. Unpushed commits:** pushed Dec 31. Most were already on GitHub.
+
+**6. Can Grok test its branches? Yes, three ways, none touching live:**
+- **Automatic tests, any computer, no Docker, keys or private files:** `npm ci`, `npm run lint`, `npm test`, `npm run build`. The database tests run every migration in a throwaway in-memory database. Checked Dec 31 in a fresh clone.
+- **Clicking through:** the pull request preview (demo database, see 4).
+- **Its own throwaway Docker copy**, if Grok's computer has Docker: "Throwaway copy without private files" in `docs/testcopy.md`. `testcopy:reset` will not work for Grok because it needs the owner's private snapshot.
+- Never put live values in Grok's `.env` files.
 
 **Restock note:** the earlier commit pause was lifted on Nov 18, 2026. Commit locally as usual. Pushing still needs the owner's yes because it deploys the live site.

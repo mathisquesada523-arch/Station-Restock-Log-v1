@@ -1,3 +1,13 @@
+## [Claude] Dec 31, 2026 · Team rules and previews
+
+From today this file holds Claude's own handoff notes (older notes below were written to Claude by Codex).
+
+- Done: owner's team rules and six answers in `AGENTS.md`; `docs/testcopy.md` has a recipe for a throwaway copy without private files.
+- Netlify `mcsoems`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_FEEDBACK_BACKEND` and `VITE_TEST_COPY` now have demo values for deploy previews only. Checked on a temporary pull request: demo address present, live address absent.
+- Not checked: signing in on a preview; the throwaway Docker recipe from start to finish (its SQL was tested in the in-memory database).
+- One of three full test runs in a fresh clone had 1 file fail with 5 tests skipped; the cause was not captured. The next full run and a split run passed all 416.
+- Next: the owner tells Grok "previews are ready" and assigns a task.
+
 ## Dec 23 · Saved for Claude
 
 No work in progress or pending deployment. Read the release record below. The remaining check is the owner's first personal password setup and signed-in browser review on app.stayatpar.com. Do not set a password on anyone's behalf. Shared starters can let someone claim an unclaimed account, so keep them out of Git and recommend prompt enrollment. No staff messages sent.
