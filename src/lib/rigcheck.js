@@ -170,3 +170,18 @@ export function vehicleGroups(vehicles) {
 export function conflictText(c, time) {
   return `${c.vehicle} was already checked at ${time} (${unitName(c.unit)}, badge ${c.badge}).`;
 }
+
+// A saved draft is worth telling the crew about only when they actually filled something in.
+// Empty vehicle/unit and blank answers are just the page opening, not an unfinished check.
+export function rigDraftHasContent(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (String(draft.vehicleId || '').trim() || String(draft.unit || '').trim()) return true;
+  return answerHasContent(draft.answers);
+}
+
+function answerHasContent(value) {
+  if (value == null || value === '') return false;
+  if (Array.isArray(value)) return value.some(answerHasContent);
+  if (typeof value === 'object') return Object.values(value).some(answerHasContent);
+  return true;
+}
