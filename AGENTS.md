@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 31 (owner: Grok joins as a builder), notes only, no app or database changes.** Grok works through GitHub pull requests into `rebuild-v2`; the owner merges. Rules are in "Team workflow" below. **Before starting, Claude and Codex: `git pull --ff-only` and read `GROK-HANDOFF.md`.** Checked read-only: Netlify project `mcsoems` publishes app.stayatpar.com from `rebuild-v2`, so **every merge goes live**. PR previews are not turned off there, and its Supabase settings are the same for every kind of deploy, so **a PR preview would use the LIVE database** until the owner approves separate preview settings that point at the demo. **Next:** owner decides on the preview settings before Grok opens its first PR; the demo feedback step below is unchanged.
+
 **Claude, Dec 23 (save, demo guide ready to send):** nothing half-done; no app, demo or live changes since `6738db2`. Local commits after it are the PDF guide and notes only, not pushed. The owner is sending `Stay-at-Par-Demo-Guide-PRIVATE.pdf` (only in the owner's Downloads, 22 pages, last page = how to sign in: starting password and the username rule, no names) with https://stayatpar-admin-demo.netlify.app to the admins first, then a few supervisors. All 16 demo sign-ins checked against the demo, read-only. PDF source, outside Git: `C:\Users\mathi\Projects\_recovery\restock\guide-source-2026-12-23` (`python build.py` = shareable guide, `python build_private.py` = private one; add `--masked` to preview with a fake password). Demo feedback is saved in the demo database, not emailed: pull it up when the owner asks. **Next:** owner sends the guide and collects feedback; owner decides on Supabase Pro backups, updating the demo so EMTs start on Rig check, and a many-people-at-once test (offered, not run).
 
 **Future plan (owner, Dec 23; NOT built, do not start without the owner's yes): clear out old records automatically.** Owner's idea: rig checks, EOMs and old counts after a week or two. Claude suggested longer: rig checks 90 days, EOM 13 months, stock history 12 months. Keep: each item's latest count and everything after it (on hand is added up from it), EOM key dates still in use, VPM damage and LOF history. Before building: owner checks the agency's record-keeping rules, backups are on (Supabase Pro), and a saved copy is made before each clear-out.
@@ -460,6 +462,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 31, 2026: Grok added to the team notes as a pull-request builder; `GROK-HANDOFF.md` started.
+
 - Dec 23, 2026 (live, pushed `6738db2`): EMTs land on Rig check after sign-in and announcements.
 
 - Dec 23, 2026: simple how-it-works PDF guide (`docs/Stay-at-Par-How-It-Works.pdf`).
@@ -685,16 +689,24 @@ The crew view records supplies taken from a station. The supervisor view shows r
 
 Make targeted edits in this checkout. Keep each change limited to the request. Use one editing agent at a time. Recheck the affected workflows after every change and report checks you could not run. Commit each verified fix locally when safe. Keep secrets out of Git and outputs. **Pushing to `main` on GitHub deploys straight to the live Netlify site** (auto-publish is on). Ask before pushing, deploying, or making any live database write, account, schema, or settings change. The owner signs in to live services personally. Use the approved offline fixture described in the README for submission tests. Ask before creating another isolated test setup.
 
-## Team workflow: Claude Code leads, Codex helps
+## Team workflow: Claude Code leads, Codex helps, Grok builds through pull requests
 
 - **Claude Code is the boss.** It plans and builds in this folder.
 - **Codex is the employee**, called from inside Claude Code through OpenAI's official Codex plugin (`openai/codex-plugin-cc`):
   - `/codex:review`: read-only second opinion on uncommitted changes. For work that's already committed (the normal case after a handoff commit), use `/codex:review --base <commit-before-the-work>`. Without `--base` it sees nothing to review.
   - `/codex:rescue`: delegate a task (for example a stuck bug) to Codex.
 - One-time setup per PC: install the [official Codex plugin](https://github.com/openai/codex-plugin-cc#install) (`claude plugin marketplace add openai/codex-plugin-cc`, then `claude plugin install codex@openai-codex`). If Claude Code was already open, run `/reload-plugins`, then run `/codex:setup`.
-- **One folder, one editor at a time.** Never make a separate copy of this project for either tool. While Codex works on a delegated task, Claude doesn't edit, and the reverse.
+- **Grok is the third teammate, a builder that works only through GitHub** (never in this folder):
+  - Starts each task from the latest `rebuild-v2` on a new branch named `grok/<short-task>`, one task per branch, and opens a pull request into `rebuild-v2`. Never pushes to `rebuild-v2` or `main`, and never merges. Only the owner merges, and **a merge publishes the live app**.
+  - Runs `npm ci`, `npm run lint`, `npm test` and `npm run build`, and gives the results in the pull request.
+  - Adds a dated note at the top of `GROK-HANDOFF.md` in the same pull request: what changed and why, files, checks run and not run, any database change needed, next step.
+  - Never touches the live or demo database, Netlify or Supabase settings, or existing files in `supabase/migrations`. A new migration goes in the pull request as a new file, marked "NOT APPLIED". Claude or Codex tests it on Docker 5175 and applies it with the owner's yes before the merge.
+  - Never signs in to or saves anything through a PR preview while previews use the live database (see Next step).
+  - No passwords, keys, staff names, badge numbers or emails in code, notes, commits or pull requests. The repository is public.
+- **Claude and Codex, before starting any work:** `git pull --ff-only`, read `GROK-HANDOFF.md`, and check open pull requests (`gh pr list`) so two builders do not edit the same files. If the pull cannot fast-forward, stop and sort out the difference; never force it.
+- **One folder, one editor at a time.** Never make a separate copy of this project for Claude or Codex (Grok uses its own GitHub branch). While Codex works on a delegated task, Claude doesn't edit, and the reverse.
 - **Commit before every handoff**, so each side starts from a known commit.
-- **Commit tags:** every commit message starts with `[Claude]` or `[Codex]`, followed by a plain-English summary of what changed and why.
+- **Commit tags:** every commit message starts with `[Claude]`, `[Codex]` or `[Grok]`, followed by a plain-English summary of what changed and why.
 - Commits use the owner's Git identity (Mathis Quesada, GitHub noreply email).
 - Codex only sees the files and the Git history. Keep this file's **Next step** and **Completed fixes** current and write clear commit messages.
 - At the end of a task, or before `/clear`: update **Next step** and **Completed fixes** here, commit, and tell the owner it's safe to clear.
