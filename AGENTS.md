@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Claude, Dec 31 (owner: Grok is a full teammate), notes only.** Grok can do everything Claude and Codex do, on the PC or by phone, and the owner swaps between the three. Team workflow is updated; it replaces the older "Grok works only through GitHub, never in this folder" rule. Start-here note for Grok: top of `GROK-HANDOFF.md`. Grok has no demo login; the owner has not decided on one. **Next:** the owner sends Grok the start message; Grok reads up, reports back, and waits for a task.
+
 **Claude, Dec 31 (owner: one team, previews on the demo), notes and Netlify preview settings only; no app or database changes.** The owner's team rules are in "Team workflow" and the answers about Docker, the demo, databases and testing are in the section after it. **PREVIEWS ARE READY:** pull request previews on `mcsoems` use the demo database, checked with a temporary pull request (closed, branch deleted). This replaces every older note below saying previews use live or wait on the owner. **Next:** the owner tells Grok "previews are ready" and assigns the first task. **Still the owner's call:** make the repository private or not; protect `rebuild-v2` or not (nothing on GitHub enforces "only the owner merges" today; Claude and Codex would then need pull requests too). Demo feedback step below is unchanged.
 
 **Claude, Dec 31 (save, Grok starting):** nothing half-done; live site serves `93c3c14` (notes and PDF only since `6738db2`, app code unchanged). The owner has a copy-paste briefing for Grok: it reads the repo, suggests three small screen or wording improvements (no database changes), and waits for the owner to pick one. Grok may push `grok/` branches but must not open a pull request until the owner says "previews are ready". **Waiting on the owner:** (1) yes or no to pointing PR previews on Netlify project `mcsoems` at the demo database (deploy-preview settings only: demo URL and publishable key, `VITE_TEST_COPY=1`, feedback to `supabase`; live settings stay the same; NOT done); (2) make the GitHub repo private or not (it is public, and old notes hold a few staff names and badge numbers; check Netlify and Grok access first); (3) protect `rebuild-v2` so changes need a pull request, or not (Claude and Codex would need them too). **Next:** get the answer to (1), then review Grok's first branch when the owner says "check Grok's branch". Demo feedback step below is unchanged.
@@ -466,6 +468,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
+- Dec 31, 2026: Grok made an equal teammate in the notes, with a start-here note.
+
 - Dec 31, 2026: owner's team rules written down; Netlify pull request previews moved to the demo database and checked; Docker, demo and testing answers added.
 
 - Dec 31, 2026: Grok added to the team notes as a pull-request builder; `GROK-HANDOFF.md` started.
@@ -704,15 +708,17 @@ Owner's rules (Dec 31, 2026). They replace the older "Claude leads, Codex helps"
 - **The owner says who is on each task**, for example "Grok: rig check wording" or "Claude: previews".
 - **One editor per area at a time.** Before starting, each AI pulls `rebuild-v2` (`git pull --ff-only`; if that fails, stop and sort it out, never force), then reads Next step above and the newest notes in `CLAUDE-HANDOFF.md`, `CODEX-HANDOFF.md` and `GROK-HANDOFF.md`, and checks open pull requests (`gh pr list`).
 - **Each AI leaves a dated handoff note at the top of its own file before it stops:** Claude in `CLAUDE-HANDOFF.md`, Codex in `CODEX-HANDOFF.md`, Grok in `GROK-HANDOFF.md`. (Before Dec 31, those files held notes written *to* that AI.)
-- **Only the owner merges. A merge into `rebuild-v2` publishes the live app**, and so does a direct push to it.
+- **All three can do the same work.** The owner swaps between Claude, Codex and Grok to get more use out of each. The swap words work for all of them in this project: "save", "continue", "going to grok" / "back from grok", the same as for Claude and Codex in `PROJECTS.md`.
+- **Going live needs the owner's yes, every time.** A push or a merge into `rebuild-v2` publishes the live app. On the PC, commit locally and push after the owner says yes. Through GitHub, open a pull request; the owner merges it, or approves the merge when the AI asks. Never merge without that approval.
+- **Two ways to work:**
+  - **On the owner's PC:** in this same folder, on `rebuild-v2`, one AI at a time. Test on the orange TEST COPY (port 5175). Port 5173 uses the LIVE database.
+  - **Away from the PC (phone or cloud, mostly Grok):** start from the latest `rebuild-v2` on GitHub, work on a branch named after the AI (`grok/<short-task>`), and open a pull request into `rebuild-v2` with the check results. The handoff note goes in the same pull request. Its preview uses the demo database.
+- **Before swapping:** commit, and push or open a pull request if the next AI will not be on the PC. Work that is only on the PC cannot be seen from GitHub.
+- **Checks for every code change:** `npm run lint`, `npm test`, `npm run build` (`npm ci` first on a new computer).
+- **Database, Netlify and Supabase settings:** only when the owner assigns it and says yes. Never edit an existing file in `supabase/migrations`; add a new one marked "NOT APPLIED", test it on Docker, then apply it with the owner's yes before the code that needs it goes live.
 - **Claude and Codex review Grok's work when the owner asks.**
-- **Grok builds on `grok/` branches**, never in this folder:
-  - Starts each task from the latest `rebuild-v2` on `grok/<short-task>`, one task per branch, and opens a pull request into `rebuild-v2`. Never pushes to `rebuild-v2` or `main`.
-  - Runs `npm ci`, `npm run lint`, `npm test` and `npm run build`, and gives the results in the pull request.
-  - Puts its `GROK-HANDOFF.md` note in the same pull request.
-  - Never changes the live or demo database directly, Netlify or Supabase settings, or existing files in `supabase/migrations`. A new migration is a new file marked "NOT APPLIED"; whoever the owner assigns tests it on Docker and applies it with the owner's yes before the merge.
 - **This repository is public:** no passwords, keys, staff names, badge numbers or emails in code, notes, commits or pull requests.
-- **Claude and Codex share this one folder**, so they never edit at the same time and never make a second copy of the project. Commit before every handoff. Commits use the owner's Git identity (GitHub noreply email).
+- **Everyone on the PC shares this one folder**: never edit at the same time, and never make a second copy of the project there. Commit before every handoff. Commits use the owner's Git identity (GitHub noreply email).
 - Claude can call Codex through the [official plugin](https://github.com/openai/codex-plugin-cc#install) when the owner asks: `/codex:review --base <commit-before-the-work>` for a second opinion, `/codex:rescue` for a delegated task.
 - At the end of a task, or before `/clear`: update **Next step** and **Completed fixes** here, commit, and tell the owner it's safe to clear.
 
@@ -742,10 +748,10 @@ Owner's rules (Dec 31, 2026). They replace the older "Claude leads, Codex helps"
 
 **5. Unpushed commits:** pushed Dec 31. Most were already on GitHub.
 
-**6. Can Grok test its branches? Yes, three ways, none touching live:**
+**6. Can Grok test its branches? Yes, none of these touch live. On the owner's PC, use the TEST COPY on port 5175 like Claude and Codex. Anywhere else:**
 - **Automatic tests, any computer, no Docker, keys or private files:** `npm ci`, `npm run lint`, `npm test`, `npm run build`. The database tests run every migration in a throwaway in-memory database. Checked Dec 31 in a fresh clone.
 - **Clicking through:** the pull request preview (demo database, see 4).
 - **Its own throwaway Docker copy**, if Grok's computer has Docker: "Throwaway copy without private files" in `docs/testcopy.md`. `testcopy:reset` will not work for Grok because it needs the owner's private snapshot.
-- Never put live values in Grok's `.env` files.
+- On any other computer, never put live values in an `.env` file.
 
 **Restock note:** the earlier commit pause was lifted on Nov 18, 2026. Commit locally as usual. Pushing still needs the owner's yes because it deploys the live site.

@@ -1,3 +1,7 @@
+## [Claude] Dec 31, 2026 · Grok is a full teammate
+
+Owner clarified: Grok can do everything Claude and Codex do, on the PC or by phone. Updated Team workflow in `AGENTS.md` and wrote the start-here note in `GROK-HANDOFF.md`. Notes only. Undecided: a demo login for Grok. Next: wait for the owner's task.
+
 ## [Claude] Dec 31, 2026 · Team rules and previews
 
 From today this file holds Claude's own handoff notes (older notes below were written to Claude by Codex).
