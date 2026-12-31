@@ -33,8 +33,9 @@ Signed-out requests use anon. All four app roles sign in. A job title does not g
 | `oxygen_bottles()` / `oxygen_bottle_history()` | — | — | — | R | R |
 | `mark_oxygen_bottles` / `move_oxygen_bottles` / `oxygen_vendor_swap` | — | — | — | fn | fn |
 | `oxygen_bottle_fills` | — | — | — | — | — |
-| `mog_fill()` | — | — | — | fn | fn |
+| `mog_fill()` / `mog_fill_many()` | — | — | — | fn | fn |
 | `mog_fills()` | — | — | — | R | R |
+| `add_oxygen_bottles()` / `rename_bottle()` | — | — | — | — | fn |
 
 **How each column is enforced:**
 - **Role** comes from `app_users.role` via `auth.uid()`, never from a JWT claim or user metadata.

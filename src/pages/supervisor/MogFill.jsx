@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
-import { BOTTLE_STATUS, bottleWhere, hydroStatus } from '../../lib/bottles.js';
+import { BOTTLE_STATUS, BOTTLE_SIZE_LABEL, bottleWhere, hydroStatus } from '../../lib/bottles.js';
 import { fleetTime } from '../../lib/vpm.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
@@ -44,6 +44,9 @@ function RefillForm() {
   }, []);
 
   const [number, setNumber] = useState('');
+  const [size, setSize] = useState('D');
+  const [several, setSeveral] = useState(false);
+  const [rows, setRows] = useState([{ number: '', start: '', end: '' }, { number: '', start: '', end: '' }]);
   const [pickedLocation, setPickedLocation] = useState(null);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -51,29 +54,57 @@ function RefillForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
+  const [rowResults, setRowResults] = useState(null);
 
   const locationId = pickedLocation ?? defaultMogLocation(locations, readLocal(MOG_LOCATION_KEY, null));
-  const parsed = mogBottleNumber(number);
+  const parsed = mogBottleNumber(number, size);
   const bottle = parsed ? byNumber.get(parsed) : null;
   const startPsi = parsePsi(start);
   const endPsi = parsePsi(end);
-  const problem = mogFillProblem({ number, bottle, startPsi, endPsi, today });
+  const problem = mogFillProblem({ number, bottle, startPsi, endPsi, today, size });
   const warnings = mogFillWarnings({ bottle, endPsi, today });
   const hydro = bottle ? hydroStatus(bottle.hydro_due, today) : null;
   const showProblem = Boolean(number || start || end) && problem;
+  const many = rows.map((row) => {
+    const n = mogBottleNumber(row.number, size);
+    const b = n ? byNumber.get(n) : null;
+    return {
+      ...row, parsed: n, bottle: b,
+      problem: mogFillProblem({ number: row.number, bottle: b, startPsi: parsePsi(row.start), endPsi: parsePsi(row.end), today, size }),
+      warnings: mogFillWarnings({ bottle: b, endPsi: parsePsi(row.end), today }),
+    };
+  });
+  const manyReady = many.every((row) => !row.problem);
 
   const save = async () => {
-    if (busy || problem || !locationId) return;
+    if (busy || !locationId) return;
+    if (!several && problem) return;
+    if (several && !manyReady) return;
     setBusy(true);
     setError(null);
+    setRowResults(null);
     try {
-      const r = await rpc('mog_fill', {
-        p_number: parsed, p_location_id: locationId, p_start_psi: startPsi, p_end_psi: endPsi,
-        p_note: note.trim() || null,
-      });
-      writeLocal(MOG_LOCATION_KEY, locationId);
-      setDone(r);
-      data.reload();
+      if (several) {
+        const r = await rpc('mog_fill_many', {
+          p_location_id: locationId,
+          p_note: note.trim() || null,
+          p_rows: many.map((row) => ({ number: row.parsed, start_psi: parsePsi(row.start), end_psi: parsePsi(row.end) })),
+        });
+        setRowResults(r.rows || []);
+        if (r.saved) {
+          writeLocal(MOG_LOCATION_KEY, locationId);
+          setDone({ many: true, count: (r.rows || []).length, location_name: locations.find((l) => l.id === locationId)?.name });
+          data.reload();
+        }
+      } else {
+        const r = await rpc('mog_fill', {
+          p_number: parsed, p_location_id: locationId, p_start_psi: startPsi, p_end_psi: endPsi,
+          p_note: note.trim() || null,
+        });
+        writeLocal(MOG_LOCATION_KEY, locationId);
+        setDone(r);
+        data.reload();
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -88,6 +119,8 @@ function RefillForm() {
     setEnd('');
     setNote('');
     setError(null);
+    setRowResults(null);
+    setRows([{ number: '', start: '', end: '' }, { number: '', start: '', end: '' }]);
   };
 
   if (data.loading && !data.data) return <Loading />;
@@ -97,9 +130,15 @@ function RefillForm() {
     return (
       <div className="stack-lg narrow">
         <Notice kind="ok" title="Filled">
-          {done.number} is full at {done.location_name}: {done.start_psi} → {done.end_psi} PSI.
-          {done.low_end ? ` Ending PSI is below 1800 (target ${MOG_TARGET_PSI}).` : ''}
+          {done.many
+            ? `${done.count} bottles filled at ${done.location_name}.`
+            : `${done.number} is full at ${done.location_name}: ${done.start_psi} → ${done.end_psi} PSI.${done.low_end ? ` Ending PSI is below 1800 (target ${MOG_TARGET_PSI}).` : ''}`}
         </Notice>
+        {done.many && rowResults && (
+          <ul className="plain-list small">
+            {rowResults.map((r, i) => <li key={i}>{r.number}: {r.start_psi} → {r.end_psi} PSI{r.low_end ? ' · below 1800' : ''}</li>)}
+          </ul>
+        )}
         <button type="button" className="btn btn-xl" onClick={fillAnother}>Fill another</button>
         <Link to="/oxygen" className="btn btn-xl">Oxygen bottles</Link>
       </div>
@@ -108,7 +147,17 @@ function RefillForm() {
 
   return (
     <div className="stack narrow">
-      <p className="muted small">One bottle at a time. {MOG_SIZES.join(', ')} only for now. Target {MOG_TARGET_PSI} PSI.</p>
+      <p className="muted small">Target {MOG_TARGET_PSI} PSI. Digits use the size you pick.</p>
+      <div className="segmented" role="radiogroup" aria-label="Bottle size">
+        {MOG_SIZES.map((s) => (
+          <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? 'seg on' : 'seg'}
+            onClick={() => { setSize(s); setError(null); }}>{BOTTLE_SIZE_LABEL[s]}</button>
+        ))}
+      </div>
+      <button type="button" className="link-btn" onClick={() => { setSeveral(!several); setError(null); setRowResults(null); }}>
+        {several ? 'Fill one bottle' : 'Fill several'}
+      </button>
+      {!several && <>
       <label className="field">
         <span>Bottle number</span>
         <input value={number} inputMode="text" autoComplete="off" spellCheck={false} placeholder="e.g. 12"
@@ -129,7 +178,40 @@ function RefillForm() {
           ) : <span className="muted">{parsed} is not on the bottle list.</span>}
         </div>
       )}
-      {number.trim() && !parsed && <p className="muted small">Digits become a D bottle (12 → D0012).</p>}
+      {number.trim() && !parsed && <p className="muted small">Digits become a {size} bottle.</p>}
+      </>}
+      {several && (
+        <div className="stack-sm">
+          {many.map((row, i) => (
+            <div key={i} className="card stack-sm">
+              <label className="field">
+                <span>Bottle {i + 1}</span>
+                <input value={row.number} autoComplete="off" spellCheck={false} placeholder="e.g. 12"
+                  onChange={(e) => setRows((list) => list.map((r, n) => n === i ? { ...r, number: e.target.value } : r))} />
+              </label>
+              <div className="row-wrap">
+                <label className="field" style={{ flex: 1, minWidth: 100 }}>
+                  <span>Start PSI</span>
+                  <input value={row.start} inputMode="numeric" autoComplete="off"
+                    onChange={(e) => setRows((list) => list.map((r, n) => n === i ? { ...r, start: e.target.value } : r))} />
+                </label>
+                <label className="field" style={{ flex: 1, minWidth: 100 }}>
+                  <span>End PSI</span>
+                  <input value={row.end} inputMode="numeric" autoComplete="off"
+                    onChange={(e) => setRows((list) => list.map((r, n) => n === i ? { ...r, end: e.target.value } : r))} />
+                </label>
+              </div>
+              {row.parsed && row.bottle && <p className="muted small">{row.bottle.number} · {BOTTLE_STATUS[row.bottle.status]} · Hydro · {HYDRO_LABELS[hydroStatus(row.bottle.hydro_due, today)]}</p>}
+              {row.warnings.map((w) => <Notice key={w} kind="warn">{w}</Notice>)}
+              {(row.number || row.start || row.end) && row.problem && <p className="muted small">{row.problem}</p>}
+              {rowResults?.[i] && !rowResults[i].ok && <Notice kind="error">{rowResults[i].error}</Notice>}
+            </div>
+          ))}
+          {rows.length < 20 && (
+            <button type="button" className="btn btn-sm" onClick={() => setRows((list) => [...list, { number: '', start: '', end: '' }])}>Add row</button>
+          )}
+        </div>
+      )}
 
       <label className="field">
         <span>MOG location</span>
@@ -139,6 +221,7 @@ function RefillForm() {
         </select>
       </label>
 
+      {!several && <>
       <div className="row-wrap">
         <label className="field" style={{ flex: 1, minWidth: 120 }}>
           <span>Starting PSI</span>
@@ -150,18 +233,20 @@ function RefillForm() {
         </label>
       </div>
       <p className="muted small">Ending PSI must be higher than starting PSI. Target {MOG_TARGET_PSI}.</p>
+      </>}
 
       <label className="field small">
         <span>Note (optional)</span>
         <input value={note} maxLength={MOG_NOTE_MAX} onChange={(e) => setNote(e.target.value)} />
       </label>
 
-      {warnings.map((w) => <Notice key={w} kind="warn">{w}</Notice>)}
+      {!several && warnings.map((w) => <Notice key={w} kind="warn">{w}</Notice>)}
       {error && <Notice kind="error">{error}</Notice>}
-      {showProblem && <p className="muted small">{problem}</p>}
+      {!several && showProblem && <p className="muted small">{problem}</p>}
       {!locationId && <p className="muted small">Pick a station.</p>}
-      <button type="button" className="btn btn-primary btn-xl" disabled={busy || Boolean(problem) || !locationId} onClick={save}>
-        {busy ? 'Saving…' : 'Save fill'}
+      <button type="button" className="btn btn-primary btn-xl"
+        disabled={busy || !locationId || (several ? !manyReady : Boolean(problem))} onClick={save}>
+        {busy ? 'Saving…' : several ? `Save ${rows.length} fills` : 'Save fill'}
       </button>
     </div>
   );

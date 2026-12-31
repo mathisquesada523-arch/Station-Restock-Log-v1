@@ -7,12 +7,14 @@ const today = '2026-12-31';
 const bottle = (over = {}) => ({ number: 'D0012', size: 'D', status: 'empty', hydro_due: '2029-01-01', ...over });
 
 describe('MOG fill checks', () => {
-  test('only D is enabled, and 12 becomes D0012', () => {
-    expect(MOG_SIZES).toEqual(['D']);
+  test('D, M and E are enabled; bare digits use the picked size', () => {
+    expect(MOG_SIZES).toEqual(['D', 'M', 'E']);
     expect(MOG_DEFAULT_STATION).toBe(31);
     expect(mogBottleNumber('12')).toBe('D0012');
+    expect(mogBottleNumber('12', 'M')).toBe('M012');
+    expect(mogBottleNumber('12', 'E')).toBe('E0012');
     expect(mogBottleNumber('d-12')).toBe('D0012');
-    expect(mogBottleNumber('m7')).toBe(null);
+    expect(mogBottleNumber('m7')).toBe('M007');
   });
 
   test('PSI is a whole number', () => {
@@ -36,6 +38,10 @@ describe('MOG fill checks', () => {
     expect(mogFillWarnings({ bottle: bottle({ hydro_due: null }), endPsi: 2000, today }).join(' ')).toMatch(/missing/);
     expect(mogFillWarnings({ bottle: bottle(), endPsi: 1700, today }).join(' ')).toMatch(/below 1800/);
     expect(mogFillProblem({ number: '12', bottle: bottle({ hydro_due: null }), startPsi: 50, endPsi: 1700, today })).toBe(null);
+    expect(mogFillProblem({
+      number: '7', size: 'M', bottle: { number: 'M007', size: 'M', hydro_due: '2029-01-01' },
+      startPsi: 100, endPsi: 2000, today,
+    })).toBe(null);
   });
 
   test('MOG location defaults to station 31, or the saved station', () => {

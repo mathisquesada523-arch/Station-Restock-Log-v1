@@ -52,7 +52,7 @@ export default function UsageLog() {
   const tankSizes = [...new Set(lines.map((l) => {
     const name = itemById.get(l.item_id)?.name;
     const sz = tankSize(name);
-    return sz !== name && (sz === 'D' || sz === 'M') ? sz : null;
+    return sz !== name && (sz === 'D' || sz === 'M' || sz === 'E') ? sz : null;
   }).filter(Boolean))];
   const bottleLines = tankSizes
     .map((size) => ({ size, full: (bottles[size]?.full || '').trim(), empty: (bottles[size]?.empty || '').trim() }))

@@ -1,7 +1,6 @@
 import { bottleNumber, hydroStatus } from './bottles.js';
 
-// Only D is enabled. Add 'M' here when M fills are ready. E needs a numbering format first.
-export const MOG_SIZES = ['D'];
+export const MOG_SIZES = ['D', 'M', 'E'];
 // Default MOG station number. Change this one constant if the MOG moves.
 export const MOG_DEFAULT_STATION = 31;
 export const MOG_LOCATION_KEY = 'restock.mog.location';
@@ -22,19 +21,20 @@ export function parsePsi(raw) {
   return Number(text);
 }
 
-export function mogBottleNumber(raw) {
-  const size = MOG_SIZES[0] || 'D';
+export function mogBottleNumber(raw, size = 'D') {
+  const lettered = bottleNumber(raw);
+  if (lettered) return MOG_SIZES.includes(lettered[0]) ? lettered : null;
   return bottleNumber(raw, size);
 }
 
-export function mogFillProblem({ number, bottle, startPsi, endPsi, today }) {
+export function mogFillProblem({ number, bottle, startPsi, endPsi, today, size = 'D' }) {
   const typed = String(number ?? '').trim();
   if (!typed) return 'Type a bottle number.';
-  const parsed = mogBottleNumber(typed);
-  if (!parsed) return 'That is not a D bottle number.';
-  if (!MOG_SIZES.includes(parsed[0])) return `The MOG fills ${MOG_SIZES.join(' and ')} bottles for now.`;
+  const parsed = mogBottleNumber(typed, size);
+  if (!parsed) return `That is not a ${MOG_SIZES.join('/')} bottle number.`;
+  if (!MOG_SIZES.includes(parsed[0])) return `The MOG fills ${MOG_SIZES.join(', ')} bottles.`;
   if (!bottle) return `Bottle ${parsed} is not on the bottle list.`;
-  if (!MOG_SIZES.includes(bottle.size)) return `The MOG fills ${MOG_SIZES.join(' and ')} bottles for now.`;
+  if (!MOG_SIZES.includes(bottle.size)) return `The MOG fills ${MOG_SIZES.join(', ')} bottles.`;
   const hydro = hydroStatus(bottle.hydro_due, today);
   if (hydro === 'expired') return `Bottle ${bottle.number} has an expired hydrostatic test and cannot be filled.`;
   if (startPsi == null) return 'Enter the starting PSI.';

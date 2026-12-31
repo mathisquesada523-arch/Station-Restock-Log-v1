@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Dec 31, 2026, E bottles, MOG sizes and multi-fill, branch `grok/mog`, no pull request**
+- What changed and why: E bottles now work next to D and M. Number format is E + 4 digits (E0012). Width lives in `BOTTLE_WIDTH` and `_bottle_number` so it can become 3 later; the owner is not sure yet. Admins can Add bottles (list or range) and Edit number. MOG fills D, M and E, with an optional Fill several mode saved in one transaction. If there is no E tank item, moves and fills still work and skip the count line.
+- Files: `src/lib/bottles.js`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/BottleMove.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/pages/emt/UsageLog.jsx`, `supabase/migrations/20261231000200_v2_e_bottles_mog.sql`, `tests/db/e-bottles.test.js`, `tests/db/mog-fill.test.js`, `tests/unit/bottles.test.js`, `tests/unit/mog.test.js`, `tests/unit/oxygen.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 431 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175. Live and demo untouched. `20261231000100` was not edited.
+- Database change needed: new migration `20261231000200_v2_e_bottles_mog.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes. Do not re-apply `20261231000100`.
+- Next step: owner reviews. After a yes, apply only `20261231000200` on Docker 5175, add a few E bottles, try MOG D/M/E and Fill several. To count E tanks, add E full/empty items and set `tank_size` / `empty_of` (Supplies does not set those two columns yet).
+
 **[Grok] Dec 31, 2026, MOG refill, branch `grok/mog`, no pull request**
 - What changed and why: The agency has a Mobile Oxygen Generator to refill D bottles in-house. Supervisors and admins get a MOG button on Oxygen, a Refill form (one bottle, start/end PSI, station defaulting to 31), and a History list. Vendor swap stays. Expired hydro blocks the fill. Ending PSI below 1800 warns and still saves. E sizes are not added: they need a numbering format first. M can be turned on later with `MOG_SIZES`.
 - Files: `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/App.jsx`, `src/index.css`, `supabase/migrations/20261231000100_v2_mog_fill.sql`, `tests/db/mog-fill.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.

@@ -75,7 +75,10 @@ describe('MOG fill', () => {
     expect(await onHand(L.station[31], '(D) Portable Tank')).toBe(full31 + 1);
   });
 
-  test('M bottles are refused for now', async () => {
-    expect((await fill(sup, 'M1', L.station[31], 100, 2000)).ok).toBe(false);
+  test('M bottles can be filled', async () => {
+    await call(db, admin, 'set_bottle_hydro', ['M001', '2024-01-01', '2029-01-01']);
+    const r = await fill(sup, 'M1', L.station[31], 100, 2000);
+    expect(r.ok, r.error).toBe(true);
+    expect(await bottle('M001')).toMatchObject({ status: 'full', location_id: L.station[31], last_kind: 'mog_fill' });
   });
 });

@@ -192,10 +192,17 @@ Everything is stored as `timestamptz` (UTC). The UI formats times in `America/Ne
 
 ## 10. Oxygen bottles and MOG fills (added Dec 31, 2026)
 
-Bottles are tracked by number in `oxygen_bottles` (D and M). Moves live in `oxygen_bottle_moves`. Supervisors mark, move and vendor-swap through functions; the tables themselves stay locked.
+Bottles are tracked by number in `oxygen_bottles` (D, M and E). Moves live in `oxygen_bottle_moves`. Supervisors mark, move and vendor-swap through functions; the tables themselves stay locked.
 
-**`oxygen_bottle_fills`** (migration `20261231000100_v2_mog_fill.sql`, **NOT APPLIED**): one in-house refill on the Mobile Oxygen Generator.
+Number widths live in one place on each side: `BOTTLE_WIDTH` in `src/lib/bottles.js` and `_bottle_number` in the database. D is 4 digits, M is 3, E is 4 for now (the owner is not sure yet whether E is 3 or 4).
+
+**Tank items:** D and M full/empty items are linked by `items.tank_size` and `empty_of` (the empty item points at the full item). Moves and MOG fills look up those items by the bottle's size. If no E tank item exists, the bottle still moves or fills and the count line is skipped. To count E tanks, an admin adds two Oxygen Tanks items in Supplies, named like `(E) … Tank` and `(E) … Tank (empty)`, restocked from Station 32, unit tank. The Supplies form does not set `tank_size` or `empty_of` today, so those two columns still need to be set on the items (full: `tank_size = 'E'`, `empty_of` null; empty: `tank_size = 'E'`, `empty_of` = the full item's id) before Needs and PAR count E tanks.
+
+**`oxygen_bottle_fills`** (migration `20261231000100_v2_mog_fill.sql`): one in-house refill on the Mobile Oxygen Generator.
 - Columns: `id`, `organization_id`, `bottle_id`, `location_id` (the station the MOG is at), `start_psi`, `end_psi`, `note`, `filled_by`, `filled_at`, `batch_id`.
 - RLS on. No direct grants. Reads and writes go through functions only.
-- `mog_fill(p_number, p_location_id, p_start_psi, p_end_psi, p_note)`: supervisors and admins (`walkthrough.write`). D bottles only for now. Blocks expired hydro and ending PSI that is not above starting PSI or outside 0–3000. Ending PSI below 1800 is allowed. Sets the bottle full at that station (`mog_fill` on the bottle history) and adjusts tank counts so Needs and PAR stay right.
-- `mog_fills(p_limit, p_before, p_number)`: fill history for supervisors and admins, newest first, display name of who filled (never a badge).
+- `mog_fill(...)`: supervisors and admins. D, M and E. Blocks expired hydro and bad PSI. Ending PSI below 1800 is allowed.
+- `mog_fill_many(p_location_id, p_rows, p_note)`: several fills in one transaction. If any row fails, nothing is saved; each row is reported.
+- `mog_fills(...)`: fill history, newest first, display name of who filled.
+- `add_oxygen_bottles(p_numbers, p_size, p_material)`: admins add bottles by list or range. Existing numbers are skipped and reported.
+- `rename_bottle(p_old, p_new)`: admins change a number. History stays on the same bottle id. The change is written on the bottle history and in `config_changes`.

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { newSubmissionId } from '../../lib/device.js';
-import { BOTTLE_STATUS, parseBottles } from '../../lib/bottles.js';
+import { BOTTLE_STATUS, BOTTLE_SIZES, BOTTLE_SIZE_LABEL, parseBottles } from '../../lib/bottles.js';
 import { Loading, Notice, PageHeader } from '../../components/ui.jsx';
 import { askConfirm } from '../../lib/ask.js';
 
@@ -157,11 +157,11 @@ function BottleJob({ mode, station, setParams }) {
       <PageHeader eyebrow="Oxygen" title={MODES[mode].title} sub={MODES[mode].sub} />
 
       <div className="segmented" role="radiogroup" aria-label="Size for numbers typed without a letter">
-        {[['D', 'D (portable)'], ['M', 'M (main)']].map(([v, l]) => (
-          <button key={v} type="button" role="radio" aria-checked={size === v} className={size === v ? 'seg on' : 'seg'} onClick={() => { touch(); setSize(v); }}>{l}</button>
+        {BOTTLE_SIZES.map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={size === v} className={size === v ? 'seg on' : 'seg'} onClick={() => { touch(); setSize(v); }}>{BOTTLE_SIZE_LABEL[v]}</button>
         ))}
       </div>
-      <p className="muted small">Type numbers with spaces or commas. Digits alone are {size === 'D' ? 'D (portable)' : 'M (main)'} bottles; type a letter for the other size (e.g. {size === 'D' ? 'm7' : 'd12'}).</p>
+      <p className="muted small">Type numbers with spaces or commas. Digits alone are {BOTTLE_SIZE_LABEL[size]} bottles; type a letter for another size (e.g. {size === 'D' ? 'm7 or e12' : 'd12'}).</p>
 
       {mode === 'move' && (
         <section className="card stack-sm">

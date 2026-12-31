@@ -10,6 +10,7 @@ describe('oxygen helpers', () => {
     expect(tankCount(3, 'M Tank (full)')).toBe('3 M tanks');
     expect(tankSize('(D) Portable Tank')).toBe('D');
     expect(tankSize('(M) Main Tank')).toBe('M');
+    expect(tankSize('(E) Tank')).toBe('E');
     expect(tankCount(2, '(M) Main Tank')).toBe('2 M tanks');
   });
 
