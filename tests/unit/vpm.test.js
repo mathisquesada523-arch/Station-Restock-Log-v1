@@ -1,6 +1,6 @@
 import {describe,expect,it,test} from 'vitest';
 import {navGroups} from '../../src/lib/nav.js';
-import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab,entered,readingIssue,unusual} from '../../src/lib/vpm.js';
+import {friday,fleetTime,pending,service,matches,vehicleNumber,lower,fleetTab,entered,readingIssue,unusual,meterText} from '../../src/lib/vpm.js';
 test('VPM navigation requires supervisor or admin',()=>{
   for(const role of ['supervisor','admin','fto','emt'])
     expect(navGroups(()=>true,true,role).staff.some(n=>n.to==='/vpm')).toBe(['supervisor','admin'].includes(role));
@@ -78,4 +78,11 @@ describe('bulk readings sheet', () => {
     expect(unusual(van({ latest: { miles: 1, hours: 1, checked: '2026-12-21T15:00:00Z' } }), { miles: 2, hours: 2, time: '2026-12-21T08:00' }, today)).toBe(true);
     expect(unusual(van(), { miles: 18010, hours: 3001, time: '2026-12-21T08:00' }, today)).toBe(false);
   });
+});
+
+test('mileage and hours stay with their units', () => {
+  expect(meterText(null, 'mi')).toBe('—\u00a0mi');
+  expect(meterText('', 'h')).toBe('—\u00a0h');
+  expect(meterText(30480, 'mi')).toBe('30480\u00a0mi');
+  expect(meterText('5,431', 'h')).toBe('5,431\u00a0h');
 });

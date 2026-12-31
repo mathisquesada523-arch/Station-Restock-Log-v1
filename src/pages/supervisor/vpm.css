@@ -20,6 +20,7 @@
 .vp-row button:first-child {background:transparent;border:0;text-align:left;cursor:pointer;display:grid;grid-template-columns:1.35fr 1fr 1fr;flex:1;gap:8px;overflow-wrap:anywhere}
 .vp-row:hover {background:var(--surface-2)}
 .vp-row small {display:block;color:var(--muted);margin-top:4px}
+.vp-meter {white-space:nowrap}
 .vpm .due {color:var(--danger)}
 .vpm .soon {color:light-dark(#945500,#ffd38c)}
 .vpm .ok {color:light-dark(#087450,#68d8a2)}
