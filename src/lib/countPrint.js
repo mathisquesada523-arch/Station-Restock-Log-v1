@@ -1,4 +1,6 @@
+import { naturalByGroup } from './sort.js';
 import { formatDate, formatTime } from './time.js';
+import { supplyGroups } from './usage.js';
 
 // stock_levels supplies the timestamp of the last non-void count per item.
 // Do not substitute on_hand, which includes later transfers and usage.
@@ -19,27 +21,72 @@ export function countLines(stock, events, voids, sources) {
   });
 }
 
+function countSheetRows(items, keep, delivery) {
+  return items.filter(keep).map(r => [r.item_name, r.pack_note,
+    r.last_count_at ? formatDate(r.last_count_at) + '\n' + formatTime(r.last_count_at) : 'Never',
+    r.qty, r.par_set ? r.par : 'Unset', r.gap, delivery ? '□' : r.last_count_by_name]);
+}
+
+// Blank count sheets follow the station count page: categories in count order,
+// then supply names the way people read them.
+function blankCountSheet(location, items) {
+  const ordered = naturalByGroup(items, r => r.category, r => r.item_name);
+  const groups = supplyGroups(ordered, 'Other').map(([name, list]) => ({
+    name,
+    rows: list.map(r => [r.item_name, r.par_set ? r.par : '—', '']),
+  }));
+  return {
+    heading: location.name,
+    groups,
+    rows: groups.flatMap(g => g.rows),
+    notes: true,
+    note: 'Write the count beside each supply.',
+  };
+}
+
+// Pair each category down the left column, then down the right, so a counter
+// can follow the same order as the count page.
+export function blankCountPairs(groups) {
+  const out = [];
+  for (const group of groups || []) {
+    if (group.name) out.push({ type: 'cat', name: group.name });
+    const rows = group.rows || [];
+    const mid = Math.ceil(rows.length / 2);
+    for (let i = 0; i < mid; i += 1) {
+      out.push({ type: 'pair', left: rows[i], right: rows[i + mid] || null });
+    }
+  }
+  return out;
+}
+
 export function stationReports(lines, locations) {
   const reports = [
     { name: 'Latest counts', keep: () => true },
     { name: 'Below PAR', keep: r => r.gap > 0 },
     { name: 'Restock needed', keep: r => r.gap > 0 && !r.local, delivery: true },
   ];
-  return reports.map(({ name, keep, delivery }) => ({
+  const counted = reports.map(({ name, keep, delivery }) => ({
     name,
     columns: ['Supply','Pack','Last count','Counted','PAR','Short', delivery ? 'Packed' : 'Counted by'],
     sheets: locations.map(l => {
       const items = lines.filter(r => r.location_id === l.location_id);
       const missing = items.filter(r => r.qty == null).length;
-      const rows = items.filter(keep).map(r => [r.item_name, r.pack_note,
-        r.last_count_at ? formatDate(r.last_count_at) + '\n' + formatTime(r.last_count_at) : 'Never',
-        r.qty, r.par_set ? r.par : 'Unset', r.gap, delivery ? '□' : r.last_count_by_name]);
       return {
-        heading: l.name, rows,
+        heading: l.name, rows: countSheetRows(items, keep, delivery),
         note: ['Latest count per supply against current PAR. Excludes later movements and requests.',
           missing && missing + ' never counted (no shortage calculated).',
           delivery && 'Excludes items supplied here. Check current needs before delivery.'].filter(Boolean).join(' '),
       };
     }).filter(s => s.rows.length || locations.length === 1),
   }));
+  counted.push({
+    name: 'Blank for count',
+    blankHeader: true,
+    writeIn: true,
+    twoColumn: true,
+    columns: ['Supply', 'PAR', 'Count'],
+    sheets: locations.map(l => blankCountSheet(l, lines.filter(r => r.location_id === l.location_id)))
+      .filter(s => s.rows.length || locations.length === 1),
+  });
+  return counted;
 }
