@@ -480,7 +480,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
-- Jan 1, 2027: Counts rows show the full station name on the left, with Undo count and ⋯ on the right. The 3-column Activity grid had put icon-less Counts text in the 28px icon column. Front end only. 453 tests, lint and build passed.
+- Jan 1, 2027: Counts rows show the full station name on the left, with Undo count and ⋯ on the right. The 3-column Activity grid had put icon-less Counts text in the 28px icon column. Front end only. 454 tests, lint and build passed. The layout test finds Chrome on Windows and skips if no browser is installed.
 
 - Jan 1, 2027: Activity page cleaned up. Two tabs, type chips, Show reversed, 2+ line entries folded, oxygen and MOG labels, search of notes and bottle numbers, admin Delete for good once per entry in a menu. Compact phone layout. Follow-up: reversed-row menu stays clickable, phone chips wrap, Print uses the cleaned note, phone item names break only between words. Front end only. 452 tests, lint and build passed.
 

@@ -4,20 +4,70 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { extname, join, resolve, sep, win32, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const WIDTHS = [800, 950, 1280, 390];
-const CHROME = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', 'google-chrome'].find((path) => path === 'google-chrome' || existsSync(path));
+export const NO_BROWSER = 'No Chrome or Chromium found. Set CHROME_PATH, install Chrome, or install Playwright Chromium. Skipping the Activity layout test.';
+
+export function browserCandidates(env = process.env, platform = process.platform) {
+  const paths = [];
+  if (env.CHROME_PATH) paths.push(env.CHROME_PATH);
+  if (platform === 'win32') {
+    const joinWin = win32.join;
+    const programFiles = env.PROGRAMFILES || env.ProgramFiles || 'C:\\Program Files';
+    const programFilesX86 = env['PROGRAMFILES(X86)'] || env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    paths.push(
+      joinWin(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      joinWin(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    );
+    if (env.LOCALAPPDATA) paths.push(joinWin(env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+  } else if (platform === 'darwin') {
+    paths.push(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    );
+  } else {
+    paths.push(
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      posix.join('/usr/local/bin', 'google-chrome'),
+    );
+  }
+  return paths;
+}
+
+async function playwrightChromium() {
+  for (const name of ['playwright', 'playwright-core']) {
+    try {
+      const mod = await import(name);
+      const executable = mod.chromium?.executablePath?.();
+      if (executable && existsSync(executable)) return executable;
+    } catch {
+      // Playwright is optional.
+    }
+  }
+  return null;
+}
+
+export async function findBrowser(env = process.env, platform = process.platform) {
+  for (const path of browserCandidates(env, platform)) {
+    if (path && existsSync(path)) return path;
+  }
+  return playwrightChromium();
+}
 
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
 function startServer() {
   const server = createServer((req, res) => {
     const url = (req.url === '/' ? '/tests/layout/activity-layout.html' : req.url).split('?')[0].replace(/^\//, '');
-    const file = join(root, url);
-    if (!file.startsWith(root) || !existsSync(file)) {
+    const file = resolve(root, url);
+    const rootResolved = resolve(root);
+    if ((file !== rootResolved && !file.startsWith(rootResolved + sep)) || !existsSync(file)) {
       res.writeHead(404);
       res.end('missing');
       return;
@@ -38,12 +88,17 @@ async function waitFor(url) {
 }
 
 export async function measureActivityLayout() {
-  if (!CHROME) throw new Error('Chrome is required for the Activity layout test');
+  const chromePath = await findBrowser();
+  if (!chromePath) {
+    const skip = new Error(NO_BROWSER);
+    skip.code = 'NO_BROWSER';
+    throw skip;
+  }
   const server = await startServer();
   const port = server.address().port;
   const debugPort = 9400 + Math.floor(Math.random() * 200);
   const profile = mkdtempSync(join(tmpdir(), 'activity-layout-'));
-  const chrome = spawn(CHROME, [
+  const chrome = spawn(chromePath, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
     `--user-data-dir=${profile}`, `--remote-debugging-port=${debugPort}`, 'about:blank',
   ], { stdio: 'ignore' });
@@ -146,12 +201,20 @@ export function layoutProblems(results) {
   return problems;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const results = await measureActivityLayout();
-  const problems = layoutProblems(results);
-  console.log(JSON.stringify(results, null, 2));
-  if (problems.length) {
-    console.error(problems.join('\n'));
-    process.exit(1);
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('measure-activity-layout.mjs')) {
+  try {
+    const results = await measureActivityLayout();
+    const problems = layoutProblems(results);
+    console.log(JSON.stringify(results, null, 2));
+    if (problems.length) {
+      console.error(problems.join('\n'));
+      process.exit(1);
+    }
+  } catch (err) {
+    if (err.code === 'NO_BROWSER') {
+      console.error(NO_BROWSER);
+      process.exit(0);
+    }
+    throw err;
   }
 }

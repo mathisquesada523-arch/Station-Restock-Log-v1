@@ -19,8 +19,8 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 **[Grok] Jan 1, 2027, Counts row layout, branch `grok/counts-layout`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/7**
 - What changed and why: On desktop Counts, the station name was squeezed into about 28px ('Stati / 31'). Activity rows use a 3-column grid for the type icon, but Counts rows have no icon, so the text landed in that first column. Counts now use two columns: text takes the leftover width, Undo count and ⋯ stay on the right. Activity rows still use the icon column. Delete for good stays clickable.
 - Files: `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `tests/unit/activity-layout.test.js`, `eslint.config.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
-- Checks run and results: `npm run lint` passed. `npm test` 453 passed. `npm run build` passed. At 950px, Counts admin text column went from 28px to 739px of a 913px row; Station 31 is no longer clipped.
-- Not checked: signed-in clicking on a preview (no demo login here). Live database untouched.
+- Checks run and results: `npm run lint` passed. `npm test` 454 passed. `npm run build` passed. At 950px, Counts admin text column went from 28px to 739px of a 913px row; Station 31 is no longer clipped. The layout test now finds Chrome on Windows as well as Linux and macOS, and skips with a clear message if no browser is installed.
+- Not checked: signed-in clicking on a preview (no demo login here). Live database untouched. The Windows Chrome lookup was checked from the path list, not on a Windows PC in this run.
 - Database change needed: none.
 - Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
 
