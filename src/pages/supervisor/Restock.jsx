@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
-import { packSize, stockLabel } from '../../lib/pack.js';
+import { deliveryLabel, packSize, stockLabel } from '../../lib/pack.js';
 import { qtyLabel } from '../../lib/units.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
@@ -189,9 +189,9 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
                   <span>{n.item_name}</span>
                   <UnitNote unit={itemOf(n.item_id)?.unit} />
                   <span className="muted small">
-                    Needs {stockLabel(n.remaining, itemOf(n.item_id))}
-                    {n.asked > 0 && ` · ${n.par > 0 ? `${stockLabel(n.asked, itemOf(n.item_id))} ` : ''}asked${n.asked_of ? ` (of ${stockLabel(n.asked_of, itemOf(n.item_id))})` : ''} ${formatAgo(n.asked_at)}`}
-                    {n.par > 0 && (n.asked > 0 ? ` + ${stockLabel(n.par, itemOf(n.item_id))} to reach PAR` : ' · to reach PAR')}
+                    Needs {deliveryLabel(n.remaining, itemOf(n.item_id))}
+                    {n.asked > 0 && ` · ${n.par > 0 ? `${deliveryLabel(n.asked, itemOf(n.item_id))} ` : ''}asked${n.asked_of ? ` (of ${deliveryLabel(n.asked_of, itemOf(n.item_id))})` : ''} ${formatAgo(n.asked_at)}`}
+                    {n.par > 0 && (n.asked > 0 ? ` + ${deliveryLabel(n.par, itemOf(n.item_id))} to reach PAR` : ' · to reach PAR')}
                     {n.qty > n.remainingUnits && <strong> · {qtyLabel(n.qty - n.remainingUnits, itemOf(n.item_id)?.unit)} extra</strong>}
                     {n.qty > 0 && n.qty < n.remainingUnits && <strong> · {qtyLabel(n.remainingUnits - n.qty, itemOf(n.item_id)?.unit)} stays open</strong>}
                   </span>

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
-import { packSize, stockLabel } from '../../lib/pack.js';
+import { packSize, stockLabel, structuredPack } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
@@ -251,7 +251,7 @@ export default function Receive() {
           <div className="card-head">
             <div>
               <h2>{item.item_name}</h2>
-              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}Hub has {stockLabel(item.on_hand + pending(item.item_id) * (packSize(item) || 1), item)}</span>
+              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}{structuredPack(item) ? `${structuredPack(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pending(item.item_id) * (packSize(item) || 1), item)}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>

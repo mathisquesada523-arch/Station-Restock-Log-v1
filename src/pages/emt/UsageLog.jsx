@@ -10,7 +10,7 @@ import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { tankSize } from '../../lib/oxygen.js';
 import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
-import { logsPieces } from '../../lib/pack.js';
+import { crewQtyLabel, crewSubmitLabel, logsPieces } from '../../lib/pack.js';
 import { unitPlural } from '../../lib/units.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
@@ -50,7 +50,6 @@ export default function UsageLog() {
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   const lines = cartLines(cart);
-  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
   // Oxygen tanks in this entry: ask for the bottle numbers (optional, never blocks the log).
   const tankSizes = [...new Set(lines.map((l) => {
     const item = itemById.get(l.item_id);
@@ -104,7 +103,7 @@ export default function UsageLog() {
       const next = bumpRecents(recents, lines.map((l) => l.item_id));
       saveRecents(next);
       setRecents(next);
-      setReceipt({ ...r, bottles: bottleResult, station: station.name, lines: lines.map((l) => ({ ...l, name: itemById.get(l.item_id)?.name })) });
+      setReceipt({ ...r, bottles: bottleResult, station: station.name, qtyUnit, lines: lines.map((l) => ({ ...l, name: itemById.get(l.item_id)?.name })) });
       setCart({});
       setBottles({});
       setSearch('');
@@ -133,12 +132,12 @@ export default function UsageLog() {
           <CircleCheck size={48} aria-hidden />
           <h1>Saved</h1>
           <p>
-            {(() => { const n = receipt.lines.reduce((t, l) => t + l.qty, 0); return `${n} item${n === 1 ? '' : 's'}`; })()} for <strong>{receipt.station}</strong>
+            {crewSubmitLabel(receipt.lines, itemById, receipt.qtyUnit).replace(/^Submit /, '')} for <strong>{receipt.station}</strong>
             {receipt.name ? <> by <strong>{receipt.name}</strong></> : null} at {formatTime(receipt.recorded_at)}.
           </p>
           <ul className="receipt-lines">
             {receipt.lines.map((l) => (
-              <li key={l.item_id}><span>{l.name}</span><strong>{l.qty}</strong></li>
+              <li key={l.item_id}><span>{l.name}</span><strong>{crewQtyLabel(l.qty, itemById.get(l.item_id), receipt.qtyUnit?.[l.item_id])}</strong></li>
             ))}
           </ul>
           {receipt.flagged > 0 && (
@@ -269,7 +268,7 @@ export default function UsageLog() {
             </button>
           )}
           <button type="button" className="btn btn-primary btn-xl" disabled={busy || lines.length === 0} onClick={submit}>
-            {busy ? 'Saving…' : `Submit ${totalQty} item${totalQty === 1 ? '' : 's'}`}
+            {busy ? 'Saving…' : crewSubmitLabel(lines, itemById, qtyUnit)}
           </button>
         </div>
       </div>}

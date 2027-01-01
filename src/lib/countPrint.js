@@ -1,7 +1,7 @@
 import { naturalByGroup } from './sort.js';
 import { formatDate, formatTime } from './time.js';
 import { supplyGroups } from './usage.js';
-import { stockLabel } from './pack.js';
+import { deliveryLabel, stockLabel } from './pack.js';
 
 // stock_levels supplies the timestamp of the last non-void count per item.
 // Do not substitute on_hand, which includes later transfers and usage.
@@ -26,7 +26,7 @@ function countSheetRows(items, keep, delivery) {
   return items.filter(keep).map(r => [r.item_name, r.pack_note,
     r.last_count_at ? formatDate(r.last_count_at) + '\n' + formatTime(r.last_count_at) : 'Never',
     r.qty == null ? r.qty : stockLabel(r.qty, r), r.par_set ? stockLabel(r.par, r) : 'Unset',
-    r.gap == null ? r.gap : stockLabel(r.gap, r), delivery ? '□' : r.last_count_by_name]);
+    r.gap == null ? r.gap : (delivery ? deliveryLabel(r.gap, r) : stockLabel(r.gap, r)), delivery ? '□' : r.last_count_by_name]);
 }
 
 // Blank count sheets follow the station count page: categories in count order,

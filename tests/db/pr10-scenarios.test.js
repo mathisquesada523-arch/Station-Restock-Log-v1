@@ -59,7 +59,7 @@ describe('PR #10 DB scenarios', () => {
 
     const stRow = (await as(db, sup, 'select on_hand, par, shortfall from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
     expect(stRow).toEqual({ on_hand: 97, par: 100, shortfall: 3 });
-    expect(stockLabel(stRow.on_hand, { unit: 'box', units_per_box: 1, pieces_per_unit: 100 })).toBe('about 0.97 boxes (97 pieces)');
+    expect(stockLabel(stRow.on_hand, { unit: 'box', units_per_box: 1, pieces_per_unit: 100 })).toBe('97 pieces (just under 1 box)');
 
     const evId = (await db.query('select id from public.stock_events where batch_id = $1', [u.value.batch_id])).rows[0].id;
     const rev = await call(db, sup, 'void_event', [evId, 'test reverse']);
@@ -207,7 +207,7 @@ describe('PR #10 DB scenarios', () => {
     expect(use.ok, use.error).toBe(true);
     let row = (await as(db, sup, 'select on_hand, par, shortfall from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
     expect(row).toEqual({ on_hand: 97, par: 100, shortfall: 3 });
-    expect(stockLabel(row.on_hand, { unit: 'box', units_per_box: 1, pieces_per_unit: 100 })).toBe('about 0.97 boxes (97 pieces)');
+    expect(stockLabel(row.on_hand, { unit: 'box', units_per_box: 1, pieces_per_unit: 100 })).toBe('97 pieces (just under 1 box)');
 
     const evId = (await db.query('select id from public.stock_events where batch_id = $1', [use.value.batch_id])).rows[0].id;
     expect((await call(db, sup, 'void_event', [evId, 'flow reverse'])).ok).toBe(true);
@@ -246,7 +246,7 @@ describe('PR #10 Frontend logic', () => {
     );
     const latest = reports.find((r) => r.name === 'Latest counts');
     const blank = reports.find((r) => r.name === 'Blank for count');
-    expect(latest.sheets[0].rows[0][3]).toBe('1 box + 97');
+    expect(latest.sheets[0].rows[0][3]).toBe('1 box + 97 pieces');
     expect(latest.sheets[0].rows[0][4]).toBe('2 boxes');
     expect(blank.sheets[0].groups[0].rows[0][1]).toBe('2 boxes');
   });

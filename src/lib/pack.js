@@ -30,12 +30,36 @@ export function stockLabel(qty, item) {
   const loose = abs % pack;
   if (loose === 0) return `${sign}${qtyLabel(boxes, unit)}`;
   if (boxes === 0) {
-    const ratio = abs / pack;
-    const approx = ratio >= 0.95 ? ratio.toFixed(2) : ratio.toFixed(1).replace(/\.0$/, '');
-    const wordN = Number(approx);
-    return `${sign}about ${approx} ${unitWord(unit, wordN)} (${loose} pieces)`;
+    const pieces = `${loose.toLocaleString()} pieces`;
+    if (abs / pack >= 0.95) return `${sign}${pieces} (just under 1 ${unitWord(unit, 1)})`;
+    return `${sign}${pieces}`;
   }
-  return `${sign}${qtyLabel(boxes, unit)} + ${loose}`;
+  return `${sign}${qtyLabel(boxes, unit)} + ${loose.toLocaleString()} pieces`;
+}
+
+// Whole station units to bring. Freehold delivers whole boxes or rolls.
+export function stationUnits(qty, item) {
+  const n = Number(qty) || 0;
+  const pack = packSize(item);
+  if (!pack || n === 0) return n;
+  return Math.ceil(Math.abs(n) / pack) * (n < 0 ? -1 : 1);
+}
+
+export function deliveryLabel(qty, item) {
+  if (!packSize(item)) return stockLabel(qty, item);
+  return qtyLabel(stationUnits(qty, item), item?.unit);
+}
+
+export function deliveryTotal(rows, itemOf) {
+  return (rows || []).reduce((sum, row) => sum + (row.needed > 0 ? stationUnits(row.needed, itemOf(row.item_id)) : 0), 0);
+}
+
+export function structuredPack(item) {
+  if (!packSize(item)) return null;
+  const parts = [];
+  if (item.units_per_box != null && item.units_per_box !== '') parts.push(`${item.units_per_box} units per ${unitWord(item.unit, 1)}`);
+  if (item.pieces_per_unit != null && item.pieces_per_unit !== '') parts.push(`${item.pieces_per_unit} per unit`);
+  return parts.join(', ') || packHint(item);
 }
 
 export function boxesFromPieces(pieces, item) {
@@ -60,6 +84,34 @@ export function eventPackItem(event, item) {
   const unit = item?.unit || event.item?.unit;
   if (event.pack_size_at_event == null) return { unit };
   return { unit, units_per_box: 1, pieces_per_unit: event.pack_size_at_event };
+}
+
+export function crewQtyLabel(qty, item, mode) {
+  if (!logsPieces(item)) return String(qty);
+  if ((mode || 'piece') === 'piece') return `${qty} piece${Number(qty) === 1 ? '' : 's'}`;
+  return qtyLabel(qty, item.unit);
+}
+
+export function crewSubmitLabel(lines, itemById, qtyUnit = {}) {
+  const packed = (lines || []).some((line) => logsPieces(itemById.get(line.item_id)));
+  if (!packed) {
+    const n = (lines || []).reduce((sum, line) => sum + line.qty, 0);
+    return `Submit ${n} item${n === 1 ? '' : 's'}`;
+  }
+  const parts = [];
+  let pieces = 0;
+  const units = new Map();
+  let each = 0;
+  for (const line of lines || []) {
+    const item = itemById.get(line.item_id);
+    if (logsPieces(item) && (qtyUnit[line.item_id] || 'piece') === 'piece') pieces += line.qty;
+    else if (logsPieces(item)) units.set(item.unit, (units.get(item.unit) || 0) + line.qty);
+    else each += line.qty;
+  }
+  if (pieces) parts.push(`${pieces} piece${pieces === 1 ? '' : 's'}`);
+  for (const [unit, qty] of units) parts.push(qtyLabel(qty, unit));
+  if (each) parts.push(`${each} item${each === 1 ? '' : 's'}`);
+  return `Submit ${parts.join(' and ')}`;
 }
 
 export function packHint(item) {
