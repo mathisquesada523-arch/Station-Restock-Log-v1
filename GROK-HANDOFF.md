@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, delete a MOG fill, branch `grok/mog`, no pull request**
+- What changed and why: Activity Delete for good failed on a MOG refill because the fill row still pointed at the batch. The new migration recreates `admin_delete_entry` and removes those fill rows first. Reverse does not delete the batch, so undo did not need the same change. Load more with an empty search and fewer than a page of fills was already fixed in `d7a06ae`; the unit test still covers 7 fills.
+- Files: `supabase/migrations/20270101000200_v2_mog_fill_delete.sql`, `tests/db/mog-delete.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 435 passed. `npm run build` passed.
+- Not checked: clicking Delete for good on Docker 5175. Live and demo untouched. Earlier migrations were not edited.
+- Database change needed: new migration `20270101000200_v2_mog_fill_delete.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes.
+- Next step: owner reviews. After a yes, apply only `20270101000200` on Docker 5175, then delete one test MOG fill from Activity.
+
 **[Grok] Jan 1, 2027, phone polish, branch `grok/mog`, no pull request**
 - What changed and why: MOG History showed Load more with only a few fills because the unused extra page started as not done. It now waits for the first page. MOG size buttons say D, M and E so the label is not cut off. Sheets start below the TEST COPY banner. On a phone the last odd Oxygen button spans both columns.
 - Files: `src/lib/mog.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/mog.test.js`, `GROK-HANDOFF.md`.

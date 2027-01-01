@@ -206,3 +206,4 @@ Number widths live in one place on each side: `BOTTLE_WIDTH` in `src/lib/bottles
 - `mog_fills(...)`: fill history, newest first, display name of who filled.
 - `add_oxygen_bottles(p_numbers, p_size, p_material)`: admins add bottles by list or range. Existing numbers are skipped and reported.
 - `rename_bottle(p_old, p_new)`: admins change a number. History stays on the same bottle id. The change is written on the bottle history and in `config_changes`.
+- Admin Delete for good (`admin_delete_entry`) removes the fill rows for that batch, the same way it already clears bottle moves, so the batch can be deleted. Reverse does not delete the batch, so the fill row stays.
