@@ -10,6 +10,8 @@
   </style>
 </head>
 <body>
+  <div class="shell-top" id="shell-top">
+  <div class="testcopy-banner" id="banner" role="note">TEST COPY: nothing here changes the live app</div>
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <div class="topbar-who signed-in">
@@ -38,6 +40,7 @@
       </div>
     </nav>
   </header>
+  </div>
   <div class="activity-page wrap">
     <ul class="plain-list event-list" id="counts-admin">
       <li class="event" data-row="count-admin">
@@ -73,8 +76,11 @@
           <div class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</div>
         </div>
         <div class="event-actions">
-          <button type="button" class="btn btn-sm">Reverse</button>
-          <details class="event-more"><summary class="btn btn-sm btn-ghost">⋯</summary></details>
+          <button type="button" class="btn btn-sm" id="admin-reverse">Reverse</button>
+          <details class="event-more" id="admin-menu">
+            <summary class="btn btn-sm btn-ghost" id="admin-more">⋯</summary>
+            <div class="event-more-panel"><button type="button" class="btn btn-sm" id="admin-delete">Delete for good</button></div>
+          </details>
         </div>
       </li>
       <li class="event event-group" data-row="activity-admin-group">
@@ -170,5 +176,6 @@
       <label class="field"><span>To (fulls dropped here)</span><select><option>Pick a station</option></select></label>
     </div>
   </div>
+  <p style="height: 900px">Scroll space so the sticky header can be checked.</p>
 </body>
 </html>

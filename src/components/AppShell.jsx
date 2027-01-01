@@ -57,6 +57,7 @@ export default function AppShell() {
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
+      <div className="shell-top">
       {TEST_COPY && (
         <div className="testcopy-banner" role="note">{import.meta.env.MODE === 'demo' ? 'ADMIN DEMO · Practice only' : 'TEST COPY: nothing here changes the live app'}
           {DemoReset && signedIn && !profile?.must_change_password && (
@@ -141,6 +142,7 @@ export default function AppShell() {
           </div>
         </nav>}
       </header>
+      </div>
 
       <main id="main" className="main">
         {!configured && (

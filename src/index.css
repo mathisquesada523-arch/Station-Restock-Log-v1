@@ -93,10 +93,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- top bar (brand row + nav row, light, hairline borders) ---------- */
 .shell { min-height: 100dvh; display: flex; flex-direction: column; }
-.testcopy-banner {
+.shell-top {
   position: sticky;
   top: 0;
   z-index: 40;
+}
+.testcopy-banner {
+  position: relative;
+  z-index: 1;
   background: #b45309;
   color: #fff;
   font-weight: 700;
@@ -104,10 +108,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   text-align: center;
   padding: 4px 8px;
   letter-spacing: 0.02em;
+  pointer-events: none;
 }
+.testcopy-banner button, .testcopy-banner a { pointer-events: auto; }
 
 .topbar {
-  position: sticky; top: 0; z-index: 30;
+  position: relative; z-index: 1;
   background: var(--surface);
   color: var(--text); border-bottom: 1px solid var(--border);
 }
@@ -867,7 +873,13 @@ html:has(.testcopy-banner) .modal {
   .submit-bar details.card { padding: 9px 10px; }
   .submit-bar details.card > summary { font-size: 0.88rem; flex-wrap: wrap; gap: 5px; }
   .submit-bar .field input { min-height: 42px; }
-  .tabs-inner { padding-right: 14px; }
+  /* One sideways tab row keeps the phone header short. The fade shows there is more to scroll. */
+  .tabs-inner {
+    flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-right: 36px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .tabs-crew, .tabs-staff { flex-wrap: nowrap; }
   .tab { padding: 0 9px; }
   .tab-crew { padding: 0 10px; }
   .tabs-crew.many .tab-full { display: none; }
@@ -877,24 +889,12 @@ html:has(.testcopy-banner) .modal {
   .tabs-inner:has(.tabs-fto) .tab > svg { display: none; }
   .tabs-inner:has(.tabs-fto) .tab { padding: 0 9px; }
   .tab.on::after { left: 9px; right: 9px; }
-  /* Supervisors and admins have too many tabs for one phone row (half were hidden off to the
-     side): two rows, no icons. Row 1 = crew (Rig, Log, EOM) + admin; row 2 = supervisor tabs. */
-  .tabs-inner:has(.tabs-staff:not(.tabs-fto)) {
-    flex-wrap: wrap; padding-right: 14px; -webkit-mask-image: none; mask-image: none;
-  }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab > svg { display: none; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab { padding: 0 8px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab.on::after { left: 8px; right: 8px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab-crew { padding: 0 10px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-crew .tab-full { display: none; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-crew .tab-short { display: inline; }
-  .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-crew,
-  .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-admin { flex-wrap: nowrap; }
-  .tabs-inner .tabs-admin { order: 1; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) {
-    order: 2; width: 100%; margin-left: -8px; padding-left: 0; flex-wrap: wrap;
-  }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto)::before { display: none; }
   .station-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
   .station-btn { min-height: 84px; font-size: 1.5rem; }
   .card { padding: 16px; }
@@ -904,9 +904,6 @@ html:has(.testcopy-banner) .modal {
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab { padding: 0 6px; font-size: 0.86rem; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab.on::after { left: 6px; right: 6px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab-crew { padding: 0 8px; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) { margin-left: -4px; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) .tab { padding-inline: 4px; }
-  .tabs-inner .tabs-admin { margin-left: 4px; padding-left: 8px; }
 }
 @media (max-width: 600px) {
   .history-row summary { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
@@ -1030,7 +1027,7 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 
 @media print {
   @page { size: letter portrait; margin: 0.5in; }
-  .topbar, .tabs, .skip-link, .no-print { display: none !important; }
+  .shell-top, .topbar, .tabs, .skip-link, .no-print { display: none !important; }
   body, .shell, main { background: #fff !important; color: #000 !important; }
   .eom-print { gap: 0 !important; }
   .eom-sheet { border: 0; border-radius: 0; padding: 0; break-after: page; page-break-after: always; color: #000; background: #fff; }
@@ -1115,13 +1112,14 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
     grid-template-columns: 28px minmax(0, 1fr);
   }
   .activity-page .event-list .event > .event-actions {
-    grid-column: 2; justify-self: start;
+    grid-column: 2; justify-self: stretch; width: 100%;
   }
-  .activity-page .event-more { position: relative; }
+  .activity-page .event-more { position: relative; margin-left: auto; }
   .activity-page .event:has(.event-more[open]) { z-index: 12; }
-  /* Keep Delete for good inside the row so it cannot cover the next line or slide off the left edge. */
+  /* Overlay the menu under ⋯ so the button stays put and Reverse stays clear. */
   .activity-page .event-more[open] .event-more-panel {
-    position: static; margin-top: 6px; min-width: 0; width: max-content; max-width: 100%;
+    position: absolute; right: 0; left: auto; top: calc(100% + 4px); bottom: auto;
+    min-width: 160px; width: max-content; max-width: min(220px, calc(100vw - 48px));
   }
   .activity-page .event-group-lines .event { padding-inline: 0; }
 }

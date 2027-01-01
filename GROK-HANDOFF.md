@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, layout follow-up, branch `grok/layout-fixes`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8**
+- What changed and why: The orange test banner and the app header now stick together, so the banner no longer covers the name or icons while scrolling. The banner does not take clicks meant for the page. On a phone the menu is one sideways row with a fade at the edge, so the header stays short and every tab can still be reached. The Activity more button stays put when opened, and Delete for good sits under it without covering Reverse.
+- Files: `src/components/AppShell.jsx`, `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 456 passed. `npm run build` passed. Layout fixture: phone header 101px (was 149px on the fixture; the signed-in preview had been about 195px). Banner stacks above the header after scroll. 800 / 950 / 1280 still show every tab.
+- Not checked: signed-in clicking on the new preview (no demo login here). Live database untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, layout fixes, branch `grok/layout-fixes`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8**
 - What changed and why: EOM stays in the top menu on Log supplies. Tabs wrap so People and Supplies stay reachable from 768px to 1280px. Phone bottle rows stack without splitting words. The phone header is solid and shorter. Bottle station dropdowns stack on a narrow screen. Opened Activity groups keep inner lines readable, and Delete for good stays in its row. Deleted or reversed rows leave the list immediately. `my_profile` is not called without a session token. MOG History follows the URL and shows loading instead of the old list.
 - Files: `src/components/AppShell.jsx`, `src/pages/emt/UsageLog.jsx`, `src/index.css`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/BottleMove.jsx`, `src/pages/supervisor/Review.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/auth/AuthProvider.jsx`, `src/auth/session.js`, `src/lib/activity.js`, `src/lib/hooks.js`, layout and unit tests, `AGENTS.md`, `GROK-HANDOFF.md`.
