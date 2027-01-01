@@ -1066,9 +1066,9 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .activity-page .event-actions { flex-wrap: nowrap; align-items: center; }
 .activity-page .event-more > summary { min-width: 32px; min-height: 32px; padding: 0 6px; }
 .activity-page .event-type { width: 28px; height: 28px; }
-.activity-page .event-main { gap: 1px; }
+.activity-page .event-main { gap: 1px; overflow-wrap: break-word; word-break: normal; }
 .activity-page .row-title { gap: 6px; flex-wrap: wrap; min-width: 0; }
-.activity-page .row-title strong { overflow-wrap: anywhere; }
+.activity-page .row-title strong { overflow-wrap: break-word; word-break: normal; }
 .activity-page .event-meta, .activity-page .event-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-page .btn-sm { min-height: 36px; }
 .event-group > details > summary { display: flex; flex-direction: column; gap: 2px; cursor: pointer; list-style: none; }
@@ -1093,11 +1093,11 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .activity-page .when-full { display: none; }
   .activity-page .when-short { display: inline; }
   .activity-page .event-meta { white-space: normal; overflow: visible; text-overflow: unset; }
-  .activity-page .row-title { flex-wrap: nowrap; }
-  .activity-page .event-group .row-title strong,
+  .activity-page .row-title { flex-wrap: wrap; }
   .activity-page .event-qty { white-space: nowrap; }
-  /* Keep ⋯ out of the title row so admin rows stay the same height as supervisor rows. */
-  .activity-page .event-list .event:has(.event-more) { position: relative; padding-right: 40px; }
+  /* Overlay ⋯ on the meta line so the item name keeps the same width as a supervisor row. */
+  .activity-page .event-list .event:has(.event-more) { position: relative; }
+  .activity-page .event:has(.event-more) .event-meta { padding-right: 36px; }
   .activity-page .event-more { position: absolute; bottom: 8px; right: 6px; z-index: 2; }
   .activity-page .event:has(.event-more[open]) .event-more { z-index: 11; }
 }

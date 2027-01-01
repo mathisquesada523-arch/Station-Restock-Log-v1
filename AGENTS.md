@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Grok, Jan 1, 2027, Activity page cleanup.** Pull request from `grok/activity-cleanup` into `rebuild-v2`. Activity is two tabs (Activity | Counts), type chips, Show reversed, folded 2+ line entries, clearer labels, and compact phone rows. Follow-up: reversed-row Delete for good stays clickable, phone chips wrap, and Print uses the cleaned note. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+**Grok, Jan 1, 2027, Activity page cleanup.** Pull request from `grok/activity-cleanup` into `rebuild-v2`. Activity is two tabs (Activity | Counts), type chips, Show reversed, folded 2+ line entries, clearer labels, and compact phone rows. Follow-up: reversed-row Delete for good stays clickable, phone chips wrap, Print uses the cleaned note, and phone item names no longer break mid-word. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, tab title Stay at Par.** Pull request from `grok/tab-title` into `rebuild-v2`. The browser tab, PWA name, and hidden feedback page title now say Stay at Par instead of Restock. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
@@ -478,7 +478,7 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 
 ## Completed fixes
 
-- Jan 1, 2027: Activity page cleaned up. Two tabs, type chips, Show reversed, 2+ line entries folded, oxygen and MOG labels, search of notes and bottle numbers, admin Delete for good once per entry in a menu. Compact phone layout. Follow-up: reversed-row menu stays clickable, phone chips wrap, Print uses the cleaned note. Front end only. 452 tests, lint and build passed.
+- Jan 1, 2027: Activity page cleaned up. Two tabs, type chips, Show reversed, 2+ line entries folded, oxygen and MOG labels, search of notes and bottle numbers, admin Delete for good once per entry in a menu. Compact phone layout. Follow-up: reversed-row menu stays clickable, phone chips wrap, Print uses the cleaned note, phone item names break only between words. Front end only. 452 tests, lint and build passed.
 
 - Jan 1, 2027: Browser tab title, PWA name and short name, and the hidden feedback page title now say Stay at Par instead of Restock. The admin demo build still sets its own tab title. Front end only. 441 tests, lint and build passed.
 
