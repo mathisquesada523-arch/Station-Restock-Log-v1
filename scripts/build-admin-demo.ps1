@@ -15,5 +15,5 @@ $manifest = Get-Content "$site/manifest.webmanifest" -Raw | ConvertFrom-Json
 $manifest.name = 'Stay at Par Admin Demo'
 $manifest.short_name = 'Par Demo'
 $manifest | ConvertTo-Json -Depth 5 | Set-Content "$site/manifest.webmanifest" -Encoding utf8
-(Get-Content "$site/index.html" -Raw).Replace('<title>Restock</title>', '<title>Stay at Par | Admin Demo</title>') | Set-Content "$site/index.html" -Encoding utf8
+(Get-Content "$site/index.html" -Raw).Replace('<title>Stay at Par</title>', '<title>Stay at Par | Admin Demo</title>') | Set-Content "$site/index.html" -Encoding utf8
 "/*`n  X-Content-Type-Options: nosniff`n  Referrer-Policy: no-referrer`n  X-Frame-Options: DENY`n  X-Robots-Tag: noindex, nofollow`n  Content-Security-Policy: connect-src 'self' https://$ref.supabase.co wss://$ref.supabase.co" | Set-Content "$site/_headers" -Encoding ascii

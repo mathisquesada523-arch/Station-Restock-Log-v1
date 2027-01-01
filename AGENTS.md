@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 1, 2027, tab title Stay at Par.** Pull request from `grok/tab-title` into `rebuild-v2`. The browser tab, PWA name, and hidden feedback page title now say Stay at Par instead of Restock. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+
 **Grok, Jan 1, 2027, bottle move undo and Add bottles size.** Pull request from `grok/bottle-undo-add-size` into `rebuild-v2`. Delete for good on a bottle move already puts the bottle back to the state that move replaced (demo: D0001 marked full at Station 22, moved to 31, delete returns it to Station 22). Marks have no Activity row, so they cannot be deleted for good. Add bottles now takes D/M/E from a typed letter. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Dec 31, 2026 ~10:35 PM ET, LIVE database (owner "Yes, push it live").** The 4 MOG migrations `20261231000100_v2_mog_fill`, `20261231000200_v2_e_bottles_mog`, `20270101000100_v2_e_tank_setup`, `20270101000200_v2_mog_fill_delete` are APPLIED to live (`restock-v2`) on Dec 31, 2026, in that order, and recorded in the live migration history. A backup of live was saved first, outside the repo. Row counts and bottle/item fingerprints were the same before and after. The new screens are NOT live yet: the owner merges the pull requests for `grok/rig-people-vpm-fixes` and then `grok/mog` into `rebuild-v2`. Those two branches both add a note at the top of `GROK-HANDOFF.md`, so the second merge will need that notes file tidied by hand.
@@ -473,6 +475,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Browser tab title, PWA name and short name, and the hidden feedback page title now say Stay at Par instead of Restock. The admin demo build still sets its own tab title. Front end only. 441 tests, lint and build passed.
 
 - Jan 1, 2027: Add bottles takes D, M or E from a typed letter, so D0999 is not rejected while E is selected. Delete for good on a bottle move restores the state that move replaced; marks stay, because they have no Activity entry. Front end only. 441 tests, lint and build passed.
 

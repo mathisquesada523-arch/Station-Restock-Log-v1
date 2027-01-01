@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, tab title Stay at Par, branch `grok/tab-title`**
+- What changed and why: The browser tab and the install name still said Restock. They now say Stay at Par, matching the name already on the sign-in page and top bar. The app has no per-page titles, so none were added. The hidden feedback page title was updated the same way. The admin demo build still rewrites the tab title to Stay at Par | Admin Demo.
+- Files: `index.html`, `public/manifest.webmanifest`, `public/feedback-form.html`, `scripts/build-admin-demo.ps1`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 441 passed. `npm run build` passed. Local preview: `/` title Stay at Par, feedback page title Stay at Par feedback, manifest name and short_name Stay at Par. Sign-in page heading unchanged.
+- Not checked: signed-in clicking (no demo login here). Live, demo and Docker databases untouched. Netlify and Supabase settings untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, bottle move undo and Add bottles size, branch `grok/bottle-undo-add-size`**
 - What changed and why: Demo test of Delete for good on an oxygen move. D0001 was not seen, marked full at Station 22, then moved to Station 31. Deleting the move put it back to full at Station 22 and left the mark. That is the right restore: the move replaced "full at Station 22", so that is the state to return to. Marks have no batch and do not write Activity lines, so they cannot be deleted for good from Activity. Add bottles opened on size E, and typing D0999 saved as "Not added" until the size was switched to D. The dialog now takes D, M or E from a typed letter, still uses the chosen size for bare digits, and still stores E as E plus 4 digits.
 - Files: `src/lib/bottles.js`, `src/pages/supervisor/OxygenBottles.jsx`, `tests/unit/bottles.test.js`, `tests/db/admin-delete.test.js`, `tests/db/e-bottles.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
