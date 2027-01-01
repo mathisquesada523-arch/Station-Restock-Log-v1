@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Dec 31, 2026 ~10:30 PM ET, owner yes: ADMIN DEMO PUBLISHED from a local combine of rebuild-v2 568b00d + grok/rig-people-vpm-fixes (bab6a97) + grok/mog (15ae2ec). Netlify deploy 6b371adf9a18a69e836529a5. Applied to the DEMO database (zcvemhmzupaizenvkmlm) only: migrations 20261231000100_v2_mog_fill, 20261231000200_v2_e_bottles_mog, 20270101000100_v2_e_tank_setup, 20270101000200_v2_mog_fill_delete, plus the reset script update above. Also applied on the owner's Docker TEST COPY. LIVE (restock-v2) untouched: none of these migrations are on live. Before merging grok/mog into rebuild-v2, apply the 4 migrations to live in order, with the owner's yes. Lint clean, 438 tests passed on the combined code on the owner's PC.**
+- What changed and why: Record of the owner's demo publish. The keep-setup reset now deletes `oxygen_bottle_fills` before bottle moves, so Reset Demo still works after a MOG fill. That reset change was already applied to the demo database with the owner's yes.
+- Files: `scripts/admin-demo-reset-keep-setup.sql`, `scripts/admin-demo-reset-test.sql`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 435 passed on this branch.
+- Not checked: running the demo reset script here. Live untouched.
+- Database change needed: none in this commit. The 4 MOG migrations are already on the demo and Docker TEST COPY, not on live.
+- Next step: owner decides whether to apply the 4 migrations to live, in order, before any merge of `grok/mog`.
+
 **[Grok] Jan 1, 2027, delete a MOG fill, branch `grok/mog`, no pull request**
 - What changed and why: Activity Delete for good failed on a MOG refill because the fill row still pointed at the batch. The new migration recreates `admin_delete_entry` and removes those fill rows first. Reverse does not delete the batch, so undo did not need the same change. Load more with an empty search and fewer than a page of fills was already fixed in `d7a06ae`; the unit test still covers 7 fills.
 - Files: `supabase/migrations/20270101000200_v2_mog_fill_delete.sql`, `tests/db/mog-delete.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.

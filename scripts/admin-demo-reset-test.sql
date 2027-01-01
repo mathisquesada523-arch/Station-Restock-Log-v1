@@ -55,13 +55,14 @@ select pg_temp.rig(pg_temp.v(6),pg_temp.u(9));
 select _bottle_set(id,'truck',null,null,'crew') from oxygen_bottles where number in ('D0001','D0050');
 select _bottle_set(id,'full',(select id from stn where n=2),null,'move') from oxygen_bottles where number='D0002';
 select _bottle_set(id,'vendor',null,null,'vendor_out') from oxygen_bottles where number='D0003';
+select mog_fill('D0002',(select id from stn where n=1),200,2000,null) is not null;
 select pg_temp.save(pg_temp.v(9),'Damage','{"description":"x","location":"Front"}');
 update vpm_profiles set info=info||'{"ticket":"In Progress","status":"Away for repairs","awaySince":"2026-12-23T00:00:00Z","target":99999}' where vehicle in (pg_temp.v(6),pg_temp.v(9));
 insert into batches(organization_id,type,location_id,actor_user_id) select o.id,'walkthrough',(select id from stn where n=1),(select person from demo_private.invites limit 1) from organizations o;
 insert into stock_events(organization_id,batch_id,location_id,item_id,event_type,quantity,actor_user_id)
  select b.organization_id,b.id,b.location_id,(select id from items where active limit 1),'count',4,b.actor_user_id from batches b limit 1;
 \echo '-- before: events, moves, vehicle events, changes (all above 0); setup now differs in N rows'
-select (select count(*) from stock_events),(select count(*) from oxygen_bottle_moves),(select count(*) from vpm_events),(select count(*) from config_changes);
+select (select count(*) from stock_events),(select count(*) from oxygen_bottle_moves),(select count(*) from oxygen_bottle_fills),(select count(*) from vpm_events),(select count(*) from config_changes);
 select count(*) from (select * from pg_temp.snap() except select * from kept) x;
 
 -- Who may reset
@@ -76,7 +77,7 @@ reset role;
 \echo '-- after: setup rows that differ (must be none)'
 select k.t,k.h was,s.h now from kept k full join pg_temp.snap() s using(t) where k.h is distinct from s.h;
 \echo '-- after: rows left in each test table (all 0)'
-select (select count(*) from stock_events),(select count(*) from batches),(select count(*) from needs),(select count(*) from set_asides),(select count(*) from fto_reports),(select count(*) from rig_checks),(select count(*) from eom_checks),(select count(*) from eom_dates),(select count(*) from vpm_events),(select count(*) from oxygen_bottle_moves),(select count(*) from config_changes);
+select (select count(*) from stock_events),(select count(*) from batches),(select count(*) from needs),(select count(*) from set_asides),(select count(*) from fto_reports),(select count(*) from rig_checks),(select count(*) from eom_checks),(select count(*) from eom_dates),(select count(*) from vpm_events),(select count(*) from oxygen_bottle_moves),(select count(*) from oxygen_bottle_fills),(select count(*) from config_changes);
 -- A second round starts from what was kept.
 select pg_temp.rig(pg_temp.v(7),pg_temp.u(3));
 set local role authenticated; select admin_demo_reset('RESET',1); reset role;
