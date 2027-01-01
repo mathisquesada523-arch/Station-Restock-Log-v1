@@ -18,4 +18,8 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    files: ['tests/layout/**/*.mjs', 'tests/unit/activity-layout.test.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
 ])

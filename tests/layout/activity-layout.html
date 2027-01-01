@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/src/index.css">
+  <style>
+    body { margin: 0; }
+    .wrap { padding: 10px; }
+  </style>
+</head>
+<body>
+  <div class="activity-page wrap">
+    <ul class="plain-list event-list" id="counts-admin">
+      <li class="event" data-row="count-admin">
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Station 31</strong></div>
+          <div class="muted small event-meta">Fri, Jan 1, 11:23 AM · Example Supervisor · 12 items</div>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-sm">Undo count</button>
+          <details class="event-more">
+            <summary class="btn btn-sm btn-ghost" aria-label="More actions">⋯</summary>
+            <div class="event-more-panel"><button type="button" class="btn btn-sm" id="count-delete">Delete count for good</button></div>
+          </details>
+        </div>
+      </li>
+    </ul>
+    <ul class="plain-list event-list" id="counts-supervisor">
+      <li class="event" data-row="count-supervisor">
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Station 31</strong></div>
+          <div class="muted small event-meta">Fri, Jan 1, 11:23 AM · Example Supervisor · 12 items</div>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-sm">Undo count</button>
+        </div>
+      </li>
+    </ul>
+    <ul class="plain-list event-list" id="activity-admin">
+      <li class="event" data-row="activity-admin">
+        <span class="event-type usage"></span>
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Nitrile gloves, large</strong><span class="event-qty">× 4</span><span class="badge">Crew used</span></div>
+          <div class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</div>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-sm">Reverse</button>
+          <details class="event-more"><summary class="btn btn-sm btn-ghost">⋯</summary></details>
+        </div>
+      </li>
+      <li class="event event-group" data-row="activity-admin-group">
+        <span class="event-type transfer"></span>
+        <details class="event-main">
+          <summary>
+            <span class="row-title"><strong class="row-name">Restock: 2 lines</strong><span class="event-qty">5 units</span></span>
+            <span class="muted small event-meta">Freehold → Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</span>
+          </summary>
+        </details>
+        <div class="event-actions">
+          <button type="button" class="btn btn-sm">Reverse</button>
+          <details class="event-more"><summary class="btn btn-sm btn-ghost">⋯</summary></details>
+        </div>
+      </li>
+      <li class="event event-group voided" data-row="activity-admin-reversed">
+        <span class="event-type usage"></span>
+        <details class="event-main">
+          <summary>
+            <span class="row-title"><strong class="row-name">Crew used: 3 lines</strong><span class="event-qty">5 units</span><span class="badge">Reversed</span></span>
+            <span class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</span>
+          </summary>
+        </details>
+        <div class="event-actions">
+          <details class="event-more" id="reversed-menu">
+            <summary class="btn btn-sm btn-ghost" aria-label="More actions">⋯</summary>
+            <div class="event-more-panel"><button type="button" class="btn btn-sm" id="reversed-delete">Delete for good</button></div>
+          </details>
+        </div>
+      </li>
+      <li class="event" data-row="activity-admin-next">
+        <span class="event-type usage"></span>
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Gauze pads 4x4</strong><span class="event-qty">× 2</span></div>
+          <div class="muted small event-meta">Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</div>
+        </div>
+        <div class="event-actions"><button type="button" class="btn btn-sm">Reverse</button></div>
+      </li>
+    </ul>
+    <ul class="plain-list event-list" id="activity-supervisor">
+      <li class="event" data-row="activity-supervisor">
+        <span class="event-type usage"></span>
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Nitrile gloves, large</strong><span class="event-qty">× 4</span><span class="badge">Crew used</span></div>
+          <div class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</div>
+        </div>
+        <div class="event-actions"><button type="button" class="btn btn-sm">Reverse</button></div>
+      </li>
+      <li class="event event-group" data-row="activity-supervisor-group">
+        <span class="event-type transfer"></span>
+        <details class="event-main">
+          <summary>
+            <span class="row-title"><strong class="row-name">Restock: 2 lines</strong><span class="event-qty">5 units</span></span>
+            <span class="muted small event-meta">Freehold → Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</span>
+          </summary>
+        </details>
+        <div class="event-actions"><button type="button" class="btn btn-sm">Reverse</button></div>
+      </li>
+      <li class="event voided" data-row="activity-supervisor-reversed">
+        <span class="event-type usage"></span>
+        <div class="event-main">
+          <div class="row-title"><strong class="row-name">Adult BVM</strong><span class="event-qty">× 1</span><span class="badge">Reversed</span></div>
+          <div class="muted small event-meta">Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</body>
+</html>

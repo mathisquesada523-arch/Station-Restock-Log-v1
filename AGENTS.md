@@ -4,7 +4,9 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Grok, Jan 1, 2027, Activity page cleanup.** Pull request from `grok/activity-cleanup` into `rebuild-v2`. Activity is two tabs (Activity | Counts), type chips, Show reversed, folded 2+ line entries, clearer labels, and compact phone rows. Follow-up: reversed-row Delete for good stays clickable, phone chips wrap, Print uses the cleaned note, and phone item names no longer break mid-word. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+**Grok, Jan 1, 2027, Counts row layout.** Pull request from `grok/counts-layout` into `rebuild-v2`. Counts rows no longer squeeze the station name into the icon column. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+
+**Grok, Jan 1, 2027, Activity page cleanup.** Merged in PR #6. Activity is two tabs, type chips, Show reversed, folded entries, and compact phone rows.
 
 **Grok, Jan 1, 2027, tab title Stay at Par.** Pull request from `grok/tab-title` into `rebuild-v2`. The browser tab, PWA name, and hidden feedback page title now say Stay at Par instead of Restock. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
@@ -477,6 +479,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Counts rows show the full station name on the left, with Undo count and ⋯ on the right. The 3-column Activity grid had put icon-less Counts text in the 28px icon column. Front end only. 454 tests, lint and build passed. The layout test finds Chrome on Windows and skips if no browser is installed.
 
 - Jan 1, 2027: Activity page cleaned up. Two tabs, type chips, Show reversed, 2+ line entries folded, oxygen and MOG labels, search of notes and bottle numbers, admin Delete for good once per entry in a menu. Compact phone layout. Follow-up: reversed-row menu stays clickable, phone chips wrap, Print uses the cleaned note, phone item names break only between words. Front end only. 452 tests, lint and build passed.
 
