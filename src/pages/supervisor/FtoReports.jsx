@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync, useItemUnits } from '../../lib/hooks.js';
 import { formatDateTime } from '../../lib/time.js';
 import { coverage, reportRows, stockLookup } from '../../lib/ftoReport.js';
+import { qtyLabel } from '../../lib/units.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, RefreshButton } from '../../components/ui.jsx';
 
 // Supervisors: on-hand counts and notes FTOs sent from stations. Accept saves the lines as a
@@ -20,6 +21,7 @@ export default function FtoReports() {
     `fto-reports-stock-${openIds.join(',')}-${list.updatedAt}`,
   );
   const lookup = view === 'open' ? stockLookup(stock.data) : null;
+  const units = useItemUnits(query);
   const stale = useAsync(() => view === 'open' ? rpc('stale_report_ids') : [], `stale-${view}-${list.updatedAt}`);
   const [rejected, setRejected] = useState([]);
   const [pending, setPending] = useState(null);
@@ -107,8 +109,8 @@ export default function FtoReports() {
                   <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => (
                     <tr key={l.item_id} className={l.off ? 'row-warn' : undefined}>
                       <td>{l.item_name}{l.off && <> <Badge kind="warn">check</Badge></>}</td>
-                      <td className="num">{l.count != null ? l.count.toLocaleString() : '–'}{l.empty != null && <span className="muted">{l.count != null ? ' full · ' : ' '}{l.empty} empty</span>}</td>
-                      {lookup && <><td className="num muted">{l.now ?? '–'}</td><td className="num muted">{l.par ?? '–'}</td></>}
+                      <td className="num">{l.count != null ? qtyLabel(l.count, units[l.item_id]) : '–'}{l.empty != null && <span className="muted">{l.count != null ? ' full · ' : ' '}{l.empty} empty</span>}</td>
+                      {lookup && <><td className="num muted">{l.now != null ? qtyLabel(l.now, units[l.item_id]) : '–'}</td><td className="num muted">{l.par != null ? qtyLabel(l.par, units[l.item_id]) : '–'}</td></>}
                     </tr>
                   ))}</tbody>
                 </table>

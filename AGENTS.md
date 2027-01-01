@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 1, 2027, station box units and piece logging.** Pull request from `grok/station-box-units` into `rebuild-v2`. Staff screens show box/roll next to quantities. Freehold calculators and invoice paste land in the supply's counted unit. PAR Use boxes is Freehold only. Option B: new migration `20270101000300_v2_pack_pieces.sql` (NOT APPLIED) stores packed bulk stock as whole pieces so crews can log singles. Items without pack fields behave as today. Do not merge until the owner tests the preview. Apply the migration to the demo first, live only after the owner's yes.
+
 **Grok, Jan 1, 2027, blank count printout and print audit.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/9 from `grok/blank-count-print` into `rebuild-v2`. Station print now has a fourth report, Blank for count: every supply at the station, grouped like the count page, with PAR and an empty count line, blank Date / Counted by / Time fields, and a Notes box. The sheet is two columns so about 140 supplies fit on 2 US Letter pages. Within each category the left column is the first half of the list and the right column is the second half, so a counter can read straight down. Pack size is not on that sheet. The same compact print style was applied to the Supplies catalog and the rig full checklist. Other printouts were already clean and were left as they were. `rebuild-v2` was merged into this branch after PR #8 landed, keeping both the layout fixes and the printouts. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, layout fixes.** Merged in PR #8. EOM stays on Log supplies, menu items wrap, phone bottle and Activity rows stay readable, the phone header is solid and shorter, bottle dropdowns stack, deleted rows leave immediately, `my_profile` is not called without a session, and MOG History follows the URL. Follow-up: the signed-in name no longer covers the avatar at 800px.
@@ -483,6 +485,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Station box units and Option B piece logging on `grok/station-box-units`. Staff quantities show box/roll. Freehold calculators and invoice paste land in the counted unit. Packed bulk items can store pieces after pack fields are filled. Migration `20270101000300_v2_pack_pieces.sql` is NOT APPLIED. 471 tests, lint and build passed.
 
 - Jan 1, 2027: Station print has a Blank for count sheet. It lists every supply at the station in count-page category order, shows PAR, leaves a line to write the count, and ends with a Notes box. Header fields Date, Counted by and Time are blank. Front end only. After merging the layout fixes, 458 tests, lint and build passed.
 

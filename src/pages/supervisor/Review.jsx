@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightLeft, MinusCircle, MoreHorizontal, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useSort } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import {
   ACTIVITY_PAGE_SIZE, activityLabel, clearActivityHiddenState, countsCapHit,
@@ -13,6 +13,8 @@ import {
 import { ROLE_LABELS, useAuth } from '../../auth/context.js';
 import { formatDateTime, formatDateTimeShort } from '../../lib/time.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
+import { qtyLabel, qtyTimes } from '../../lib/units.js';
+import { packSize, stockLabel } from '../../lib/pack.js';
 import { askText } from '../../lib/ask.js';
 
 const EVENT_SORT = {
@@ -44,8 +46,8 @@ async function loadEvents() {
   const events = await recentEntries((batch, offset, size) => query((sb) => {
     let q = sb
       .from('stock_events')
-      .select(`id, batch_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
-        item:items(name),
+      .select(`id, batch_id, item_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
+        item:items(name, unit),
         location:locations!stock_events_location_id_fkey(name),
         from_location:locations!stock_events_from_location_id_fkey(name),
         actor:app_users!stock_events_actor_user_id_fkey(display_name, badge)`)
@@ -119,7 +121,7 @@ async function loadOpenBatchLines(entry) {
   if (!entry.batch_id) return [entry];
   const lines = await query((sb) => sb
     .from('stock_events')
-    .select('id, quantity, item:items(name)')
+    .select('id, quantity, item:items(name, unit)')
     .eq('batch_id', entry.batch_id)
     .eq('is_void', false)
     .eq('event_type', entry.event_type));
@@ -151,6 +153,7 @@ function actorText(e) {
 }
 
 function Activity({ can, role }) {
+  const packs = useItemPacks(query);
   const [tab, setTab] = useState('activity');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -200,7 +203,7 @@ function Activity({ can, role }) {
       }
       setMessage((targets.length > 1
         ? `All ${done} lines reversed. Their stock changes were taken back.`
-        : `Entry reversed: ${voiding.item?.name} × ${voiding.quantity}. The stock adjustment was reversed.`)
+        : `Entry reversed: ${voiding.item?.name} ${qtyTimes(voiding.quantity, voiding.item?.unit)}. The stock adjustment was reversed.`)
         + (restored ? ' Bottle locations restored: ' + restored + '.' : '')
         + (kept ? ' Later bottle moves kept: ' + kept + '.' : ''));
       setVoiding(null);
@@ -266,7 +269,9 @@ function Activity({ can, role }) {
         <div className="event-main">
           <div className="row-title">
             <strong>{e.item?.name}</strong>
-            <span className="event-qty">× {e.quantity}</span>
+            <span className="event-qty">{e.event_type === 'usage' && packSize(packs[e.item_id] || e.item)
+              ? `× ${e.quantity} pieces`
+              : `× ${stockLabel(e.quantity, packs[e.item_id] || e.item || { unit: e.item?.unit })}`}</span>
             <Badge>{activityLabel(e)}</Badge>
             {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
             {e.void && <Badge>Reversed</Badge>}
@@ -319,7 +324,7 @@ function Activity({ can, role }) {
           note: ['Past ' + DAYS + ' days', showReversed ? 'Including reversed' : '', search.trim()].filter(Boolean).join(' · '),
           columns: ['When', 'Activity', 'Station', 'Supply', 'Qty', 'By', 'Notes'],
           rows: rows.map((e) => [formatDateTime(e.occurred_at), activityLabel(e),
-            [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, e.quantity,
+            [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, qtyLabel(e.quantity, e.item?.unit),
             [e.actor?.display_name, e.actor?.badge].filter(Boolean).join(' · '),
             [e.flagged && (e.flag_reason || 'Flagged'), printNote(e), e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
         }]} />}
@@ -394,7 +399,7 @@ function Activity({ can, role }) {
         {voiding && (
           <div className="stack">
             <p>
-              <strong>{voiding.item?.name} × {voiding.quantity}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
+              <strong>{voiding.item?.name} {qtyTimes(voiding.quantity, voiding.item?.unit)}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
               Reversing puts stock back and keeps a reversed record in Activity. Turn on Show reversed to see it.
             </p>
             {batchLines?.length > 1 && (

@@ -49,7 +49,7 @@ export default function MyStock() {
         </InfoList>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
-      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} showHistory={staff} showPackNotes={staff} />}
+      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} showHistory={staff} showPackNotes={staff} showUnits={staff} />}
     </div>
   );
 }

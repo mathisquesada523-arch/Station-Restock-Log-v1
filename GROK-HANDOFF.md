@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, station box units and piece logging, branch `grok/station-box-units`**
+- What changed and why: Staff screens show the counted unit next to quantities. Freehold Use boxes, Receive Boxes, and invoice paste land in that unit. Station PARs are typed in boxes/rolls; Use boxes stays on Freehold. Option B stores packed bulk stock as whole pieces so crews can log singles and station screens can show "1 box + 40". Pack fields stay off crew screens. Items with empty pack fields behave as today.
+- Files: unit display and calculators, `src/lib/pack.js`, Supplies pack fields, crew piece/box toggle, `supabase/migrations/20270101000300_v2_pack_pieces.sql`, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 471 passed. `npm run build` passed. Fixture screenshots at 390 and 1280. PGlite applied every migration including the new one.
+- Not checked: signed-in clicking on a preview (no demo login). Docker was not available. Live database untouched. Migration not applied to demo or live.
+- Database change needed: `supabase/migrations/20270101000300_v2_pack_pieces.sql`, NOT APPLIED.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, blank count printout and print audit, branch `grok/blank-count-print`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/9**
 - What changed and why: Station print had Latest counts, Below PAR, and Restock needed. Crews who count on paper had no blank sheet. Blank for count lists every supply at the station, grouped like the count page, with PAR and an empty count line. Date, Counted by and Time are blank fill-in fields. Pack size is left off. The sheet prints in two columns so 76 and 140 supplies both fit on 2 US Letter pages, with Notes on the last page. Within each category the left column is the first half of the list and the right column is the second half, so a counter can read straight down. A 5-line Notes box pushed the 140-supply sheet to 3 pages, so the Notes box stayed at 3 lines. After that, every other printout was checked. Supplies catalog and the rig full checklist were loose, so they now use the same compact print style. Latest counts, Below PAR, Restock needed, People, PAR, Needs, Oxygen, Activity, Counts, VPM, rig shift summary, and EOM were already clean and were left as they were. FTO reports and the FTO station report have no print view.
 - Files: `src/lib/countPrint.js`, `src/components/PrintReport.jsx`, `src/components/print.css`, `tests/unit/countPrint.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.

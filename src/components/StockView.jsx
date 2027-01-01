@@ -4,7 +4,8 @@ import { matchesSearch, supplyGroups } from '../lib/usage.js';
 import { formatAgo, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
 import { query } from '../lib/supabase.js';
-import { useItemUnits, useSort } from '../lib/hooks.js';
+import { useItemPacks, useItemUnits, useSort } from '../lib/hooks.js';
+import { stockLabel } from '../lib/pack.js';
 import { naturalByGroup, sortRows } from '../lib/sort.js';
 
 const STOCK_SORT = {
@@ -18,8 +19,10 @@ const STOCK_SORT = {
 
 // Read-only stock table for one location (rows from stock_levels()).
 // EMTs/FTOs (showPackNotes false) see only "Counted in …" under names, not box notes.
-export default function StockView({ rows, showHistory = true, showPackNotes = true }) {
+export default function StockView({ rows, showHistory = true, showPackNotes = true, showUnits = showPackNotes }) {
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const itemOf = (id) => packs[id] || { unit: units[id] };
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const { sort, onSort } = useSort();
@@ -72,11 +75,11 @@ export default function StockView({ rows, showHistory = true, showPackNotes = tr
                           {showPackNotes && r.pack_note && <div className="muted small">{r.pack_note}</div>}
                           {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
                         </td>
-                        <td className="num strong">{import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : r.on_hand}</td>
-                        <td className="num">{r.par_set ? r.par : <span className="muted" title="PAR not set">—</span>}</td>
-                        <td className="num">{import.meta.env.MODE === 'demo' && !r.last_count_at ? '—' : r.par_set && r.shortfall > 0 ? <span className="short-num">{r.shortfall}</span> : <span className="muted">0</span>}</td>
+                        <td className="num strong">{import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : (showUnits ? stockLabel(r.on_hand, itemOf(r.item_id)) : r.on_hand)}</td>
+                        <td className="num">{r.par_set ? (showUnits ? stockLabel(r.par, itemOf(r.item_id)) : r.par) : <span className="muted" title="PAR not set">—</span>}</td>
+                        <td className="num">{import.meta.env.MODE === 'demo' && !r.last_count_at ? '—' : r.par_set && r.shortfall > 0 ? <span className="short-num">{showUnits ? stockLabel(r.shortfall, itemOf(r.item_id)) : r.shortfall}</span> : <span className="muted">0</span>}</td>
                         {showHistory && <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>}
-                        {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
+                        {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{showUnits ? stockLabel(r.last_restock_qty, itemOf(r.item_id)) : r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
                       </tr>
                     ))}
                   </tbody>

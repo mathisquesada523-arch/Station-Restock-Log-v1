@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useItemUnits } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits } from '../../lib/hooks.js';
+import { boxesFromPieces, packSize, stockLabel } from '../../lib/pack.js';
 import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
@@ -13,6 +14,7 @@ import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { CategoryList, CategorySection, Loading, Modal, Notice, PageHeader, Stepper, UnitNote, NoteToggle, EmptyState } from '../../components/ui.jsx';
+import { countedAsEach, qtyLabel, unitPlural } from '../../lib/units.js';
 
 // A station count: every item opens at its live on-hand (last count, minus crew use, plus
 // restocks). Change only what you counted and Save: only changed (or confirmed) items are
@@ -42,6 +44,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
   const navigate = useNavigate();
 
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
   const rows = useMemo(() => naturalByGroup(prefill.rows, (r) => r.category, (r) => r.item_name), [prefill.rows]);
   const isHub = rows[0]?.location_type === 'hub';
   // Oxygen tanks here (none at the hub or Station 32): fulls are counted like any item, empties get their own box.
@@ -109,7 +112,12 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
     try {
       const r = await rpc('save_checked_count', {
         p_location_id: id, p_report: false, p_versions: versions,
-        p_lines: lines, p_empties: emptyFixes,
+        p_lines: lines.map((line) => {
+          const item = packs[line.item_id];
+          if (!packSize(item) || line.count == null) return line;
+          const split = boxesFromPieces(line.count, item);
+          return { ...line, count: split.boxes, loose: split.loose };
+        }), p_empties: emptyFixes,
         p_client_submission_id: sid, p_note: note.trim() || null,
       });
       if (r.status === 'conflict') {
@@ -218,7 +226,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                     <span>{r.item_name}</span>
                     {!tank && <UnitNote unit={units[r.item_id]} />}
                     <span className="muted small">
-                      {import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${r.on_hand}`}{r.par_set ? ` · PAR ${r.par}` : ' · PAR not set'}
+                      {import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : tank ? `${r.on_hand} full · ${tank.empties} empty` : `On hand ${stockLabel(r.on_hand, packs[r.item_id] || { unit: units[r.item_id] })}`}{r.par_set ? ` · PAR ${stockLabel(r.par, packs[r.item_id] || { unit: units[r.item_id] })}` : ' · PAR not set'}
                       {e.prev != null && e.count !== e.prev && ' · changed'}
                       {same && e.confirm && ' · counted, same'}
                     </span>
@@ -238,7 +246,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                     ) : (
                       <div className="aside-row">
                         <span className="small">Set aside</span>
-                        <Stepper size="md" value={e.aside} min={1} max={e.count} label={`set aside ${r.item_name}`}
+                        <Stepper size="md" value={e.aside} min={1} max={e.count} unit={units[r.item_id]} label={`set aside ${r.item_name}`}
                           onChange={(v) => edit(r.item_id, { aside: v })} />
                         <span className={e.aside > e.count ? 'small error-text' : 'muted small'}>
                           {e.aside > e.count ? 'More than you counted' : `Shelf keeps ${e.count - e.aside}`}
@@ -259,8 +267,8 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                           setLooseDraft(e.loose == null ? '' : String(e.loose));
                           setLooseItem(r);
                         }} aria-label={`Add loose items for ${r.item_name}`}>{e.loose == null ? 'Add loose items' : 'Edit loose items'}</button>
-                        {e.boxed != null && <span className="muted small">{e.boxed} boxed</span>}
-                        {e.loose != null && <span className="muted small">{e.loose} loose</span>}
+                        {e.boxed != null && <span className="muted small">{qtyLabel(e.boxed, units[r.item_id])} boxed</span>}
+                        {e.loose != null && <span className="muted small">{qtyLabel(e.loose, units[r.item_id])} loose</span>}
                       </div>
                     )}
                   </div>
@@ -274,7 +282,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                           onChange={(v) => edit(r.item_id, { empty: v })} /></div>
                     </div>
                   ) : (
-                    <Stepper allowBlank value={val} label={`count for ${r.item_name}`}
+                    <Stepper allowBlank value={val} unit={units[r.item_id]} label={`count for ${r.item_name}`}
                       onChange={(v) => edit(r.item_id, { count: v, confirm: undefined, boxed: undefined, loose: undefined })} />
                   )}
                 </li>
@@ -313,11 +321,11 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
       </div>
 
       {boxItem && (
-        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note} unit={units[boxItem.item_id]}
-          max={MAX_COUNT - (entries[boxItem.item_id]?.loose ?? 0)}
+        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note} unit={units[boxItem.item_id] || 'each'}
+          max={MAX_COUNT}
           onClose={() => setBoxItem(null)}
           onApply={(count) => {
-            edit(boxItem.item_id, { boxed: count, count: count + (entries[boxItem.item_id]?.loose ?? 0) });
+            edit(boxItem.item_id, { boxed: count, loose: undefined, count });
             setBoxItem(null);
           }} />
       )}
@@ -327,7 +335,8 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
         const loose = /^\d+$/.test(looseDraft) ? Number(looseDraft) : NaN;
         const total = base + loose;
         const valid = Number.isSafeInteger(total) && total <= MAX_COUNT;
-        return <Modal open title={`${looseItem.item_name}: loose items`} onClose={() => setLooseItem(null)}
+        const looseUnit = units[looseItem.item_id];
+        return <Modal open title={`${looseItem.item_name}: loose ${countedAsEach(looseUnit) ? 'items' : unitPlural(looseUnit)}`} onClose={() => setLooseItem(null)}
           actions={<>
             <button type="button" className="btn" onClick={() => setLooseItem(null)}>Cancel</button>
             <button type="button" className="btn btn-primary" disabled={!valid} onClick={() => {
@@ -335,10 +344,10 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
               setLooseItem(null);
             }}>Use loose count</button>
           </>}>
-          <label className="field"><span>Loose individual items</span>
+          <label className="field"><span>{countedAsEach(looseUnit) ? 'Loose individual items' : `Loose ${unitPlural(looseUnit)}`}</span>
             <input inputMode="numeric" value={looseDraft} onChange={(event) => setLooseDraft(event.target.value)} />
           </label>
-          <p aria-live="polite">{valid ? `Count total: ${total.toLocaleString()}` : `Enter a whole number from 0 to ${(MAX_COUNT - base).toLocaleString()}.`}</p>
+          <p aria-live="polite">{valid ? `Count total: ${qtyLabel(total, looseUnit)}` : `Enter a whole number from 0 to ${(MAX_COUNT - base).toLocaleString()}.`}</p>
         </Modal>;
       })()}
 

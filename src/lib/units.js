@@ -23,3 +23,29 @@ export function countedIn(unit) {
   const u = (unit || 'each').trim().toLowerCase();
   return u === 'each' ? null : `Counted in ${unitPlural(u)}`;
 }
+
+export function countedAsEach(unit) {
+  return !unit || String(unit).trim().toLowerCase() === 'each';
+}
+
+// "3" for each, "1 box", "2 rolls". Empty or missing numbers stay as they are.
+export function qtyLabel(n, unit) {
+  if (n === null || n === undefined || n === '') return n;
+  const word = unitWord(unit, Number(n));
+  return word ? `${n} ${word}` : String(n);
+}
+
+// Activity-style: "× 1" or "× 1 box".
+export function qtyTimes(n, unit) {
+  return `× ${qtyLabel(n, unit)}`;
+}
+
+const BULK_NAME = /glove|gauze|bandaid|band-aid|biohazard|lancet|alcohol pad|alcohol prep/i;
+const BULK_NOTE = /\b(case|box|roll|pack)\s+of\s+\d+/i;
+
+// Bulk supplies still counted as each, so an admin can switch them to box or roll.
+export function bulkCountedAsEach(item) {
+  if (!countedAsEach(item?.unit)) return false;
+  if (BULK_NAME.test(item?.name || '')) return true;
+  return BULK_NOTE.test(item?.pack_note || '');
+}

@@ -11,6 +11,8 @@ import SupplyPages from '../../components/SupplyPages.jsx';
 import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { askConfirm } from '../../lib/ask.js';
+import { countedAsEach, qtyLabel, unitWord } from '../../lib/units.js';
+import { boxesFromPieces, packSize, stockLabel } from '../../lib/pack.js';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
 // Named PAR templates: create from scratch (type down the item list) or from a station,
@@ -19,8 +21,11 @@ import { askConfirm } from '../../lib/ask.js';
 // 0 = this station does not keep the item.
 // Empty cylinders are a pickup record, not a stock target.
 const loadItems = () => query(sb => sb.from('items')
-  .select('id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
-  .is('empty_of', null).order('sort_order').order('name'));
+  .select('id, name, category, pack_note, unit, units_per_box, pieces_per_unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
+  .is('empty_of', null).order('sort_order').order('name'))
+  .catch(() => query(sb => sb.from('items')
+    .select('id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
+    .is('empty_of', null).order('sort_order').order('name')));
 
 async function loadBase() {
   const [locations, categories, items, links] = await Promise.all([
@@ -97,7 +102,12 @@ export default function Par() {
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
   const grouped = supplyGroups(shown);
-  const { lines, invalid } = editing ? parChanges(saved, editing) : { lines: [], invalid: [] };
+  const savedBoxes = useMemo(() => Object.fromEntries(Object.entries(saved).map(([id, par]) => {
+    const item = items.find((i) => i.id === id);
+    const pack = packSize(item);
+    return [id, pack ? boxesFromPieces(par, item).boxes : par];
+  })), [saved, items]);
+  const { lines, invalid } = editing ? parChanges(savedBoxes, editing) : { lines: [], invalid: [] };
 
   const linkChange = Boolean(linksReady && pendingLink && pendingLink !== loc?.par_template_id);
   const canSave = ready && (lines.length > 0 || linkChange) && !invalid.length;
@@ -117,7 +127,11 @@ export default function Par() {
   const startEdit = () => {
     setMessage(null);
     setError(null);
-    setEditing(Object.fromEntries(items.map((i) => [i.id, saved[i.id] === undefined ? '' : String(saved[i.id])])));
+    setEditing(Object.fromEntries(items.map((i) => {
+      if (saved[i.id] === undefined) return [i.id, ''];
+      const pack = packSize(i);
+      return [i.id, String(pack ? boxesFromPieces(saved[i.id], i).boxes : saved[i.id])];
+    })));
   };
 
   const saveTemplate = async () => {
@@ -298,7 +312,7 @@ export default function Par() {
         {!templateDraft && templateError && <Notice kind="error">{templateError}</Notice>}
         {!templateDraft && templateMessage && <Notice kind="ok">{templateMessage}</Notice>}
         {templateDraft && !templateDraft.naming && <>
-          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item, or use boxes. Blank leaves the item out of the template. 0 means the item is not kept. Includes inactive and Freehold-only supplies. Empty tanks are pickup only. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
+          <p className="muted small">{templateDraft.id ? `Editing "${templateDraft.name}". ` : ''}Type a target next to each item. Blank leaves the item out of the template. 0 means the item is not kept. Includes inactive and Freehold-only supplies. Empty tanks are pickup only. {editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} filled in.</p>
           <div className="search-row">
             <Search size={20} aria-hidden className="search-icon" />
             <input type="search" className="search" placeholder="Search items" value={templateSearch}
@@ -320,8 +334,7 @@ export default function Par() {
                             <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
                               aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
                               onChange={(event) => setTemplateDraft({ ...templateDraft, targets: { ...templateDraft.targets, [item.id]: event.target.value } })} />
-                            <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item, into: 'template' })}
-                              aria-label={`Calculate target from boxes for ${item.name}`}>Use boxes</button>
+                            {!countedAsEach(item.unit) && <span className="qty-unit">{unitWord(item.unit, Number(templateDraft.targets[item.id]) || 1)}</span>}
                           </td>
                         </tr>
                       ))}
@@ -464,10 +477,11 @@ export default function Par() {
                                   placeholder={String(def ?? '')}
                                   value={editing[i.id] ?? ''}
                                   onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
-                                <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button></>
+                                {!countedAsEach(i.unit) && <span className="qty-unit">{unitWord(i.unit, Number(editing[i.id]) || 1)}</span>}
+                                {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
                               ) : saved[i.id] !== undefined ? (
-                                <strong>{saved[i.id]}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
-                              ) : def != null ? <span>{def.toLocaleString()}</span> : <span className="muted">—</span>}
+                                <strong>{stockLabel(saved[i.id], i)}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
+                              ) : def != null ? <span>{qtyLabel(def, i.unit)}</span> : <span className="muted">—</span>}
                             </td>
                           </tr>
                         );
@@ -494,7 +508,7 @@ export default function Par() {
           <p>All {lines.length} changes, including items on other pages or hidden by filters.</p>
           <ul className="supply-review stack-sm">
             {changedTargets.map(({ item, before, after, reset }) => (
-              <li key={item.id}><strong>{item.name}</strong> {before ?? 'Unset'} &rarr; {after ?? 'Unset'}{reset ? ' (default)' : ''}</li>
+              <li key={item.id}><strong>{item.name}</strong> {before == null ? 'Unset' : qtyLabel(before, item.unit)} &rarr; {after == null ? 'Unset' : qtyLabel(after, item.unit)}{reset ? ' (default)' : ''}</li>
             ))}
           </ul>
         </>}

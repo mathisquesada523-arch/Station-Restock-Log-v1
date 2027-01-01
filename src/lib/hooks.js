@@ -58,6 +58,20 @@ export function useItemUnits(query) {
   return res.data || {};
 }
 
+// Pack fields for Option B. Missing columns (migration not applied) fall back to unit only.
+export function useItemPacks(query) {
+  const res = useAsync(async () => {
+    try {
+      const rows = await query((sb) => sb.from('items').select('id, unit, units_per_box, pieces_per_unit'));
+      return Object.fromEntries(rows.map((r) => [r.id, r]));
+    } catch {
+      const rows = await query((sb) => sb.from('items').select('id, unit')).catch(() => []);
+      return Object.fromEntries((rows || []).map((r) => [r.id, r]));
+    }
+  }, 'item-packs');
+  return res.data || {};
+}
+
 // Where items are restocked from (Dec 16 update): { ready, byItem: { id: { supply, emptyOf } },
 // suppliers: Set of location ids that supply something }. Empty until that update is live.
 export function useSupply(query) {

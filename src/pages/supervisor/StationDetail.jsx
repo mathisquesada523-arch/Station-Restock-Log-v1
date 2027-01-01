@@ -4,7 +4,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardList, Cylinder, MapPin, PackagePlus, Plus, RotateCcw, Star, Truck, Undo2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { loadAddresses } from '../../lib/maps.js';
-import { useAsync, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { qtyLabel } from '../../lib/units.js';
 import { useAuth } from '../../auth/context.js';
 import { removeNeedPrompt } from '../../lib/needs.js';
 import { tankSize } from '../../lib/oxygen.js';
@@ -34,6 +35,7 @@ export default function StationDetail() {
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
   const address = addresses.data?.[id] || '';
   const supply = useSupply(query);
+  const units = useItemUnits(query);
   const supplier = supply.suppliers.has(id);
   // Oxygen tanks from Station 32: fulls here and empties waiting for pickup (none until the update is live).
   const oxygen = useAsync(() => rpc('oxygen_status', { p_location: id }).catch(() => []), `oxygen-${id}`);
@@ -192,9 +194,9 @@ export default function StationDetail() {
               <li key={n.need_id} className="need-row">
                 <span>
                   <strong>{n.item_name}</strong>
-                  <div className="muted small">Entered {formatDateTime(n.created_at)}{n.created_by_name ? ` by ${n.created_by_name}` : ''}{n.filled ? ` · ${n.filled} delivered so far` : ''}</div>
+                  <div className="muted small">Entered {formatDateTime(n.created_at)}{n.created_by_name ? ` by ${n.created_by_name}` : ''}{n.filled ? ` · ${qtyLabel(n.filled, units[n.item_id])} delivered so far` : ''}</div>
                 </span>
-                <span className="qty-pill">{n.remaining}</span>
+                <span className="qty-pill">{qtyLabel(n.remaining, units[n.item_id])}</span>
                 {can('walkthrough.write') && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => removeNeed(n)}>Remove</button>}
               </li>
             ))}

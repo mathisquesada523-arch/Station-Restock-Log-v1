@@ -10,6 +10,7 @@ export function walkthroughLines(entries) {
       // Extras set aside are taken off the shelf: the count saves what stays.
       line.count = Math.max(e.count - asideQty(e), 0);
       if (e.expiry) line.expiry = e.expiry;
+      if (Number.isInteger(e?.loose) && e.loose >= 0) line.loose = e.loose;
     }
     if (Number.isInteger(e?.need) && e.need >= 0) {
       line.need = e.need;

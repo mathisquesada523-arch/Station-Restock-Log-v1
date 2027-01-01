@@ -10,6 +10,8 @@ import { Badge, Loading, Notice, Stepper } from '../../components/ui.jsx';
 import { tankSize } from '../../lib/oxygen.js';
 import { useAuth } from '../../auth/context.js';
 import { bottleNumber } from '../../lib/bottles.js';
+import { logsPieces } from '../../lib/pack.js';
+import { unitPlural } from '../../lib/units.js';
 
 const HARD_MAX = 100; // The server's limit (app_settings) is the real one; this just stops typos early.
 const CATALOG_KEY = 'restock.catalog';
@@ -32,6 +34,7 @@ export default function UsageLog() {
   const stationId = pickedId ?? profile.home_location_id ?? readLocal('restock.station', null);
   const [pickingStation, setPickingStation] = useState(false);
   const [cart, setCart] = useState({});
+  const [qtyUnit, setQtyUnit] = useState({}); // item id -> 'piece' | 'unit'
   const [search, setSearch] = useState('');
   const [showList, setShowList] = useState(false);
   const [submissionId, setSubmissionId] = useState(null);
@@ -86,7 +89,7 @@ export default function UsageLog() {
       const r = await rpc('submit_usage', {
         p_badge: badge,
         p_location_id: station.id,
-        p_lines: lines,
+        p_lines: lines.map((l) => ({ ...l, qty_unit: qtyUnit[l.item_id] || (logsPieces(itemById.get(l.item_id)) ? 'piece' : undefined) })),
         p_client_submission_id: sid,
         p_device_label: deviceLabel(),
       });
@@ -219,13 +222,13 @@ export default function UsageLog() {
       {searching ? grouped.map(([cat, list]) => (
         <section key={cat} className="stack-sm">
           <h2 className="section-title">{cat}</h2>
-          <ItemList items={list} cart={cart} setQty={setQty} />
+          <ItemList items={list} cart={cart} setQty={setQty} qtyUnit={qtyUnit} setQtyUnit={setQtyUnit} />
         </section>
       )) : (
         <div className="supply-categories">
-          {recent.length > 0 && <SupplyCategory title="Your usual items" items={recent} cart={cart} setQty={setQty} />}
+          {recent.length > 0 && <SupplyCategory title="Your usual items" items={recent} cart={cart} setQty={setQty} qtyUnit={qtyUnit} setQtyUnit={setQtyUnit} />}
           {grouped.map(([cat, list]) => (
-            <SupplyCategory key={cat} title={cat} items={list} cart={cart} setQty={setQty} />
+            <SupplyCategory key={cat} title={cat} items={list} cart={cart} setQty={setQty} qtyUnit={qtyUnit} setQtyUnit={setQtyUnit} />
           ))}
         </div>
       )}
@@ -235,7 +238,7 @@ export default function UsageLog() {
         {error && <Notice kind="error">{error}</Notice>}
         {showList && lines.length > 0 && (
           <div className="card supply-list-panel">
-            <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} />
+            <ItemList items={items.filter((item) => cart[item.id] > 0)} cart={cart} setQty={setQty} qtyUnit={qtyUnit} setQtyUnit={setQtyUnit} />
           </div>
         )}
         {tankSizes.length > 0 && (
@@ -282,7 +285,7 @@ function WhoBar({ children }) {
   );
 }
 
-function SupplyCategory({ title, items, cart, setQty }) {
+function SupplyCategory({ title, items, cart, setQty, qtyUnit, setQtyUnit }) {
   const selected = items.filter((item) => cart[item.id] > 0).length;
   return (
     <details name="supply-category">
@@ -291,12 +294,12 @@ function SupplyCategory({ title, items, cart, setQty }) {
         {selected > 0 && <Badge kind="ok">{selected} selected</Badge>}
         <ChevronRight size={18} aria-hidden />
       </summary>
-      <ItemList items={items} cart={cart} setQty={setQty} />
+      <ItemList items={items} cart={cart} setQty={setQty} qtyUnit={qtyUnit} setQtyUnit={setQtyUnit} />
     </details>
   );
 }
 
-function ItemList({ items, cart, setQty }) {
+function ItemList({ items, cart, setQty, qtyUnit, setQtyUnit }) {
   return (
     <ul className="item-list">
       {items.map((i) => {
@@ -307,7 +310,14 @@ function ItemList({ items, cart, setQty }) {
               <span>{i.name}</span>
             </button>
             {q > 0 ? (
-              <Stepper value={q} onChange={(v) => setQty(i.id, v)} max={HARD_MAX} label={i.name} />
+              <span className="crew-qty">
+                <Stepper value={q} onChange={(v) => setQty(i.id, v)} max={HARD_MAX} label={i.name} />
+                {logsPieces(i) && (
+                  <button type="button" className="link-btn small" onClick={() => setQtyUnit((u) => ({ ...u, [i.id]: (u[i.id] || 'piece') === 'piece' ? 'unit' : 'piece' }))}>
+                    {(qtyUnit[i.id] || 'piece') === 'piece' ? 'pieces' : unitPlural(i.unit)}
+                  </button>
+                )}
+              </span>
             ) : (
               <button type="button" className="add-btn" onClick={() => setQty(i.id, 1)} aria-label={`Add ${i.name}`}>
                 <Plus size={24} aria-hidden />
