@@ -952,17 +952,19 @@ begin
     end if;
   end loop;
 
+  -- Update the item first so the insert trigger stamps the new pack size on the adjustment.
+  update public.items set units_per_box = p_units_per_box, pieces_per_unit = p_pieces_per_unit where id = p_item_id;
+
   for v_loc in select id from public.locations where organization_id = v_org loop
     select on_hand into v_hand from public._stock_rows(v_loc.id) where item_id = p_item_id;
     if v_hand is null then continue; end if;
     v_next := v_hand * v_new / v_old;
     if v_next <> v_hand then
-      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
-      values ('adjustment', p_item_id, v_loc.id, (v_next - v_hand)::int, v_actor, 'Pack conversion');
+      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note, pack_size_at_event)
+      values ('adjustment', p_item_id, v_loc.id, (v_next - v_hand)::int, v_actor, 'Pack conversion',
+        case when p_units_per_box is null and p_pieces_per_unit is null then null else v_new::int end);
     end if;
   end loop;
-
-  update public.items set units_per_box = p_units_per_box, pieces_per_unit = p_pieces_per_unit where id = p_item_id;
   return jsonb_build_object('status', 'ok', 'id', p_item_id, 'from', v_old, 'to', v_new);
 end $$;
 
@@ -1147,6 +1149,58 @@ create trigger stock_events_stamp_pack
   for each row execute function public._stamp_pack_size();
 
 drop function if exists public.stock_levels(uuid);
+drop function if exists public._stock_rows(uuid);
+create function public._stock_rows(p_location uuid)
+returns table (
+  location_id uuid, item_id uuid, on_hand bigint,
+  last_count_at timestamptz, last_count_by uuid,
+  last_restock_at timestamptz, last_restock_by uuid, last_restock_qty int,
+  last_activity_at timestamptz, last_restock_pack_size int
+)
+language sql stable security definer set search_path = '' as $$
+  with live as (
+    select e.* from public.stock_events e
+    where not e.is_void
+      and not exists (select 1 from public.stock_events v where v.corrects_event_id = e.id and v.is_void)
+  ),
+  ev as (
+    select e.id, e.location_id as loc, e.item_id, e.occurred_at, e.event_type::text as kind, e.actor_user_id,
+      case when e.event_type = 'usage' then -e.quantity else e.quantity end as delta, e.quantity, e.pack_size_at_event
+    from live e
+    where p_location is null or e.location_id = p_location
+    union all
+    select e.id, e.from_location_id, e.item_id, e.occurred_at, 'transfer_out', e.actor_user_id, -e.quantity, e.quantity, e.pack_size_at_event
+    from live e
+    where e.event_type = 'transfer' and (p_location is null or e.from_location_id = p_location)
+  ),
+  lc as (
+    select distinct on (loc, item_id) loc, item_id, id, occurred_at, delta as qty, actor_user_id
+    from ev where kind = 'count'
+    order by loc, item_id, occurred_at desc, id desc
+  ),
+  lr as (
+    select distinct on (loc, item_id) loc, item_id, occurred_at, actor_user_id, quantity, pack_size_at_event
+    from ev where kind = 'transfer'
+    order by loc, item_id, occurred_at desc, id desc
+  ),
+  after_count as (
+    select ev.loc, ev.item_id, sum(ev.delta) as s
+    from ev left join lc on lc.loc = ev.loc and lc.item_id = ev.item_id
+    where ev.kind <> 'count' and (lc.id is null or (ev.occurred_at, ev.id) > (lc.occurred_at, lc.id))
+    group by ev.loc, ev.item_id
+  ),
+  keys as (select loc, item_id, max(occurred_at) as last_at from ev group by loc, item_id)
+  select k.loc, k.item_id,
+    coalesce(lc.qty, 0) + coalesce(ac.s, 0),
+    lc.occurred_at, lc.actor_user_id,
+    lr.occurred_at, lr.actor_user_id, lr.quantity,
+    k.last_at, lr.pack_size_at_event
+  from keys k
+  left join lc on lc.loc = k.loc and lc.item_id = k.item_id
+  left join lr on lr.loc = k.loc and lr.item_id = k.item_id
+  left join after_count ac on ac.loc = k.loc and ac.item_id = k.item_id
+$$;
+
 create function public.stock_levels(p_location uuid default null)
 returns table (
   location_id uuid, location_name text, location_type public.location_type, station_number int,
@@ -1184,11 +1238,7 @@ begin
     coalesce(s.on_hand, 0) < 0,
     s.last_count_at, cu.display_name,
     s.last_restock_at, ru.display_name, s.last_restock_qty,
-    s.last_activity_at,
-    (select e.pack_size_at_event from public.stock_events e
-      where e.location_id = l.id and e.item_id = i.id and e.event_type = 'transfer' and not e.is_void
-        and not exists (select 1 from public.stock_events v where v.corrects_event_id = e.id and v.is_void)
-      order by e.occurred_at desc, e.id desc limit 1)
+    s.last_activity_at, s.last_restock_pack_size
   from public._par_table(v_scope) p
   join public.locations l on l.id = p.location_id
   join public.items i on i.id = p.item_id
@@ -1201,3 +1251,4 @@ end $$;
 
 revoke all on function public.stock_levels(uuid) from public, anon, authenticated;
 grant execute on function public.stock_levels(uuid) to authenticated;
+revoke all on function public._stock_rows(uuid) from public, anon, authenticated;

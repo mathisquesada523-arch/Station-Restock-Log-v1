@@ -7,7 +7,7 @@ import { useAsync, useItemPacks, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import {
   ACTIVITY_PAGE_SIZE, activityLabel, clearActivityHiddenState, countsCapHit,
-  entryActions, entryWhat, groupActivity, markEventsReversed, printNote, recentEntries, reverseWholeLabel,
+  entryActions, entryWhat, groupActivity, markEventsReversed, printNote, recentEntriesOrFallback, reverseWholeLabel,
   visibleActivity, visibleNote, withoutBatch,
 } from '../../lib/activity.js';
 import { ROLE_LABELS, useAuth } from '../../auth/context.js';
@@ -42,10 +42,10 @@ const COUNT_HELP = 'Undo count puts stock and needs back and keeps a record. Del
 
 async function loadEvents() {
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
-  const events = await recentEntries((batch, offset, size) => query((sb) => {
+  const page = (columns) => (batch, offset, size) => query((sb) => {
     let q = sb
       .from('stock_events')
-      .select(`id, batch_id, item_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note, pack_size_at_event,
+      .select(`id, batch_id, item_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note${columns},
         item:items(name, unit),
         location:locations!stock_events_location_id_fkey(name),
         from_location:locations!stock_events_from_location_id_fkey(name),
@@ -58,23 +58,8 @@ async function loadEvents() {
       .range(offset, offset + size - 1);
     if (batch) q = q.eq('batch_id', batch);
     return q;
-  }).catch(() => recentEntries((batch, offset, size) => query((sb) => {
-    let q = sb
-      .from('stock_events')
-      .select(`id, batch_id, item_id, event_type, quantity, occurred_at, recorded_at, flagged, flag_reason, device_label, note,
-        item:items(name, unit),
-        location:locations!stock_events_location_id_fkey(name),
-        from_location:locations!stock_events_from_location_id_fkey(name),
-        actor:app_users!stock_events_actor_user_id_fkey(display_name, badge)`)
-      .eq('is_void', false)
-      .gte('occurred_at', since)
-      .in('event_type', ['usage', 'transfer', 'delivery_received'])
-      .order('occurred_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(offset, offset + size - 1);
-    if (batch) q = q.eq('batch_id', batch);
-    return q;
-  }))));
+  });
+  const events = await recentEntriesOrFallback(page(', pack_size_at_event'), page(''));
   const voids = [];
   for (let start = 0; start < events.length; start += 250) {
     const ids = events.slice(start, start + 250).map((e) => e.id);

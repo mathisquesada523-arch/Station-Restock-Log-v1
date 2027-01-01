@@ -310,4 +310,24 @@ describe('PR #10 Frontend logic', () => {
     expect(next).toEqual({ boxed: 38, hubLoose: 2, count: 40 });
     expect(walkthroughLines({ pads: { ...next, loose: 0 } })[0]).toMatchObject({ count: 40, loose: 0 });
   });
+
+  test('19. stock_levels returns the last restock pack size, and conversion stamps the new size', async () => {
+    const saved = await call(db, admin, 'admin_save_item', [JSON.stringify({
+      name: 'PR10 Restock Pack Size', category_id: catId, unit: 'box',
+    })]);
+    const itemId = saved.value.id;
+    expect((await call(db, sup, 'receive_delivery', [JSON.stringify([{ item_id: itemId, qty: 6 }]), 'pack stamp', sid('stamp-del'), L.hub])).ok).toBe(true);
+    expect((await call(db, sup, 'record_transfer', [L.hub, L.station[32], JSON.stringify([{ item_id: itemId, qty: 2 }]), sid('stamp-tx'), null])).ok).toBe(true);
+    let row = (await as(db, sup, 'select last_restock_qty, last_restock_pack_size from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    expect(row.last_restock_qty).toBe(2);
+    expect(row.last_restock_pack_size).toBeNull();
+
+    expect((await call(db, admin, 'admin_convert_item_pack', [itemId, 1, 100])).ok).toBe(true);
+    const adj = (await db.query("select pack_size_at_event from public.stock_events where item_id = $1 and note = 'Pack conversion' and location_id = $2", [itemId, L.station[32]])).rows[0];
+    expect(adj.pack_size_at_event).toBe(100);
+    row = (await as(db, sup, 'select on_hand, last_restock_qty, last_restock_pack_size from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    expect(row.on_hand).toBe(200);
+    expect(row.last_restock_qty).toBe(2);
+    expect(row.last_restock_pack_size).toBeNull();
+  });
 });

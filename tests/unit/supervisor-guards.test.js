@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { countCovered, coverage, reportRows } from '../../src/lib/ftoReport.js';
 import { loadNeeds } from '../../src/lib/needs.js';
-import { recentEntries, groupEntries } from '../../src/lib/activity.js';
+import { recentEntries, recentEntriesOrFallback, groupEntries } from '../../src/lib/activity.js';
 
 test('empty tanks trigger the same supervisor warning even when the full count is ordinary', () => {
   const lookup = new Map([['s|d', { on_hand: 3, par_set: true, par: 8 }]]);
@@ -40,4 +40,22 @@ test('Activity completes a batch split at 500, including multiple pages, without
     data.filter(x => !batch || x.batch_id === batch).slice(offset, offset + size));
   expect(groupEntries(rows).map(g => g.lines.length)).toEqual([490, 515]);
   expect(new Set(rows.map(x => x.id)).size).toBe(1005);
+});
+
+test('Activity fallback for a missing pack column finishes when the first page is full', async () => {
+  const data = Array.from({ length: 510 }, (_, id) => ({ id, batch_id: 'same' }));
+  let calls = 0;
+  const rows = await recentEntriesOrFallback(
+    async () => {
+      calls += 1;
+      throw new Error('column stock_events.pack_size_at_event does not exist');
+    },
+    async (batch, offset, size) => {
+      calls += 1;
+      if (calls > 8) throw new Error('pager did not stop');
+      return data.filter((row) => !batch || row.batch_id === batch).slice(offset, offset + size);
+    },
+  );
+  expect(rows).toHaveLength(510);
+  expect(calls).toBe(4);
 });
