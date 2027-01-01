@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Dec 31, 2026 ~10:35 PM ET, live database updated, branch `grok/mog`**
+- What changed and why: With the owner's yes ("Yes, push it live"), the 4 MOG migrations were applied to the LIVE database (restock-v2) on Dec 31, 2026, in order: `20261231000100_v2_mog_fill`, `20261231000200_v2_e_bottles_mog`, `20270101000100_v2_e_tank_setup`, `20270101000200_v2_mog_fill_delete`. They only add things. A backup of live was saved first, outside the repo. History rows for the 4 were added by hand, as earlier live releases did.
+- Files: notes only (`AGENTS.md`, `GROK-HANDOFF.md`). No migration file was edited.
+- Checks run and results: read-only after the change: `oxygen_bottle_fills` exists (0 rows, RLS on), the MOG, add/rename bottle and delete functions exist, signed-out users cannot run them. Counts before and after: items 175, oxygen bottles 379, bottle moves 0, stock events 1430, batches 84, people 182, locations 12, PAR rows 1119; bottle and item fingerprints identical. On the PC, the local combined branch (fixes + MOG): lint passed, 438 tests passed, build passed.
+- Not checked: signed-in use of the new screens on live (they are not deployed until the pull requests are merged).
+- Database change needed: none. The 4 MOG migrations are APPLIED to live on Dec 31, 2026.
+- Next step: owner merges the pull request for `grok/rig-people-vpm-fixes`, then the one for `grok/mog`, into `rebuild-v2`. Both branches add a note at the top of `GROK-HANDOFF.md`, so the second merge will conflict in that notes file only; keep both notes.
+
 **[Grok] Dec 31, 2026 ~10:30 PM ET, owner yes: ADMIN DEMO PUBLISHED from a local combine of rebuild-v2 568b00d + grok/rig-people-vpm-fixes (bab6a97) + grok/mog (15ae2ec). Netlify deploy 6b371adf9a18a69e836529a5. Applied to the DEMO database (zcvemhmzupaizenvkmlm) only: migrations 20261231000100_v2_mog_fill, 20261231000200_v2_e_bottles_mog, 20270101000100_v2_e_tank_setup, 20270101000200_v2_mog_fill_delete, plus the reset script update above. Also applied on the owner's Docker TEST COPY. LIVE (restock-v2) untouched: none of these migrations are on live. Before merging grok/mog into rebuild-v2, apply the 4 migrations to live in order, with the owner's yes. Lint clean, 438 tests passed on the combined code on the owner's PC.**
 - What changed and why: Record of the owner's demo publish. The keep-setup reset now deletes `oxygen_bottle_fills` before bottle moves, so Reset Demo still works after a MOG fill. That reset change was already applied to the demo database with the owner's yes.
 - Files: `scripts/admin-demo-reset-keep-setup.sql`, `scripts/admin-demo-reset-test.sql`, `AGENTS.md`, `GROK-HANDOFF.md`.
