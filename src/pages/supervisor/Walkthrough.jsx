@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatDateTime } from '../../lib/time.js';
-import { asideLines, asideQty, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
+import { asideLines, asideQty, badAsides, changedEntries, countDraftKey, draftItemCount, emptyTankChanges, groupForCount, hubLooseCount, lastCountEntries, onHandEntries, walkthroughLines } from '../../lib/walkthrough.js';
 import { naturalByGroup } from '../../lib/sort.js';
 import { LastCounted } from '../../components/StockView.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -279,11 +279,11 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                         <button type="button" className="link-btn small" disabled={busy} onClick={() => setBoxItem(r)}
                           aria-label={`Count ${r.item_name} by box`}>Use boxes</button>
                         <button type="button" className="link-btn small" disabled={busy} onClick={() => {
-                          setLooseDraft(e.loose == null ? '' : String(e.loose));
+                          setLooseDraft(e.hubLoose == null ? '' : String(e.hubLoose));
                           setLooseItem(r);
-                        }} aria-label={`Add loose items for ${r.item_name}`}>{e.loose == null ? 'Add loose items' : 'Edit loose items'}</button>
+                        }} aria-label={`Add loose items for ${r.item_name}`}>{e.hubLoose == null ? 'Add loose items' : 'Edit loose items'}</button>
                         {e.boxed != null && <span className="muted small">{qtyLabel(e.boxed, units[r.item_id])} boxed</span>}
-                        {e.loose != null && <span className="muted small">{qtyLabel(e.loose, units[r.item_id])} loose</span>}
+                        {e.hubLoose != null && <span className="muted small">{qtyLabel(e.hubLoose, units[r.item_id])} loose</span>}
                       </div>
                     )}
                   </div>
@@ -352,7 +352,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
       )}
       {looseItem && (() => {
         const entry = stationEntries[looseItem.item_id] ?? {};
-        const base = entry.boxed ?? ((entry.count ?? 0) - (entry.loose ?? 0));
+        const base = entry.boxed ?? ((entry.count ?? 0) - (entry.hubLoose ?? 0));
         const loose = /^\d+$/.test(looseDraft) ? Number(looseDraft) : NaN;
         const total = base + loose;
         const valid = Number.isSafeInteger(total) && total <= MAX_COUNT;
@@ -361,7 +361,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
           actions={<>
             <button type="button" className="btn" onClick={() => setLooseItem(null)}>Cancel</button>
             <button type="button" className="btn btn-primary" disabled={!valid} onClick={() => {
-              edit(looseItem.item_id, { loose, count: total });
+              edit(looseItem.item_id, hubLooseCount({ ...entry, boxed: base }, loose));
               setLooseItem(null);
             }}>Use loose count</button>
           </>}>

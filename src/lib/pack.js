@@ -53,6 +53,15 @@ export function piecesFromBoxes(boxes, loose, item) {
   return b * pack + extra;
 }
 
+// Activity and last-restock lines keep the pack size they were saved with.
+// A null pack_size_at_event means the quantity is still in station units.
+export function eventPackItem(event, item) {
+  if (!event || !Object.prototype.hasOwnProperty.call(event, 'pack_size_at_event')) return item;
+  const unit = item?.unit || event.item?.unit;
+  if (event.pack_size_at_event == null) return { unit };
+  return { unit, units_per_box: 1, pieces_per_unit: event.pack_size_at_event };
+}
+
 export function packHint(item) {
   const pack = packSize(item);
   if (!pack) return null;

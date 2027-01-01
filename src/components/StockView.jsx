@@ -5,7 +5,7 @@ import { formatAgo, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
 import { query } from '../lib/supabase.js';
 import { useItemPacks, useItemUnits, useSort } from '../lib/hooks.js';
-import { stockLabel } from '../lib/pack.js';
+import { eventPackItem, stockLabel } from '../lib/pack.js';
 import { naturalByGroup, sortRows } from '../lib/sort.js';
 
 const STOCK_SORT = {
@@ -79,7 +79,7 @@ export default function StockView({ rows, showHistory = true, showPackNotes = tr
                         <td className="num">{r.par_set ? (showUnits ? stockLabel(r.par, itemOf(r.item_id)) : r.par) : <span className="muted" title="PAR not set">—</span>}</td>
                         <td className="num">{import.meta.env.MODE === 'demo' && !r.last_count_at ? '—' : r.par_set && r.shortfall > 0 ? <span className="short-num">{showUnits ? stockLabel(r.shortfall, itemOf(r.item_id)) : r.shortfall}</span> : <span className="muted">0</span>}</td>
                         {showHistory && <td className="hide-sm small">{r.last_count_at ? <>{formatDateTime(r.last_count_at)}<div className="muted">{r.last_count_by_name}</div></> : <span className="muted">Never</span>}</td>}
-                        {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{showUnits ? stockLabel(r.last_restock_qty, itemOf(r.item_id)) : r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
+                        {showHistory && <td className="hide-sm small">{r.last_restock_at ? <>{formatDateTime(r.last_restock_at)} (+{showUnits ? stockLabel(r.last_restock_qty, Object.prototype.hasOwnProperty.call(r, 'last_restock_pack_size') ? eventPackItem({ pack_size_at_event: r.last_restock_pack_size }, itemOf(r.item_id)) : itemOf(r.item_id)) : r.last_restock_qty})<div className="muted">{r.last_restock_by_name}</div></> : <span className="muted">—</span>}</td>}
                       </tr>
                     ))}
                   </tbody>

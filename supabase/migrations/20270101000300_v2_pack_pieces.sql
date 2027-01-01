@@ -852,7 +852,7 @@ begin
 end $$;
 
 -- Rescale stored station-unit numbers when pack fields change on an item that already has history.
--- A new count at each location keeps on-hand meaning: 2 boxes stays 2 boxes (200 pieces).
+-- An adjustment keeps on-hand meaning without rewriting last-count metadata: 2 boxes stays 2 boxes (200 pieces).
 create or replace function public.admin_convert_item_pack(
   p_item_id uuid, p_units_per_box int, p_pieces_per_unit int
 ) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
@@ -860,14 +860,22 @@ declare
   v_actor uuid := public._require_permission('admin.manage');
   v_org uuid := public.current_org();
   v_item public.items%rowtype;
-  v_old int;
-  v_new int;
+  v_old bigint;
+  v_new bigint;
   v_loc record;
+  v_need record;
   v_hand bigint;
   v_next bigint;
+  v_filled bigint;
+  v_remain bigint;
+  v_bad text := '';
 begin
   select * into v_item from public.items where id = p_item_id and organization_id = v_org for update;
   if not found then raise exception 'That item was not found.'; end if;
+  if p_units_per_box is not distinct from v_item.units_per_box
+     and p_pieces_per_unit is not distinct from v_item.pieces_per_unit then
+    return jsonb_build_object('status', 'ok', 'id', p_item_id, 'unchanged', true);
+  end if;
   if v_item.unit is not distinct from 'each' then
     raise exception 'Pack fields are only for items counted in a box, roll, or other pack unit.';
   end if;
@@ -881,44 +889,76 @@ begin
   if p_units_per_box is null and p_pieces_per_unit is null then
     v_new := 1;
   else
-    v_new := greatest(coalesce(p_units_per_box, 1), 1) * greatest(coalesce(p_pieces_per_unit, 1), 1);
+    v_new := greatest(coalesce(p_units_per_box, 1), 1)::bigint * greatest(coalesce(p_pieces_per_unit, 1), 1)::bigint;
   end if;
   if v_new > 100000 then raise exception 'Pieces in one station unit must be 100000 or less.'; end if;
-  if v_old = v_new and p_units_per_box is not distinct from v_item.units_per_box
-     and p_pieces_per_unit is not distinct from v_item.pieces_per_unit then
-    return jsonb_build_object('status', 'ok', 'id', p_item_id, 'unchanged', true);
-  end if;
 
-  if v_new < v_old then
-    if exists (select 1 from public.par_overrides where item_id = p_item_id and par % (v_old / v_new) <> 0)
-       or exists (select 1 from public.needs where item_id = p_item_id and cancelled_at is null and quantity_needed % (v_old / v_new) <> 0)
-       or exists (select 1 from public.set_asides where item_id = p_item_id and closed_at is null and (qty % (v_old / v_new) <> 0 or qty_left % (v_old / v_new) <> 0)) then
-      raise exception 'Stored numbers do not divide evenly into the new pack. Recount first.';
+  if exists (
+    select 1 from public.par_overrides
+    where item_id = p_item_id and ((par::bigint * v_new) % v_old <> 0 or abs(par::bigint * v_new / v_old) > 2147483647)
+  ) then v_bad := v_bad || ' PAR'; end if;
+  if exists (
+    select 1 from public.set_asides
+    where item_id = p_item_id and closed_at is null
+      and (((qty::bigint * v_new) % v_old <> 0 or abs(qty::bigint * v_new / v_old) > 2147483647)
+        or ((qty_left::bigint * v_new) % v_old <> 0 or abs(qty_left::bigint * v_new / v_old) > 2147483647))
+  ) then v_bad := v_bad || ' set-aside'; end if;
+
+  for v_need in
+    select n.id, n.quantity_needed,
+      coalesce((select sum(e.quantity) from public.stock_events e
+        where e.need_id = n.id and not e.is_void
+          and not exists (select 1 from public.stock_events v where v.corrects_event_id = e.id and v.is_void)), 0) as filled
+    from public.needs n
+    where n.item_id = p_item_id and n.cancelled_at is null
+  loop
+    v_remain := v_need.quantity_needed - v_need.filled;
+    if v_remain > 0 and ((v_remain * v_new) % v_old <> 0 or abs(v_remain * v_new / v_old) > 2147483647) then
+      v_bad := v_bad || ' open need';
+      exit;
     end if;
+  end loop;
+
+  for v_loc in select id, name from public.locations where organization_id = v_org loop
+    select on_hand into v_hand from public._stock_rows(v_loc.id) where item_id = p_item_id;
+    if v_hand is null then continue; end if;
+    if (v_hand * v_new) % v_old <> 0 or abs(v_hand * v_new / v_old) > 2147483647 then
+      v_bad := v_bad || ' on-hand at ' || v_loc.name;
+    end if;
+  end loop;
+  if v_bad <> '' then
+    raise exception 'Recount before converting:% .', v_bad;
   end if;
 
   update public.par_overrides set par = (par::bigint * v_new / v_old)::int, updated_by = v_actor, updated_at = now()
     where item_id = p_item_id;
-  update public.needs set quantity_needed = (quantity_needed::bigint * v_new / v_old)::int
-    where item_id = p_item_id and cancelled_at is null;
   update public.set_asides set qty = (qty::bigint * v_new / v_old)::int, qty_left = (qty_left::bigint * v_new / v_old)::int
     where item_id = p_item_id and closed_at is null;
 
+  for v_need in
+    select n.*,
+      coalesce((select sum(e.quantity) from public.stock_events e
+        where e.need_id = n.id and not e.is_void
+          and not exists (select 1 from public.stock_events v where v.corrects_event_id = e.id and v.is_void)), 0) as filled
+    from public.needs n
+    where n.item_id = p_item_id and n.cancelled_at is null
+  loop
+    v_remain := greatest(v_need.quantity_needed - v_need.filled, 0);
+    update public.needs set cancelled_at = now(), cancelled_by = v_actor, cancel_reason = 'Pack conversion'
+      where id = v_need.id;
+    if v_remain > 0 then
+      insert into public.needs (location_id, item_id, quantity_needed, source, created_by)
+      values (v_need.location_id, p_item_id, (v_remain * v_new / v_old)::int, v_need.source, v_actor);
+    end if;
+  end loop;
+
   for v_loc in select id from public.locations where organization_id = v_org loop
-    select coalesce(on_hand, 0) into v_hand from public._stock_rows(v_loc.id) where item_id = p_item_id;
+    select on_hand into v_hand from public._stock_rows(v_loc.id) where item_id = p_item_id;
     if v_hand is null then continue; end if;
-    if v_hand = 0 and not exists (
-      select 1 from public.stock_events where item_id = p_item_id and (location_id = v_loc.id or from_location_id = v_loc.id)
-    ) then continue; end if;
     v_next := v_hand * v_new / v_old;
-    if v_next < 0 then
+    if v_next <> v_hand then
       insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
-      values ('count', p_item_id, v_loc.id, 0, v_actor, 'Pack conversion');
-      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
-      values ('adjustment', p_item_id, v_loc.id, v_next::int, v_actor, 'Pack conversion');
-    else
-      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
-      values ('count', p_item_id, v_loc.id, v_next::int, v_actor, 'Pack conversion');
+      values ('adjustment', p_item_id, v_loc.id, (v_next - v_hand)::int, v_actor, 'Pack conversion');
     end if;
   end loop;
 
@@ -1087,3 +1127,77 @@ revoke all on function public.submit_fto_report(uuid, jsonb, text, text) from pu
 grant execute on function public.submit_fto_report(uuid, jsonb, text, text) to authenticated;
 revoke all on function public.review_fto_report(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.review_fto_report(uuid, text, text) to authenticated;
+
+-- Null means the quantity was saved in station units. New rows get the pack size in force.
+alter table public.stock_events
+  add column if not exists pack_size_at_event int;
+
+create or replace function public._stamp_pack_size()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.pack_size_at_event is null then
+    select public._pack_size(i) into new.pack_size_at_event from public.items i where i.id = new.item_id;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists stock_events_stamp_pack on public.stock_events;
+create trigger stock_events_stamp_pack
+  before insert on public.stock_events
+  for each row execute function public._stamp_pack_size();
+
+drop function if exists public.stock_levels(uuid);
+create function public.stock_levels(p_location uuid default null)
+returns table (
+  location_id uuid, location_name text, location_type public.location_type, station_number int,
+  item_id uuid, item_name text, category text, pack_note text, tracks_expiry boolean, item_sort int,
+  on_hand int, par int, par_set boolean, shortfall int, check_flag boolean,
+  last_count_at timestamptz, last_count_by_name text,
+  last_restock_at timestamptz, last_restock_by_name text, last_restock_qty int,
+  last_activity_at timestamptz, last_restock_pack_size int
+)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_scope uuid;
+  v_home uuid;
+begin
+  if public.has_permission('stock.read_all') then
+    v_scope := p_location;
+  elsif public.has_permission('stock.read_home') then
+    v_home := public.current_home_location();
+    if v_home is null then
+      raise exception 'No home station is set for you. Ask an admin.' using errcode = '42501';
+    end if;
+    if p_location is not null and p_location <> v_home then
+      raise exception 'You can only see your home station.' using errcode = '42501';
+    end if;
+    v_scope := v_home;
+  else
+    raise exception 'You do not have access to stock levels.' using errcode = '42501';
+  end if;
+
+  return query
+  select l.id, l.name, l.type, l.station_number,
+    i.id, i.name, i.category, i.pack_note, i.tracks_expiry, i.sort_order,
+    coalesce(s.on_hand, 0)::int, p.par, p.par_set,
+    greatest(p.par - coalesce(s.on_hand, 0)::int, 0),
+    coalesce(s.on_hand, 0) < 0,
+    s.last_count_at, cu.display_name,
+    s.last_restock_at, ru.display_name, s.last_restock_qty,
+    s.last_activity_at,
+    (select e.pack_size_at_event from public.stock_events e
+      where e.location_id = l.id and e.item_id = i.id and e.event_type = 'transfer' and not e.is_void
+        and not exists (select 1 from public.stock_events v where v.corrects_event_id = e.id and v.is_void)
+      order by e.occurred_at desc, e.id desc limit 1)
+  from public._par_table(v_scope) p
+  join public.locations l on l.id = p.location_id
+  join public.items i on i.id = p.item_id
+  left join public._stock_rows(v_scope) s on s.location_id = p.location_id and s.item_id = p.item_id
+  left join public.app_users cu on cu.id = s.last_count_by
+  left join public.app_users ru on ru.id = s.last_restock_by
+  where l.organization_id = public.current_org()
+  order by l.sort_order, i.category, i.sort_order, i.name;
+end $$;
+
+revoke all on function public.stock_levels(uuid) from public, anon, authenticated;
+grant execute on function public.stock_levels(uuid) to authenticated;

@@ -111,28 +111,49 @@ export default function Supplies() {
     const it = itemEdit;
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
     if (items.some(i => i.id === it.id && i.active) && !it.active && !(await confirmHide(it.name))) return;
-    const units = it.units_per_box === '' || it.units_per_box == null ? null : Number(it.units_per_box);
-    const pieces = it.pieces_per_unit === '' || it.pieces_per_unit == null ? null : Number(it.pieces_per_unit);
-    if (it.id) {
+    const num = (v) => (v === '' || v == null ? null : Number(v));
+    const units = num(it.units_per_box);
+    const pieces = num(it.pieces_per_unit);
+    const unit = it.unit.trim().toLowerCase() || 'each';
+    const saved = items.find((i) => i.id === it.id);
+    const packChanged = Boolean(it.id) && (num(saved?.units_per_box) !== units || num(saved?.pieces_per_unit) !== pieces);
+    const payload = (packUnits, packPieces, nextUnit = unit) => ({
+      id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+      unit: nextUnit, tracks_expiry: it.tracks_expiry,
+      active: it.active, hub_only: it.hub_only,
+      units_per_box: packUnits,
+      pieces_per_unit: packPieces,
+      tank_size: it.tank_role ? it.tank_size || null : null,
+      empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
+    });
+    const done = await run(async () => {
+      const save = (packUnits, packPieces, nextUnit) => rpc('admin_save_supply', {
+        p_item: payload(packUnits, packPieces, nextUnit),
+        p_source: it.supply_location_id || null,
+        p_aliases: aliasList,
+      });
+      if (!packChanged) {
+        await save(units, pieces);
+        return;
+      }
+      // Save the unit first so each → box can take pack fields. Clear pack fields before box → each.
+      if (unit === 'each') {
+        try {
+          await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: null, p_pieces_per_unit: null });
+        } catch (err) {
+          if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+        }
+        await save(null, null);
+        return;
+      }
+      await save(num(saved?.units_per_box), num(saved?.pieces_per_unit));
       try {
         await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: units, p_pieces_per_unit: pieces });
       } catch (err) {
         if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+        await save(units, pieces);
       }
-    }
-    const done = await run(() => rpc('admin_save_supply', {
-      p_item: {
-        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
-        unit: it.unit.trim().toLowerCase() || 'each', tracks_expiry: it.tracks_expiry,
-        active: it.active, hub_only: it.hub_only,
-        units_per_box: units,
-        pieces_per_unit: pieces,
-        tank_size: it.tank_role ? it.tank_size || null : null,
-        empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
-      },
-      p_source: it.supply_location_id || null,
-      p_aliases: aliasList,
-    }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
+    }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
 

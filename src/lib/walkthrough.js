@@ -2,6 +2,13 @@
 
 // entries: { itemId: { count?, need?, expiry?, source? } } -> record_walkthrough lines.
 // Blank (null/undefined) values are skipped; an item with neither is left out.
+// Freehold "Add loose items" adds loose station units (boxes/rolls) to the boxed count.
+// Packed loose pieces stay on entry.loose and are not mixed into this total.
+export function hubLooseCount(entry, hubLoose) {
+  const base = entry?.boxed ?? entry?.count ?? 0;
+  return { boxed: base, hubLoose, count: base + hubLoose };
+}
+
 export function walkthroughLines(entries) {
   const lines = [];
   for (const [item_id, e] of Object.entries(entries || {})) {

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { CREW, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 import { unitWord, countedIn } from '../../src/lib/units.js';
-import { boxesFromPieces, packSize, stockLabel } from '../../src/lib/pack.js';
+import { boxesFromPieces, eventPackItem, packSize, stockLabel } from '../../src/lib/pack.js';
+import { hubLooseCount, walkthroughLines } from '../../src/lib/walkthrough.js';
 import { stationReports } from '../../src/lib/countPrint.js';
 
 let db, L, admin, sup, catId;
@@ -87,11 +88,16 @@ describe('PR #10 DB scenarios', () => {
     expect(upd.ok).toBe(false);
     expect(upd.error).toMatch(/history/i);
 
+    const before = (await as(db, sup, 'select last_count_at, last_count_by_name from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
     const conv = await call(db, admin, 'admin_convert_item_pack', [itemId, 1, 100]);
     expect(conv.ok, conv.error).toBe(true);
-    const row = (await as(db, sup, 'select on_hand, par from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    const row = (await as(db, sup, 'select on_hand, par, last_count_at, last_count_by_name from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
     expect(row.on_hand).toBe(200);
     expect(row.par).toBe(200);
+    expect(row.last_count_at).toEqual(before.last_count_at);
+    expect(row.last_count_by_name).toBe(before.last_count_by_name);
+    const oldRestock = { quantity: 2, pack_size_at_event: null, item: { unit: 'box' } };
+    expect(stockLabel(oldRestock.quantity, eventPackItem(oldRestock, { unit: 'box', units_per_box: 1, pieces_per_unit: 100 }))).toBe('2 boxes');
   });
 
   test('5. Set-aside and add_to_station use the same piece quantities', async () => {
@@ -243,5 +249,65 @@ describe('PR #10 Frontend logic', () => {
     expect(latest.sheets[0].rows[0][3]).toBe('1 box + 97');
     expect(latest.sheets[0].rows[0][4]).toBe('2 boxes');
     expect(blank.sheets[0].groups[0].rows[0][1]).toBe('2 boxes');
+  });
+
+  test('15. Editing an each item name does not need a pack conversion', async () => {
+    const saved = await call(db, admin, 'admin_save_item', [JSON.stringify({
+      name: 'PR10 Each Name', category_id: catId, unit: 'each',
+    })]);
+    expect(saved.ok, saved.error).toBe(true);
+    const itemId = saved.value.id;
+    const same = await call(db, admin, 'admin_convert_item_pack', [itemId, null, null]);
+    expect(same.ok, same.error).toBe(true);
+    expect(same.value.unchanged).toBe(true);
+    const renamed = await call(db, admin, 'admin_save_item', [JSON.stringify({ id: itemId, name: 'PR10 Each Renamed' })]);
+    expect(renamed.ok, renamed.error).toBe(true);
+  });
+
+  test('16. Converting a partial open need keeps the remaining quantity', async () => {
+    const saved = await call(db, admin, 'admin_save_item', [JSON.stringify({
+      name: 'PR10 Partial Need', category_id: catId, unit: 'box',
+    })]);
+    const itemId = saved.value.id;
+    await call(db, sup, 'receive_delivery', [JSON.stringify([{ item_id: itemId, qty: 10 }]), 'need stock', sid('need-del'), L.hub]);
+    const need = await call(db, sup, 'record_walkthrough', [L.station[32], JSON.stringify([{ item_id: itemId, count: 0, need: 2 }]), true, sid('need-w'), null]);
+    expect(need.ok, need.error).toBe(true);
+    const needId = (await db.query('select id from public.needs where item_id = $1 and cancelled_at is null', [itemId])).rows[0].id;
+    expect((await call(db, sup, 'record_transfer', [L.hub, L.station[32], JSON.stringify([{ item_id: itemId, qty: 1, need_id: needId }]), sid('need-tx'), null])).ok).toBe(true);
+    const openBefore = (await as(db, sup, 'select quantity_needed, filled, remaining from public.open_needs($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    expect(openBefore).toMatchObject({ quantity_needed: 2, filled: 1, remaining: 1 });
+
+    expect((await call(db, admin, 'admin_convert_item_pack', [itemId, 1, 100])).ok).toBe(true);
+    const openAfter = (await as(db, sup, 'select quantity_needed, filled, remaining from public.open_needs($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    expect(openAfter.remaining).toBe(100);
+  });
+
+  test('17. Conversion refuses numbers that do not divide evenly, including on-hand', async () => {
+    const saved = await call(db, admin, 'admin_save_item', [JSON.stringify({
+      name: 'PR10 Uneven Pack', category_id: catId, unit: 'box', units_per_box: 1, pieces_per_unit: 100,
+    })]);
+    const itemId = saved.value.id;
+    await call(db, sup, 'record_walkthrough', [L.station[32], JSON.stringify([{ item_id: itemId, count: 0, loose: 97 }]), true, sid('uneven-c'), null]);
+    const bad = await call(db, admin, 'admin_convert_item_pack', [itemId, null, null]);
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toMatch(/Recount before converting/);
+    const row = (await as(db, sup, 'select on_hand from public.stock_levels($1) where item_id = $2', [L.station[32], itemId])).rows[0];
+    expect(row.on_hand).toBe(97);
+
+    const shrink = await call(db, admin, 'admin_save_item', [JSON.stringify({
+      name: 'PR10 Shrink Pack', category_id: catId, unit: 'box', units_per_box: 1, pieces_per_unit: 100,
+    })]);
+    const shrinkId = shrink.value.id;
+    await call(db, admin, 'admin_set_par', [L.station[32], JSON.stringify([{ item_id: shrinkId, par: 1 }])]);
+    await db.query('update public.par_overrides set par = 51 where item_id = $1', [shrinkId]);
+    const uneven = await call(db, admin, 'admin_convert_item_pack', [shrinkId, 1, 60]);
+    expect(uneven.ok).toBe(false);
+    expect(uneven.error).toMatch(/Recount before converting/);
+  });
+
+  test('18. Freehold loose boxes stay separate from packed loose pieces', () => {
+    const next = hubLooseCount({ count: 38, boxed: 38, loose: 0 }, 2);
+    expect(next).toEqual({ boxed: 38, hubLoose: 2, count: 40 });
+    expect(walkthroughLines({ pads: { ...next, loose: 0 } })[0]).toMatchObject({ count: 40, loose: 0 });
   });
 });
