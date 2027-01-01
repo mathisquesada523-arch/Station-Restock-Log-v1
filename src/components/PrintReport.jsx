@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer } from 'lucide-react';
 import { Modal } from './ui.jsx';
+import { blankCountPairs } from '../lib/countPrint.js';
 import { formatDate, formatTime } from '../lib/time.js';
 import './print.css';
 
@@ -58,7 +59,7 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
         </div>
         {report.blankHeader ? (
           <div className="print-fill-fields small">
-            {['Station', 'Date', 'Counted by', 'Time'].map(label => (
+            {['Date', 'Counted by', 'Time'].map(label => (
               <label key={label}><span>{label}</span><span className="print-fill-line" /></label>
             ))}
           </div>
@@ -81,10 +82,42 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
         {s.sections ? (
           <table className="rig-paper">
             <thead><tr><th>{heading}</th></tr></thead>
-            <tbody>{s.sections.map(section => <tr key={section.key}><td>{section}</td></tr>)}</tbody>
+            <tbody><tr><td className="rig-print-body">{s.sections}</td></tr></tbody>
           </table>
         ) : heading}
-        {!s.sections && (s.content || (s.rows.length ? <table className="eom-sheet-table">
+        {!s.sections && (s.content || (report.twoColumn && s.rows.length ? (
+          <table className="eom-sheet-table blank-count-table">
+            <colgroup>
+              <col /><col className="blank-par" /><col className="blank-count" />
+              <col /><col className="blank-par" /><col className="blank-count" />
+            </colgroup>
+            <thead>
+              <tr className="report-running"><th colSpan={6}>
+                {s.heading || title} · {report.name}
+                {import.meta.env.VITE_TEST_COPY === '1' && (import.meta.env.MODE === 'demo' ? ' · ADMIN DEMO' : ' · TEST COPY')}
+              </th></tr>
+              <tr>
+                <th scope="col">Supply</th><th scope="col">PAR</th><th scope="col">Count</th>
+                <th scope="col">Supply</th><th scope="col">PAR</th><th scope="col">Count</th>
+              </tr>
+            </thead>
+            <tbody>
+              {blankCountPairs(s.groups || [{ rows: s.rows }]).map((entry, index) => entry.type === 'cat'
+                ? <tr className="report-group blank-count-cat" key={'c' + index}><th scope="rowgroup" colSpan={6}>{entry.name}</th></tr>
+                : <tr key={'p' + index}>
+                  {[entry.left, entry.right].map((row, side) => row ? [
+                    <td key={side + 'n'} className="blank-count-supply">{row[0]}</td>,
+                    <td key={side + 'p'} className="blank-count-par">{row[1]}</td>,
+                    <td key={side + 'c'} className="blank-count-write"><span className="print-write-in" /></td>,
+                  ] : [
+                    <td key={side + 'n'} />,
+                    <td key={side + 'p'} />,
+                    <td key={side + 'c'} />,
+                  ])}
+                </tr>)}
+            </tbody>
+          </table>
+        ) : s.rows.length ? <table className="eom-sheet-table">
           <thead>
             <tr className="report-running"><th colSpan={columns.length}>
               {s.heading || title} · {report.name}{report.blankHeader ? '' : ' · ' + formatDate(opened)}

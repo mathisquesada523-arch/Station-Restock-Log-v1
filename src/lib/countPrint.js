@@ -33,15 +33,39 @@ function blankCountSheet(location, items) {
   const ordered = naturalByGroup(items, r => r.category, r => r.item_name);
   const groups = supplyGroups(ordered, 'Other').map(([name, list]) => ({
     name,
-    rows: list.map(r => [r.item_name, r.pack_note || '', r.par_set ? r.par : 'Unset', '']),
+    rows: list.map(r => [r.item_name, r.par_set ? r.par : '—', '']),
   }));
   return {
     heading: location.name,
     groups,
     rows: groups.flatMap(g => g.rows),
     notes: true,
-    note: 'Write the count next to each supply. PAR is the target stock level. Leave unused lines blank.',
+    note: 'Write the count beside each supply.',
   };
+}
+
+// Pair supplies left-to-right so the blank sheet can print as a normal table.
+export function blankCountPairs(groups) {
+  const out = [];
+  let pending = null;
+  const flush = () => {
+    if (!pending) return;
+    out.push({ type: 'pair', left: pending, right: null });
+    pending = null;
+  };
+  for (const group of groups || []) {
+    flush();
+    if (group.name) out.push({ type: 'cat', name: group.name });
+    for (const row of group.rows || []) {
+      if (!pending) pending = row;
+      else {
+        out.push({ type: 'pair', left: pending, right: row });
+        pending = null;
+      }
+    }
+  }
+  flush();
+  return out;
 }
 
 export function stationReports(lines, locations) {
@@ -68,8 +92,8 @@ export function stationReports(lines, locations) {
     name: 'Blank for count',
     blankHeader: true,
     writeIn: true,
-    roomy: true,
-    columns: ['Supply', 'Pack', 'PAR', 'Count'],
+    twoColumn: true,
+    columns: ['Supply', 'PAR', 'Count'],
     sheets: locations.map(l => blankCountSheet(l, lines.filter(r => r.location_id === l.location_id)))
       .filter(s => s.rows.length || locations.length === 1),
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLines, stationReports } from '../../src/lib/countPrint.js';
+import { blankCountPairs, countLines, stationReports } from '../../src/lib/countPrint.js';
 
 const time = '2026-12-18T14:00:00+00:00';
 const station = { location_id: 'a', name: 'Station A' };
@@ -62,14 +62,21 @@ describe('station printouts', () => {
     const blank = stationReports(lines, [station]).find(r => r.name === 'Blank for count');
     expect(blank.blankHeader).toBe(true);
     expect(blank.writeIn).toBe(true);
-    expect(blank.columns).toEqual(['Supply', 'Pack', 'PAR', 'Count']);
+    expect(blank.twoColumn).toBe(true);
+    expect(blank.columns).toEqual(['Supply', 'PAR', 'Count']);
     expect(blank.sheets[0].notes).toBe(true);
+    expect(blank.sheets[0].note).toBe('Write the count beside each supply.');
     expect(blank.sheets[0].groups.map(g => g.name)).toEqual(['Airway', 'Trauma', 'Medical PPE/Etc.']);
     expect(blank.sheets[0].groups[0].rows.map(r => r[0])).toEqual(['14 NPA', '100 MM OPA']);
     expect(blank.sheets[0].rows).toHaveLength(4);
-    expect(blank.sheets[0].rows.every(r => r[3] === '')).toBe(true);
-    expect(blank.sheets[0].rows.find(r => r[0] === '100 MM OPA')[2]).toBe('Unset');
-    expect(blank.sheets[0].rows.find(r => r[0] === 'Gloves')[2]).toBe(10);
-    expect(blank.sheets[0].rows.find(r => r[0] === '10x10 gauze')[2]).toBe(10);
+    expect(blank.sheets[0].rows.every(r => r[2] === '')).toBe(true);
+    expect(blank.sheets[0].rows.find(r => r[0] === '100 MM OPA')[1]).toBe('—');
+    expect(blank.sheets[0].rows.find(r => r[0] === 'Gloves')[1]).toBe(10);
+    expect(blank.sheets[0].rows.find(r => r[0] === '10x10 gauze')).toEqual(['10x10 gauze', 10, '']);
+    expect(JSON.stringify(blank.sheets[0].rows)).not.toMatch(/box of 10/);
+    const pairs = blankCountPairs(blank.sheets[0].groups);
+    expect(pairs[0]).toEqual({ type: 'cat', name: 'Airway' });
+    expect(pairs[1].left[0]).toBe('14 NPA');
+    expect(pairs[1].right[0]).toBe('100 MM OPA');
   });
 });

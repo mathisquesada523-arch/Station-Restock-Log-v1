@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Grok, Jan 1, 2027, blank count printout.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/9 from `grok/blank-count-print` into `rebuild-v2`. Station print now has a fourth report, Blank for count: every supply at the station, grouped like the count page, with PAR and an empty count line, blank Station / Date / Counted by / Time fields, and a Notes box. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+**Grok, Jan 1, 2027, blank count printout and print audit.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/9 from `grok/blank-count-print` into `rebuild-v2`. Station print now has a fourth report, Blank for count: every supply at the station, grouped like the count page, with PAR and an empty count line, blank Date / Counted by / Time fields, and a Notes box. The sheet is two columns so about 140 supplies fit on 2 US Letter pages. Pack size is not on that sheet. The same compact print style was applied to the Supplies catalog and the rig full checklist. Other printouts were already clean and were left as they were. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, Counts row layout.** Pull request from `grok/counts-layout` into `rebuild-v2`. Counts rows no longer squeeze the station name into the icon column. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 

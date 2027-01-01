@@ -25,6 +25,11 @@
   .report-paper .report-sheet { display: block; font-size: 10pt; }
   .report-paper .eom-sheet-head { margin-bottom: 8pt; break-after: avoid; }
   .report-paper .eom-sheet-table { margin-top: 8pt; font-size: 9pt; }
+  .report-paper .report-roomy .eom-sheet-head { margin-bottom: 4pt; padding-bottom: 4pt; }
+  .report-paper .report-roomy .eom-sheet-head h2 { font-size: 13pt; margin: 0; }
+  .report-paper .report-roomy .eom-sheet-table { margin-top: 4pt; font-size: 9pt; }
+  .report-paper .report-roomy .eom-sheet-table :is(td, th) { padding: 2pt 4pt; }
+  .report-paper .report-roomy .report-group th { font-size: 9pt; border-top-width: 1px; }
   .report-paper thead { display: table-header-group; }
   .report-paper .report-running th { color: #333; background: white; font-size: 8pt; }
   .report-paper tr, .report-paper .rig-answers section { break-inside: avoid; }
@@ -32,11 +37,24 @@
   .report-paper .print-notes { break-inside: avoid; page-break-inside: avoid; }
   .report-paper .print-write-in { border-bottom-color: #333; }
   .report-paper .print-notes-box, .report-paper .print-fill-line { border-color: #333; }
-  .report-paper .report-blank-count .eom-sheet-table { font-size: 10pt; }
-  .report-paper .report-blank-count .eom-sheet-table :is(td, th) { padding: 5pt 6pt; }
-  .report-paper .report-blank-count .print-write-in { min-height: 14pt; }
+  @page blank-count { size: letter portrait; margin: 0.4in; }
+  .report-paper .report-blank-count { display: block; font-size: 9pt; page: blank-count; }
+  .report-paper .report-blank-count .eom-sheet-head { margin-bottom: 3pt; padding-bottom: 3pt; }
+  .report-paper .report-blank-count .eom-sheet-head h2 { font-size: 12pt; margin: 0; }
+  .report-paper .report-blank-count p.small { margin: 0 0 2pt; font-size: 8pt; }
+  .report-paper .report-blank-count .blank-count-table { margin-top: 4pt; font-size: 9pt; }
+  .report-paper .report-blank-count .blank-count-table :is(td, th) { padding: 1pt 3pt; }
+  .report-paper .report-blank-count .print-notes { margin-top: 6pt; }
   .report-paper .rig-answers { grid-template-columns: 1fr 1fr; font-size: 9pt; }
   .report-paper .rig-answers dl > div { padding: 2pt 0; }
+  .report-paper .rig-paper tbody tr { break-inside: auto; page-break-inside: auto; }
+  .report-paper .rig-print-body { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt; }
+  .report-paper .rig-print-body > :not(.rig-answers) { grid-column: 1 / -1; }
+  .report-paper .report-roomy .rig-answers { display: block; margin: 0; font-size: 9pt; line-height: 1.25; }
+  .report-paper .report-roomy .rig-answers section { margin: 0; padding: 4pt 6pt; border-radius: 0; border-color: #999; break-inside: avoid; }
+  .report-paper .report-roomy .rig-answers h3 { font-size: 10pt; margin: 0 0 2pt; }
+  .report-paper .report-roomy .rig-answers dl > div { padding: 2pt 0; }
+  .report-paper .rig-paper th p { margin: 2pt 0 4pt; }
 }
 
 .print-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
@@ -47,15 +65,38 @@
 .report-roomy .eom-sheet-table :is(td, th) { padding: 7pt 6pt; }
 .report-roomy .report-group { break-after: avoid; }
 .report-roomy .report-group th { border-top: 2px solid currentColor; font-size: 12pt; }
-.print-fill-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; min-width: 220px; }
+.print-fill-fields { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 180px; }
+.report-blank-count .print-fill-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 280px; gap: 8px; }
+.report-blank-count .print-fill-line { min-width: 54px; border-bottom-color: #333; }
 .print-fill-fields label { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: end; }
 .print-fill-line { display: block; min-width: 72px; border-bottom: 1px solid currentColor; height: 1.1em; }
 .print-write-in { display: block; min-height: 1.15em; border-bottom: 1px solid #666; }
 .print-notes { margin-top: 12pt; break-inside: avoid; page-break-inside: avoid; }
 .print-notes-box { margin-top: 6pt; border: 1px solid currentColor; min-height: 72pt; padding: 6pt 8pt; display: flex; flex-direction: column; justify-content: space-evenly; }
 .print-notes-box span { display: block; border-bottom: 1px solid #999; height: 16pt; }
-.report-blank-count .eom-sheet-table td:last-child { width: 18%; }
-.report-blank-count .eom-sheet-table td:nth-child(3) { width: 12%; text-align: right; }
+.report-blank-count .print-notes { margin-top: 6pt; }
+.report-blank-count .print-notes-box { min-height: 32pt; padding: 2pt 6pt; }
+.report-blank-count .print-notes-box span:nth-child(4) { display: none; }
+.report-blank-count .print-notes-box span { height: 10pt; }
+.blank-count-table { table-layout: fixed; width: 100%; font-size: 8.5pt; }
+.blank-count-table th, .blank-count-table td { padding: 0 2pt; vertical-align: middle; height: 0.18in; line-height: 0.18in; }
+.blank-count-table .report-running th { height: auto; line-height: 1.2; }
+.blank-count-table td, .blank-count-table th { white-space: nowrap; }
+.blank-count-table .blank-count-cat th { background: #eee; font-size: 8pt; padding: 1pt 3pt; }
+.blank-count-table col.blank-par { width: 0.38in; }
+.blank-count-table col.blank-count { width: 0.58in; }
+.blank-count-supply { font-weight: 600; }
+.blank-count-par { text-align: right; font-variant-numeric: tabular-nums; }
+.blank-count-write { width: 0.58in; }
+.report-blank-count .print-write-in { display: none; }
+.report-blank-count .blank-count-write {
+  background-image: linear-gradient(#222, #222);
+  background-repeat: no-repeat;
+  background-position: right 2pt center;
+  background-size: 0.52in 1pt;
+}
+.report-blank-count .blank-count-table tr { break-inside: avoid; page-break-inside: avoid; }
+.report-blank-count .blank-count-cat { break-after: avoid; page-break-after: avoid; }
 .report-roomy .rig-answers { display: block; font-size: 11pt; line-height: 1.45; }
 .report-roomy .rig-answers section { margin: 14pt 0; }
 .report-roomy .rig-answers dl > div { display: grid; grid-template-columns: 45% 1fr; padding: 6pt 0; break-inside: avoid; }
@@ -84,7 +125,12 @@
   .report-scroll .report-group th { display: block; padding: 6px; }
   .report-scroll .rig-answers dl > div { grid-template-columns: 1fr; gap: 4px; }
   .report-scroll .rig-answers dd { text-align: left; }
-  .report-scroll .print-fill-fields { grid-template-columns: 1fr; min-width: 0; width: 100%; }
+  .report-scroll .print-fill-fields, .report-scroll .report-blank-count .print-fill-fields { grid-template-columns: 1fr; min-width: 0; width: 100%; }
   .report-scroll .print-write-in { min-height: 1.4em; }
+  .report-scroll .blank-count-table, .report-scroll .blank-count-table tbody { display: table; width: 100%; }
+  .report-scroll .blank-count-table thead { display: table-header-group; }
+  .report-scroll .blank-count-table tr { display: table-row; padding: 0; border: 0; }
+  .report-scroll .blank-count-table td, .report-scroll .blank-count-table th { display: table-cell; border: 1px solid var(--border); padding: 2px 4px; }
+  .report-scroll .blank-count-table td::before { content: none; }
   .print-options .print-categories { max-height: none; }
 }
