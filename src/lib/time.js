@@ -16,6 +16,14 @@ export function formatDateTime(value, tz = AGENCY_TZ) {
   return fmt(tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
 }
 
+// "Dec 14, 11:40 PM" — no weekday, so Activity rows fit on a phone.
+export function formatDateTimeShort(value, tz = AGENCY_TZ) {
+  if (!value) return '—';
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return fmt(tz, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
+}
+
 // "11:40 PM"
 export function formatTime(value, tz = AGENCY_TZ) {
   if (!value) return '—';

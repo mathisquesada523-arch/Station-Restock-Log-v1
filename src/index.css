@@ -634,7 +634,9 @@ details.card[open] > summary { margin-bottom: 10px; }
   padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .event.flagged { border-left: 3px solid var(--warn-line); }
-.event.voided { opacity: 0.6; }
+/* Fade the row content, not the whole row: opacity on the row traps the ⋯ menu under the next line. */
+.event.voided .event-main,
+.event.voided .event-type { opacity: 0.65; }
 .event.voided strong { text-decoration: line-through; }
 .event-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .event-list .event { justify-content: flex-start; align-items: flex-start; }
@@ -954,7 +956,7 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 
 /* Activity: admin Delete for good */
 .danger-text { color: var(--danger); }
-.event-actions { align-items: flex-end; gap: 6px; }
+.event-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 
 /* Oxygen tanks in a count: Full and Empty side by side */
 .stepper-md .step-btn { width: 44px; height: 46px; }
@@ -1040,12 +1042,65 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .supply-categories .category-actions { padding: 6px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 .supply-categories .category-body > .table-wrap, .supply-categories .category-body > .card { border-left: 0; border-right: 0; border-radius: 0; box-shadow: none; }
 
-/* Activity: one row for an entry of many lines (big restock); opens to its lines. */
-.event-group > details > summary { display: flex; flex-direction: column; gap: 3px; cursor: pointer; list-style: none; }
+/* Activity: compact rows; folded entries stay closed until opened. */
+.main:has(.activity-page) { padding-top: 10px; }
+.activity-page { gap: 8px; }
+.activity-page .page-header { align-items: center; }
+.activity-page .page-header h1 { font-size: 1.35rem; }
+.activity-page .page-header .muted { margin-top: 2px; }
+.activity-tabs { width: 100%; max-width: 280px; }
+.activity-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.activity-help { margin-left: auto; }
+.activity-help > summary { white-space: nowrap; }
+.activity-help > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; font-weight: 550; list-style: none; }
+.activity-help > summary::-webkit-details-marker { display: none; }
+.activity-help > p { margin: 6px 0 0; max-width: 42ch; }
+.activity-page .event-list { overflow: visible; }
+.activity-page .event-list .event {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 8px 10px; gap: 8px; align-items: start;
+}
+.activity-page .event:has(.event-more[open]) { position: relative; z-index: 10; }
+.activity-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.activity-page .when-short { display: none; }
+.activity-page .event-actions { flex-wrap: nowrap; align-items: center; }
+.activity-page .event-more > summary { min-width: 32px; min-height: 32px; padding: 0 6px; }
+.activity-page .event-type { width: 28px; height: 28px; }
+.activity-page .event-main { gap: 1px; overflow-wrap: break-word; word-break: normal; }
+.activity-page .row-title { gap: 6px; flex-wrap: wrap; min-width: 0; }
+.activity-page .row-title strong { overflow-wrap: break-word; word-break: normal; }
+.activity-page .event-meta, .activity-page .event-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-page .btn-sm { min-height: 36px; }
+.event-group > details > summary { display: flex; flex-direction: column; gap: 2px; cursor: pointer; list-style: none; }
 .event-group > details > summary::-webkit-details-marker { display: none; }
-.event-group > details > summary .tiny { color: var(--link, var(--text-2)); text-decoration: underline; }
-.event-group > details[open] > summary .tiny { display: none; }
-.activity-page .event-list .event-group-lines { margin-top: 10px; box-shadow: none; }
+.event-group > details > summary .row-title strong::before { content: '› '; color: var(--muted); font-weight: 500; }
+.event-group > details[open] > summary .row-title strong::before { content: '⌄ '; }
+.activity-page .event-list .event-group-lines { margin-top: 8px; box-shadow: none; }
+.event-more { position: relative; }
+.event-more > summary { list-style: none; min-width: 36px; padding: 0 8px; }
+.event-more > summary::-webkit-details-marker { display: none; }
+.event-more-panel {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 3;
+  min-width: 180px; padding: 6px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+}
+.event-more-panel .btn { width: 100%; justify-content: flex-start; }
+@media (max-width: 639px) {
+  .activity-page .page-header { align-items: flex-start; }
+  .activity-help { margin-left: 0; }
+  .activity-page .chip { padding-inline: 10px; font-size: 0.82rem; min-height: 34px; }
+  .activity-page .event-actions .btn-sm { padding-inline: 10px; min-height: 32px; }
+  .activity-page .when-full { display: none; }
+  .activity-page .when-short { display: inline; }
+  .activity-page .event-meta { white-space: normal; overflow: visible; text-overflow: unset; }
+  .activity-page .row-title { flex-wrap: wrap; }
+  .activity-page .event-qty { white-space: nowrap; }
+  /* Overlay ⋯ on the meta line so the item name keeps the same width as a supervisor row. */
+  .activity-page .event-list .event:has(.event-more) { position: relative; }
+  .activity-page .event:has(.event-more) .event-meta { padding-right: 36px; }
+  .activity-page .event-more { position: absolute; bottom: 8px; right: 6px; z-index: 2; }
+  .activity-page .event:has(.event-more[open]) .event-more { z-index: 11; }
+}
 
 .bottle-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .bottle-tools .seg { padding-inline: 10px; }

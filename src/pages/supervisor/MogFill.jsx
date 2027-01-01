@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -17,7 +17,8 @@ const todayInNJ = () => fleetTime().slice(0, 10);
 const PAGE = 50;
 
 export default function MogFill() {
-  const [tab, setTab] = useState('refill');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') === 'history' ? 'history' : 'refill');
   return (
     <div className="stack">
       <p><Link to="/oxygen" className="back-link">← Oxygen bottles</Link></p>
