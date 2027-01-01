@@ -286,14 +286,14 @@ function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admi
   return (
     <>
       <tr>
-        <td><input type="checkbox" aria-label={'Select ' + b.number + ' for print'} checked={picked} onChange={() => togglePick(b.id)} />{' '}<button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button>
+        <td data-label="Bottle"><input type="checkbox" aria-label={'Select ' + b.number + ' for print'} checked={picked} onChange={() => togglePick(b.id)} />{' '}<button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}><strong>{b.number}</strong></button>
           {b.hydro_due && hydro !== 'current' &&
             <div className={'small hydro-alert ' + hydro} title={displayDate(b.hydro_due)}>{hydro === 'soon' ? 'Due soon' : hydroLabels[hydro]}</div>}
         </td>
-        <td className={b.material ? undefined : 'muted'}>{bottleType(b)}</td>
-        <td>{BOTTLE_STATUS[b.status]}</td>
-        <td>{bottleWhere(b)}</td>
-        <td className="muted small">{b.updated_at ? <>{KIND[b.last_kind] || ''} · {formatDateTime(b.updated_at)}{b.updated_by_name ? ` · ${b.updated_by_name}` : ''}</> : '—'}</td>
+        <td data-label="Type" className={b.material ? undefined : 'muted'}>{bottleType(b)}</td>
+        <td data-label="Status">{BOTTLE_STATUS[b.status]}</td>
+        <td data-label="Where">{bottleWhere(b)}</td>
+        <td data-label="Last changed" className="muted small">{b.updated_at ? <>{KIND[b.last_kind] || ''} · {formatDateTime(b.updated_at)}{b.updated_by_name ? ` · ${b.updated_by_name}` : ''}</> : '—'}</td>
       </tr>
       {open && (
         <tr>

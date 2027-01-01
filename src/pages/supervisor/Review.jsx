@@ -7,7 +7,8 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import {
   ACTIVITY_PAGE_SIZE, activityLabel, clearActivityHiddenState, countsCapHit,
-  entryActions, entryWhat, groupActivity, printNote, recentEntries, reverseWholeLabel, visibleActivity, visibleNote,
+  entryActions, entryWhat, groupActivity, markEventsReversed, printNote, recentEntries, reverseWholeLabel,
+  visibleActivity, visibleNote, withoutBatch,
 } from '../../lib/activity.js';
 import { ROLE_LABELS, useAuth } from '../../auth/context.js';
 import { formatDateTime, formatDateTimeShort } from '../../lib/time.js';
@@ -176,7 +177,12 @@ function Activity({ can, role }) {
     return () => clearTimeout(timeout);
   }, [message]);
 
-  const afterDelete = (text) => { setError(null); setMessage(text); events.reload(); };
+  const afterDelete = (text, batchId) => {
+    setError(null);
+    setMessage(text);
+    if (batchId) events.setData((rows) => withoutBatch(rows, batchId));
+    events.reload();
+  };
 
   const doVoid = async () => {
     setBusy(true);
@@ -199,6 +205,11 @@ function Activity({ can, role }) {
         + (kept ? ' Later bottle moves kept: ' + kept + '.' : ''));
       setVoiding(null);
       setReason('');
+      events.setData((rows) => markEventsReversed(rows, targets.map((line) => line.id), {
+        recorded_at: new Date().toISOString(),
+        note: why,
+        actor: { display_name: 'You' },
+      }));
       events.reload();
     } catch (err) {
       setError(done ? `${done} of ${targets.length} lines were reversed, then this stopped: ${err.message} Press Reverse again to finish the rest.` : err.message);
@@ -240,7 +251,7 @@ function Activity({ can, role }) {
         {actions.reverse && <button type="button" className="btn btn-sm" onClick={() => openReversal(e)}>Reverse</button>}
         {actions.deleteForGood && !grouped && (
           <MoreMenu>
-            <DeleteForGood batchId={e.batch_id} what={entryWhat(e)} onDone={afterDelete} onError={setError} />
+            <DeleteForGood batchId={e.batch_id} what={entryWhat(e)} onDone={(text) => afterDelete(text, e.batch_id)} onError={setError} />
           </MoreMenu>
         )}
       </div>
@@ -282,35 +293,21 @@ function Activity({ can, role }) {
     const actions = entryActions({ canVoid, isAdmin, reversed, batchId: first.batch_id });
     const label = activityLabel(first);
     return (
-      <li key={g.key} className={reversed ? 'event event-group voided' : flagged ? 'event event-group flagged' : 'event event-group'}>
-        <EventIcon type={first.event_type} />
-        <details className="event-main">
-          <summary>
-            <span className="row-title">
-              <strong>{label}: {g.lines.length} lines</strong>
-              <span className="event-qty">{units.toLocaleString()} units</span>
-              {flagged > 0 && <Badge kind="warn">{flagged} flagged</Badge>}
-              {reversed && <Badge>Reversed</Badge>}
-            </span>
-            <span className="muted small event-meta">
-              {placeText(first)}
-              {' · '}<When value={first.occurred_at} />
-              {' · '}{first.actor ? first.actor.display_name : 'Unknown'}
-            </span>
-          </summary>
-          <ul className="plain-list event-list event-group-lines">{g.lines.map((line) => renderEvent(line, { grouped: true }))}</ul>
-        </details>
-        {(actions.reverse || actions.deleteForGood) && (
-          <div className="event-actions">
-            {actions.reverse && <button type="button" className="btn btn-sm" onClick={() => openReversal(openLine)}>Reverse</button>}
-            {actions.deleteForGood && (
-              <MoreMenu>
-                <DeleteForGood batchId={first.batch_id} what={entryWhat(first)} onDone={afterDelete} onError={setError} />
-              </MoreMenu>
-            )}
-          </div>
-        )}
-      </li>
+      <ActivityGroup
+        key={g.key}
+        group={g}
+        first={first}
+        units={units}
+        flagged={flagged}
+        reversed={reversed}
+        openLine={openLine}
+        actions={actions}
+        label={label}
+        renderEvent={renderEvent}
+        openReversal={openReversal}
+        afterDelete={afterDelete}
+        setError={setError}
+      />
     );
   };
 
@@ -424,6 +421,43 @@ function Activity({ can, role }) {
   );
 }
 
+function ActivityGroup({ group, first, units, flagged, reversed, openLine, actions, label, renderEvent, openReversal, afterDelete, setError }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className={reversed ? 'event event-group voided' : flagged ? 'event event-group flagged' : 'event event-group'}>
+      <EventIcon type={first.event_type} />
+      <div className="event-main">
+        <button type="button" className="event-group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="row-title">
+            <strong>{label}: {group.lines.length} lines</strong>
+            <span className="event-qty">{units.toLocaleString()} units</span>
+            {flagged > 0 && <Badge kind="warn">{flagged} flagged</Badge>}
+            {reversed && <Badge>Reversed</Badge>}
+          </span>
+          <span className="muted small event-meta">
+            {placeText(first)}
+            {' · '}<When value={first.occurred_at} />
+            {' · '}{first.actor ? first.actor.display_name : 'Unknown'}
+          </span>
+        </button>
+      </div>
+      {(actions.reverse || actions.deleteForGood) && (
+        <div className="event-actions">
+          {actions.reverse && <button type="button" className="btn btn-sm" onClick={() => openReversal(openLine)}>Reverse</button>}
+          {actions.deleteForGood && (
+            <MoreMenu>
+              <DeleteForGood batchId={first.batch_id} what={entryWhat(first)} onDone={(text) => afterDelete(text, first.batch_id)} onError={setError} />
+            </MoreMenu>
+          )}
+        </div>
+      )}
+      {open && (
+        <ul className="plain-list event-list event-group-lines">{group.lines.map((line) => renderEvent(line, { grouped: true }))}</ul>
+      )}
+    </li>
+  );
+}
+
 function EventIcon({ type }) {
   const Icon = TYPE_ICON[type];
   return <span className={`event-type ${type}`} aria-hidden>{Icon && <Icon size={18} />}</span>;
@@ -462,6 +496,7 @@ function CountsList({ can }) {
       const r = await rpc('undo_count', { p_batch_id: undoing.batch_id, p_reason: reason.trim() });
       setMessage(`Count at ${undoing.location_name} undone: ${r.counts} count${r.counts === 1 ? '' : 's'} taken back, ${r.needs} need${r.needs === 1 ? '' : 's'} closed.`);
       setUndoing(null);
+      counts.setData((rows) => (rows || []).map((row) => (row.batch_id === undoing.batch_id ? { ...row, undone: true } : row)));
       counts.reload();
     } catch (err) {
       setError(err.message);
@@ -517,7 +552,12 @@ function CountsList({ can }) {
                 <MoreMenu>
                   <DeleteForGood batchId={c.batch_id} what="count" label="Delete count for good"
                     onError={(t) => { setMessage(null); setError(t); }}
-                    onDone={(t) => { setError(null); setMessage(t); counts.reload(); }} />
+                    onDone={(t) => {
+                      setError(null);
+                      setMessage(t);
+                      counts.setData((rows) => (rows || []).filter((row) => row.batch_id !== c.batch_id));
+                      counts.reload();
+                    }} />
                 </MoreMenu>
               )}
             </div>

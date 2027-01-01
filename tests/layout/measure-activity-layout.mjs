@@ -8,7 +8,7 @@ import { extname, join, resolve, sep, win32, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const WIDTHS = [800, 950, 1280, 390];
+const WIDTHS = [768, 800, 950, 1280, 390];
 export const NO_BROWSER = 'No Chrome or Chromium found. Set CHROME_PATH, install Chrome, or install Playwright Chromium. Skipping the Activity layout test.';
 
 export function browserCandidates(env = process.env, platform = process.platform) {
@@ -156,21 +156,91 @@ export async function measureActivityLayout() {
         })()`,
       }, sessionId);
 
-      await send('Runtime.evaluate', { expression: `document.querySelector('#reversed-menu > summary').click()` }, sessionId);
+      const moreBefore = await send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          const more = document.getElementById('admin-more').getBoundingClientRect();
+          return { top: more.top, left: more.left };
+        })()`,
+      }, sessionId);
+      await send('Runtime.evaluate', { expression: `document.querySelector('#admin-menu > summary').click()` }, sessionId);
       await new Promise((r) => setTimeout(r, 150));
+      const beforeMore = moreBefore.result.result.value;
       const click = await send('Runtime.evaluate', {
         returnByValue: true,
         expression: `(() => {
-          const btn = document.getElementById('reversed-delete');
+          const btn = document.getElementById('admin-delete');
           const r = btn.getBoundingClientRect();
           const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return Boolean(top && (top.id === 'reversed-delete' || top.closest('#reversed-delete')));
+          const reverseBtn = document.getElementById('admin-reverse').getBoundingClientRect();
+          const more = document.getElementById('admin-more').getBoundingClientRect();
+          const inner = document.getElementById('inner-name')?.getBoundingClientRect();
+          const reverse = document.getElementById('inner-reverse')?.getBoundingClientRect();
+          const alum = document.getElementById('alum');
+          const tabRow = document.getElementById('tabs');
+          const tabs = [...document.querySelectorAll('#tabs .tab')].map((tab) => {
+            const box = tab.getBoundingClientRect();
+            return { text: tab.textContent.trim(), visible: box.width > 8 && box.right <= window.innerWidth + 1 && box.left >= -1 };
+          });
+          tabRow.scrollLeft = tabRow.scrollWidth;
+          const lastTab = document.getElementById('supplies-tab').getBoundingClientRect();
+          const lastReachable = lastTab.width > 8 && lastTab.left < window.innerWidth && lastTab.right > 0;
+          tabRow.scrollLeft = 0;
+          const firstTab = tabRow.querySelector('.tab').getBoundingClientRect();
+          const firstReachable = firstTab.width > 8 && firstTab.left >= -1;
+          const header = document.getElementById('topbar')?.getBoundingClientRect();
+          const avatar = document.getElementById('avatar')?.getBoundingClientRect();
+          const headerName = document.getElementById('header-name')?.getBoundingClientRect();
+          const nameCoversAvatar = Boolean(avatar && headerName && avatar.width > 0
+            && headerName.left < avatar.right - 1 && headerName.right > avatar.left + 1
+            && headerName.top < avatar.bottom && headerName.bottom > avatar.top);
+          const stations = [...document.querySelectorAll('#stations select')].map((el) => el.getBoundingClientRect());
+          const overlap = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+          return {
+            deleteClickable: Boolean(top && (top.id === 'admin-delete' || top.closest('#admin-delete'))),
+            menuOverlapsReverse: overlap(r, reverseBtn),
+            moreShifted: Math.abs(more.top - ${beforeMore.top}) > 1 || Math.abs(more.left - ${beforeMore.left}) > 1,
+            innerNameW: inner ? Math.round(inner.width) : 0,
+            reverseOverlapsName: Boolean(inner && reverse && reverse.left < inner.right - 2 && reverse.top < inner.bottom && reverse.bottom > inner.top),
+            aluminumIntact: alum ? alum.scrollWidth <= alum.clientWidth + 1 && alum.textContent === 'Aluminum' : false,
+            tabs,
+            tabsReachable: firstReachable && lastReachable,
+            headerH: header ? Math.round(header.height) : 0,
+            nameCoversAvatar,
+            stationsStacked: stations.length === 2 && (window.innerWidth > 639 || stations[1].top >= stations[0].bottom - 1),
+            stationsSpaced: stations.length === 2 && (window.innerWidth <= 639 || stations[1].left >= stations[0].right + 8),
+          };
+        })()`,
+      }, sessionId);
+
+      await send('Runtime.evaluate', { expression: `window.scrollTo(0, 400)` }, sessionId);
+      await new Promise((r) => setTimeout(r, 100));
+      const sticky = await send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          const banner = document.getElementById('banner').getBoundingClientRect();
+          const header = document.getElementById('topbar').getBoundingClientRect();
+          const name = document.querySelector('.user-name');
+          const nr = name.getBoundingClientRect();
+          const hit = document.elementFromPoint(nr.left + 4, nr.top + 4);
+          const stacked = header.top >= banner.bottom - 1 && banner.top <= 1;
+          const nameVisible = Boolean(hit && (hit === name || name.contains(hit) || hit.closest('.user-chip')));
+          document.getElementById('banner').style.display = 'none';
+          const liveHeader = document.getElementById('topbar').getBoundingClientRect();
+          document.getElementById('banner').style.display = '';
+          return {
+            bannerStacked: stacked,
+            bannerClearsName: nameVisible,
+            liveHeaderAtTop: liveHeader.top <= 1,
+          };
         })()`,
       }, sessionId);
 
       results.push({
         ...measured.result.result.value,
-        deleteClickable: click.result.result.value,
+        ...click.result.result.value,
+        ...sticky.result.result.value,
+        moreBefore: moreBefore.result.result.value,
       });
     }
     ws.close();
@@ -186,6 +256,22 @@ export function layoutProblems(results) {
   for (const page of results) {
     if (page.overflowX) problems.push(`${page.width}px: horizontal overflow`);
     if (!page.deleteClickable) problems.push(`${page.width}px: Delete for good is covered`);
+    if (page.menuOverlapsReverse) problems.push(`${page.width}px: Delete for good overlaps Reverse`);
+    if (page.moreShifted) problems.push(`${page.width}px: opening the menu moved the more button`);
+    if (page.width <= 390 && page.innerNameW < 120) problems.push(`${page.width}px: opened crew line name is only ${page.innerNameW}px`);
+    if (page.reverseOverlapsName) problems.push(`${page.width}px: Reverse overlaps the inner item name`);
+    if (page.width <= 390 && !page.aluminumIntact) problems.push(`${page.width}px: Aluminum is split or clipped`);
+    if (page.width <= 390) {
+      if (!page.tabsReachable) problems.push(`${page.width}px: a menu item cannot be scrolled into view`);
+      if (page.headerH >= 120) problems.push(`${page.width}px: phone header is ${page.headerH}px tall`);
+    } else if (page.tabs?.some((tab) => !tab.visible)) {
+      problems.push(`${page.width}px: a menu item is cut off`);
+    }
+    if (page.nameCoversAvatar) problems.push(`${page.width}px: header name covers the avatar`);
+    if (!page.bannerStacked) problems.push(`${page.width}px: header sticks behind the test banner`);
+    if (!page.bannerClearsName) problems.push(`${page.width}px: banner covers the signed-in name`);
+    if (!page.liveHeaderAtTop) problems.push(`${page.width}px: header does not stick at the top without the banner`);
+    if (!page.stationsStacked || !page.stationsSpaced) problems.push(`${page.width}px: bottle station dropdowns are cramped`);
     for (const row of page.rows) {
       if (page.width >= 800 && row.mainShare < 0.5) {
         problems.push(`${page.width}px ${row.id}: text column ${row.mainW}px is under half of ${row.rowW}px`);

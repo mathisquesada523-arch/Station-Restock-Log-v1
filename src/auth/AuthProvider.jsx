@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './context.js';
 import { friendlyError, supabase } from '../lib/supabase.js';
+import { canLoadProfile } from './session.js';
 
 // Roles and permissions come from the database (my_profile → app_users + role_permissions),
 // never from editable auth metadata. The UI uses them only to show the right screens;
@@ -11,7 +12,14 @@ export default function AuthProvider({ children }) {
   const [status, setStatus] = useState(supabase ? 'loading' : 'signed_out');
 
   const loadProfile = useCallback(async (sess) => {
-    if (!sess) {
+    if (!canLoadProfile(sess)) {
+      setProfile(null);
+      setStatus('signed_out');
+      return;
+    }
+    // Re-read the client session so a signed-out tab never sends my_profile as anon.
+    const { data: current } = await supabase.auth.getSession();
+    if (!canLoadProfile(current.session)) {
       setProfile(null);
       setStatus('signed_out');
       return;

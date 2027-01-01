@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CalendarCheck, ChevronRight, CircleCheck, Plus, Search, X } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
@@ -163,7 +163,6 @@ export default function UsageLog() {
     return (
       <div className="stack-lg">
         <WhoBar>
-          <HideEomTab />
           <Link to="/eom" className="who-eom">
             <span className="eom-callout-icon" aria-hidden><CalendarCheck size={20} /></span>
             <span className="eom-callout-text">
@@ -321,12 +320,3 @@ function ItemList({ items, cart, setQty }) {
   );
 }
 
-// While mounted, hides the EOM tab (the station step has its own EOM link).
-function HideEomTab() {
-  const set = useOutletContext()?.setHideEomTab;
-  useEffect(() => {
-    set?.(true);
-    return () => set?.(false);
-  }, [set]);
-  return null;
-}

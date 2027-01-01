@@ -93,10 +93,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- top bar (brand row + nav row, light, hairline borders) ---------- */
 .shell { min-height: 100dvh; display: flex; flex-direction: column; }
-.testcopy-banner {
+.shell-top {
   position: sticky;
   top: 0;
   z-index: 40;
+}
+.testcopy-banner {
+  position: relative;
+  z-index: 1;
   background: #b45309;
   color: #fff;
   font-weight: 700;
@@ -104,12 +108,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
   text-align: center;
   padding: 4px 8px;
   letter-spacing: 0.02em;
+  pointer-events: none;
 }
+.testcopy-banner button, .testcopy-banner a { pointer-events: auto; }
 
 .topbar {
-  position: sticky; top: 0; z-index: 30;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  position: relative; z-index: 1;
+  background: var(--surface);
   color: var(--text); border-bottom: 1px solid var(--border);
 }
 .topbar-inner, .tabs-inner {
@@ -133,7 +138,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .topbar-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 /* Who is signed in sits beside the brand. On a phone the logo stands for the brand, so the full name fits. */
-.topbar-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .topbar-who .brand { flex: none; }
 @media (max-width: 639px) { .topbar-who { gap: 6px; } .topbar-who.signed-in .brand-text { display: none; } }
 .icon-btn {
@@ -148,19 +153,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn-label { display: none; }
 @media (min-width: 640px) { .icon-btn-label { display: inline; } }
 
-.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 0 4px 12px; border-left: 1px solid var(--border); min-width: 0; }
+.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 0 4px 12px; border-left: 1px solid var(--border); min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .avatar {
-  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 28px;
   background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--text-2); font-size: 0.72rem; font-weight: 600;
 }
-.user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.user-name { display: block; color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-role { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 450; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 639px) {
+  .topbar-inner { min-height: 40px; padding-block: 2px; }
+  .topbar .icon-btn { min-height: 32px; min-width: 32px; }
   .user-chip .avatar { display: none; }
   .topbar-who .user-chip { padding-left: 0; border: 0; }
-  .user-meta { gap: 2px; }
-  .user-meta > span { white-space: normal; overflow-wrap: anywhere; }
+  .user-meta { gap: 0; }
+  .user-name, .user-role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
+  .tab, .tab-crew { min-height: 32px; }
+  .tabs-inner { padding-block: 2px; }
   .people-table, .people-table thead, .people-table tbody { display: block; }
   .people-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
   .people-table thead tr { display: flex; }
@@ -174,8 +183,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .people-table td[colspan] { grid-column: 1 / -1; }
 }
 
-.tabs { background: transparent; }
-.tabs-inner { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs { background: var(--surface); }
+.tabs-inner { justify-content: flex-start; gap: 4px; overflow-x: visible; scrollbar-width: none; flex-wrap: wrap; }
 .tabs-inner::-webkit-scrollbar { display: none; }
 .tab {
   position: relative; flex: none; min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px;
@@ -186,7 +195,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab:hover { color: var(--text); }
 .tab.on { color: var(--text); }
 .tab.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--text); }
-.tabs-crew { display: flex; gap: 4px; align-items: center; flex: none; }
+.tabs-crew { display: flex; gap: 4px; align-items: center; flex: none; flex-wrap: wrap; }
 .tab-short { display: none; }
 .tab-crew { min-height: 34px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border-strong); color: var(--text); font-weight: 550; }
 .tab-crew svg { opacity: 1; }
@@ -198,7 +207,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .eom-callout-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .eom-callout-text strong { font-size: 1.05rem; font-weight: 600; }
 .eom-callout-text span { color: var(--muted); font-size: 0.9rem; }
-.tabs-staff { display: flex; gap: 2px; align-items: center; flex: none; margin-left: 6px; padding-left: 10px; position: relative; }
+.tabs-staff { display: flex; gap: 2px; align-items: center; flex: none; flex-wrap: wrap; margin-left: 6px; padding-left: 10px; position: relative; }
 .tabs-staff::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--border-strong); }
 
 /* ---------- layout ---------- */
@@ -864,7 +873,13 @@ html:has(.testcopy-banner) .modal {
   .submit-bar details.card { padding: 9px 10px; }
   .submit-bar details.card > summary { font-size: 0.88rem; flex-wrap: wrap; gap: 5px; }
   .submit-bar .field input { min-height: 42px; }
-  .tabs-inner { padding-right: 36px; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  /* One sideways tab row keeps the phone header short. The fade shows there is more to scroll. */
+  .tabs-inner {
+    flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-right: 36px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .tabs-crew, .tabs-staff { flex-wrap: nowrap; }
   .tab { padding: 0 9px; }
   .tab-crew { padding: 0 10px; }
   .tabs-crew.many .tab-full { display: none; }
@@ -874,22 +889,12 @@ html:has(.testcopy-banner) .modal {
   .tabs-inner:has(.tabs-fto) .tab > svg { display: none; }
   .tabs-inner:has(.tabs-fto) .tab { padding: 0 9px; }
   .tab.on::after { left: 9px; right: 9px; }
-  /* Supervisors and admins have too many tabs for one phone row (half were hidden off to the
-     side): two rows, no icons. Row 1 = crew (Rig, Log, EOM) + admin; row 2 = supervisor tabs. */
-  .tabs-inner:has(.tabs-staff:not(.tabs-fto)) {
-    flex-wrap: wrap; padding-right: 14px; -webkit-mask-image: none; mask-image: none;
-  }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab > svg { display: none; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab { padding: 0 8px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab.on::after { left: 8px; right: 8px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab-crew { padding: 0 10px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-crew .tab-full { display: none; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tabs-crew .tab-short { display: inline; }
-  .tabs-inner .tabs-admin { order: 1; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) {
-    order: 2; width: 100%; margin-left: -8px; padding-left: 0; flex-wrap: wrap;
-  }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto)::before { display: none; }
   .station-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
   .station-btn { min-height: 84px; font-size: 1.5rem; }
   .card { padding: 16px; }
@@ -899,9 +904,6 @@ html:has(.testcopy-banner) .modal {
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab { padding: 0 6px; font-size: 0.86rem; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab.on::after { left: 6px; right: 6px; }
   .tabs-inner:has(.tabs-staff:not(.tabs-fto)) .tab-crew { padding: 0 8px; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) { margin-left: -4px; }
-  .tabs-inner .tabs-staff:not(.tabs-admin):not(.tabs-fto) .tab { padding-inline: 4px; }
-  .tabs-inner .tabs-admin { margin-left: 4px; padding-left: 8px; }
 }
 @media (max-width: 600px) {
   .history-row summary { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
@@ -1025,7 +1027,7 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 
 @media print {
   @page { size: letter portrait; margin: 0.5in; }
-  .topbar, .tabs, .skip-link, .no-print { display: none !important; }
+  .shell-top, .topbar, .tabs, .skip-link, .no-print { display: none !important; }
   body, .shell, main { background: #fff !important; color: #000 !important; }
   .eom-print { gap: 0 !important; }
   .eom-sheet { border: 0; border-radius: 0; padding: 0; break-after: page; page-break-after: always; color: #000; background: #fff; }
@@ -1077,16 +1079,20 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .activity-page .row-title strong { overflow-wrap: break-word; word-break: normal; }
 .activity-page .event-meta, .activity-page .event-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-page .btn-sm { min-height: 36px; }
-.event-group > details > summary { display: flex; flex-direction: column; gap: 2px; cursor: pointer; list-style: none; }
-.event-group > details > summary::-webkit-details-marker { display: none; }
-.event-group > details > summary .row-title strong::before { content: '› '; color: var(--muted); font-weight: 500; }
-.event-group > details[open] > summary .row-title strong::before { content: '⌄ '; }
-.activity-page .event-list .event-group-lines { margin-top: 8px; box-shadow: none; }
+.event-group-toggle {
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer; list-style: none;
+  width: 100%; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; font: inherit;
+}
+.event-group-toggle .row-title strong::before { content: '› '; color: var(--muted); font-weight: 500; }
+.event-group-toggle[aria-expanded='true'] .row-title strong::before { content: '⌄ '; }
+.activity-page .event-list .event-group-lines {
+  grid-column: 1 / -1; margin-top: 8px; box-shadow: none; width: 100%;
+}
 .event-more { position: relative; }
 .event-more > summary { list-style: none; min-width: 36px; padding: 0 8px; }
 .event-more > summary::-webkit-details-marker { display: none; }
 .event-more-panel {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 3;
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
   min-width: 180px; padding: 6px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
 }
@@ -1101,11 +1107,21 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
   .activity-page .event-meta { white-space: normal; overflow: visible; text-overflow: unset; }
   .activity-page .row-title { flex-wrap: wrap; }
   .activity-page .event-qty { white-space: nowrap; }
-  /* Overlay ⋯ on the meta line so the item name keeps the same width as a supervisor row. */
-  .activity-page .event-list .event:has(.event-more) { position: relative; }
-  .activity-page .event:has(.event-more) .event-meta { padding-right: 36px; }
-  .activity-page .event-more { position: absolute; bottom: 8px; right: 6px; z-index: 2; }
-  .activity-page .event:has(.event-more[open]) .event-more { z-index: 11; }
+  /* Keep Reverse and ⋯ under the text so names stay readable and the menu does not cover the next row. */
+  .activity-page .event-list .event:has(> .event-type) {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .activity-page .event-list .event > .event-actions {
+    grid-column: 2; justify-self: stretch; width: 100%;
+  }
+  .activity-page .event-more { position: relative; margin-left: auto; }
+  .activity-page .event:has(.event-more[open]) { z-index: 12; }
+  /* Overlay the menu under ⋯ so the button stays put and Reverse stays clear. */
+  .activity-page .event-more[open] .event-more-panel {
+    position: absolute; right: 0; left: auto; top: calc(100% + 4px); bottom: auto;
+    min-width: 160px; width: max-content; max-width: min(220px, calc(100vw - 48px));
+  }
+  .activity-page .event-group-lines .event { padding-inline: 0; }
 }
 
 .bottle-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
@@ -1113,15 +1129,31 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 @media (max-width: 639px) { .bottle-tools { grid-template-columns: minmax(0, 1fr); } }
 .bottle-table .sort-btn { min-height: 44px; }
 .bottle-table .sort-btn.on { color: var(--primary); font-weight: 700; }
-@media (max-width: 600px) {
-  .bottle-table { table-layout: fixed; }
-  .bottle-table .sort-btn { padding: 6px 3px; gap: 2px; white-space: normal; }
-  .bottle-table .sort-btn svg { flex-shrink: 0; }
-  /* Break only at spaces ("Aluminum" was split as "Aluminu / m"); a slightly smaller font fits it. */
-  .bottle-table td { padding-inline: 4px; overflow-wrap: break-word; font-size: 0.84rem; }
+@media (max-width: 639px) {
+  .bottle-table, .bottle-table tbody, .bottle-table tr, .bottle-table td { display: block; width: 100%; }
+  .bottle-table thead, .bottle-table thead tr { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .bottle-table th { display: block; padding: 0; border: 0; }
+  .bottle-table .sort-btn { min-height: 36px; padding: 4px 8px; }
+  .bottle-table tr { padding: 10px 12px; border-top: 1px solid var(--border); }
+  .bottle-table td {
+    display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 8px;
+    padding: 3px 0; overflow-wrap: break-word; word-break: normal; hyphens: manual;
+  }
+  .bottle-table td::before {
+    content: attr(data-label); color: var(--muted); font-size: 0.78rem; font-weight: 550;
+  }
+  .bottle-table td[colspan] { display: block; }
+  .bottle-table td[colspan]::before { content: none; }
+  .table-wrap:has(.bottle-table) { overflow: visible; }
 }
-/* At 320px "Last changed" plus its arrow was wider than its column (table scrolled 11px): let the arrow drop below. */
-@media (max-width: 360px) { .bottle-table .sort-btn { flex-wrap: wrap; } }
+.bottle-stations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.bottle-stations .field, .bottle-stations select { width: 100%; min-width: 0; }
+.bottle-job .segmented { width: 100%; max-width: 100%; }
+.bottle-job .segmented .seg { flex: 1; justify-content: center; white-space: normal; text-align: center; }
+@media (max-width: 639px) {
+  .bottle-stations { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+/* Phone bottle rows are stacked cards, so the old 320px header wrap is unused. */
 .item-name.static > .link-btn { align-self: flex-start; }
 
 /* Station report: Same tick box beside the count (owner, Dec 21). */
