@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAsync, useItemUnits } from '../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits } from '../lib/hooks.js';
 import { query } from '../lib/supabase.js';
 import { countLines, stationReports } from '../lib/countPrint.js';
 import PrintReport, { ReportPicker } from './PrintReport.jsx';
@@ -30,8 +30,9 @@ async function loadCounts(id, sources) {
 function Counts({ locations, sources, ...props }) {
   const [id, setId] = useState(locations.length === 1 ? locations[0].location_id : '');
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
   const result = useAsync(() => loadCounts(id, sources), 'station-print');
-  const lines = (result.data || []).map((row) => ({ ...row, unit: units[row.item_id] || 'each' }));
+  const lines = (result.data || []).map((row) => ({ ...row, ...(packs[row.item_id] || {}), unit: packs[row.item_id]?.unit || units[row.item_id] || 'each' }));
   const scope = locations.filter(l => !id || id === l.location_id);
   return <ReportPicker {...props} loading={result.loading} error={result.error}
     controls={locations.length > 1 && <label className="field">Location

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useItemUnits } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits } from '../../lib/hooks.js';
+import { packSize, stockLabel } from '../../lib/pack.js';
 import { formatDateTime } from '../../lib/time.js';
 import { coverage, reportRows, stockLookup } from '../../lib/ftoReport.js';
 import { qtyLabel } from '../../lib/units.js';
@@ -22,6 +23,8 @@ export default function FtoReports() {
   );
   const lookup = view === 'open' ? stockLookup(stock.data) : null;
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const itemOf = (itemId) => packs[itemId] || { unit: units[itemId] };
   const stale = useAsync(() => view === 'open' ? rpc('stale_report_ids') : [], `stale-${view}-${list.updatedAt}`);
   const [rejected, setRejected] = useState([]);
   const [pending, setPending] = useState(null);
@@ -75,7 +78,7 @@ export default function FtoReports() {
       ) : rows.map((r) => {
         const counts = r.lines.length;
         const noteOnly = counts === 0;
-        const lines = reportRows(r, lookup);
+        const lines = reportRows(r, lookup, packs);
         const offCount = lines.filter((l) => l.off).length;
         const doneLabel = r.status === 'accepted' ? 'Accepted' : noteOnly ? 'Read' : 'Dismissed';
         const covered = coverage(r);
@@ -106,13 +109,18 @@ export default function FtoReports() {
                     <th>Item</th><th className="num">{lookup ? 'Sent' : 'On hand'}</th>
                     {lookup && <><th className="num">Now</th><th className="num">PAR</th></>}
                   </tr></thead>
-                  <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => (
+                  <tbody>{(offCount > 0 ? [...lines].sort((a, b) => b.off - a.off) : lines).map((l) => {
+                    const item = itemOf(l.item_id);
+                    const pack = packSize(item);
+                    const sentPieces = pack && l.count != null ? l.count * pack + (l.loose || 0) : l.count;
+                    return (
                     <tr key={l.item_id} className={l.off ? 'row-warn' : undefined}>
                       <td>{l.item_name}{l.off && <> <Badge kind="warn">check</Badge></>}</td>
-                      <td className="num">{l.count != null ? qtyLabel(l.count, units[l.item_id]) : '–'}{l.empty != null && <span className="muted">{l.count != null ? ' full · ' : ' '}{l.empty} empty</span>}</td>
-                      {lookup && <><td className="num muted">{l.now != null ? qtyLabel(l.now, units[l.item_id]) : '–'}</td><td className="num muted">{l.par != null ? qtyLabel(l.par, units[l.item_id]) : '–'}</td></>}
+                      <td className="num">{l.count != null ? (pack ? stockLabel(sentPieces, item) : qtyLabel(l.count, units[l.item_id])) : '–'}{l.empty != null && <span className="muted">{l.count != null ? ' full · ' : ' '}{l.empty} empty</span>}</td>
+                      {lookup && <><td className="num muted">{l.now != null ? stockLabel(l.now, item) : '–'}</td><td className="num muted">{l.par != null ? stockLabel(l.par, item) : '–'}</td></>}
                     </tr>
-                  ))}</tbody>
+                    );
+                  })}</tbody>
                 </table>
               </details>
             )}

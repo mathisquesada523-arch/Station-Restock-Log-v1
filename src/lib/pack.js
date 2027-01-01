@@ -2,7 +2,7 @@ import { countedAsEach, qtyLabel, unitPlural, unitWord } from './units.js';
 
 // Pieces in one station unit (box/roll). Null when pack fields are empty: behave as today.
 export function packSize(item) {
-  if (!item) return null;
+  if (!item || countedAsEach(item.unit)) return null;
   const units = item.units_per_box;
   const pieces = item.pieces_per_unit;
   if (units == null && pieces == null) return null;
@@ -30,8 +30,10 @@ export function stockLabel(qty, item) {
   const loose = abs % pack;
   if (loose === 0) return `${sign}${qtyLabel(boxes, unit)}`;
   if (boxes === 0) {
-    const approx = (abs / pack).toFixed(1).replace(/\.0$/, '');
-    return `${sign}about ${approx} ${unitWord(unit, 2)} (${loose} pieces)`;
+    const ratio = abs / pack;
+    const approx = ratio >= 0.95 ? ratio.toFixed(2) : ratio.toFixed(1).replace(/\.0$/, '');
+    const wordN = Number(approx);
+    return `${sign}about ${approx} ${unitWord(unit, wordN)} (${loose} pieces)`;
   }
   return `${sign}${qtyLabel(boxes, unit)} + ${loose}`;
 }

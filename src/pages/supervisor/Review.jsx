@@ -13,7 +13,6 @@ import {
 import { ROLE_LABELS, useAuth } from '../../auth/context.js';
 import { formatDateTime, formatDateTimeShort } from '../../lib/time.js';
 import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
-import { qtyLabel, qtyTimes } from '../../lib/units.js';
 import { packSize, stockLabel } from '../../lib/pack.js';
 import { askText } from '../../lib/ask.js';
 
@@ -203,7 +202,7 @@ function Activity({ can, role }) {
       }
       setMessage((targets.length > 1
         ? `All ${done} lines reversed. Their stock changes were taken back.`
-        : `Entry reversed: ${voiding.item?.name} ${qtyTimes(voiding.quantity, voiding.item?.unit)}. The stock adjustment was reversed.`)
+        : `Entry reversed: ${voiding.item?.name} ${voiding.event_type === 'usage' && packSize(packs[voiding.item_id] || voiding.item) ? `× ${voiding.quantity} pieces` : `× ${stockLabel(voiding.quantity, packs[voiding.item_id] || voiding.item || { unit: voiding.item?.unit })}`}. The stock adjustment was reversed.`)
         + (restored ? ' Bottle locations restored: ' + restored + '.' : '')
         + (kept ? ' Later bottle moves kept: ' + kept + '.' : ''));
       setVoiding(null);
@@ -324,7 +323,8 @@ function Activity({ can, role }) {
           note: ['Past ' + DAYS + ' days', showReversed ? 'Including reversed' : '', search.trim()].filter(Boolean).join(' · '),
           columns: ['When', 'Activity', 'Station', 'Supply', 'Qty', 'By', 'Notes'],
           rows: rows.map((e) => [formatDateTime(e.occurred_at), activityLabel(e),
-            [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, qtyLabel(e.quantity, e.item?.unit),
+            [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name,
+            e.event_type === 'usage' && packSize(packs[e.item_id] || e.item) ? `${e.quantity} pieces` : stockLabel(e.quantity, packs[e.item_id] || e.item || { unit: e.item?.unit }),
             [e.actor?.display_name, e.actor?.badge].filter(Boolean).join(' · '),
             [e.flagged && (e.flag_reason || 'Flagged'), printNote(e), e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
         }]} />}
@@ -399,7 +399,7 @@ function Activity({ can, role }) {
         {voiding && (
           <div className="stack">
             <p>
-              <strong>{voiding.item?.name} {qtyTimes(voiding.quantity, voiding.item?.unit)}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
+              <strong>{voiding.item?.name} {voiding.event_type === 'usage' && packSize(packs[voiding.item_id] || voiding.item) ? `× ${voiding.quantity} pieces` : `× ${stockLabel(voiding.quantity, packs[voiding.item_id] || voiding.item || { unit: voiding.item?.unit })}`}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
               Reversing puts stock back and keeps a reversed record in Activity. Turn on Show reversed to see it.
             </p>
             {batchLines?.length > 1 && (

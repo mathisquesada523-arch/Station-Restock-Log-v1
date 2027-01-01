@@ -21,6 +21,7 @@ alter table public.items
 create or replace function public._pack_size(p_item public.items)
 returns int language sql immutable set search_path = '' as $$
   select case
+    when p_item.unit is not distinct from 'each' then null
     when p_item.units_per_box is null and p_item.pieces_per_unit is null then null
     else greatest(coalesce(p_item.units_per_box, 1), 1) * greatest(coalesce(p_item.pieces_per_unit, 1), 1)
   end
@@ -30,11 +31,22 @@ revoke all on function public._pack_size(public.items) from public, anon, authen
 -- Station-unit quantities become pieces when pack fields are set. Piece quantities stay pieces.
 create or replace function public._to_pieces(p_item public.items, p_qty bigint, p_as_pieces boolean default false)
 returns int language plpgsql immutable set search_path = '' as $$
-declare v_pack int := public._pack_size(p_item);
+declare
+  v_pack int := public._pack_size(p_item);
+  v_out bigint;
 begin
   if p_qty is null then return null; end if;
-  if v_pack is null or p_as_pieces then return p_qty::int; end if;
-  return (p_qty * v_pack)::int;
+  if v_pack is null or p_as_pieces then
+    if p_qty > 2147483647 or p_qty < -2147483648 then
+      raise exception 'That quantity is too large.';
+    end if;
+    return p_qty::int;
+  end if;
+  v_out := p_qty * v_pack;
+  if v_out > 2147483647 or v_out < -2147483648 then
+    raise exception 'That quantity is too large.';
+  end if;
+  return v_out::int;
 end $$;
 revoke all on function public._to_pieces(public.items, bigint, boolean) from public, anon, authenticated;
 
@@ -143,6 +155,22 @@ begin
   end if;
   if v_pieces is not null and (v_pieces < 1 or v_pieces > 100000) then
     raise exception 'Items per unit must be a whole number from 1 to 100000.';
+  end if;
+  if v_unit = 'each' and (v_units is not null or v_pieces is not null) then
+    raise exception 'Pack fields are only for items counted in a box, roll, or other pack unit.';
+  end if;
+  if v_units is not null or v_pieces is not null then
+    if (greatest(coalesce(v_units, 1), 1)::bigint * greatest(coalesce(v_pieces, 1), 1)::bigint) > 100000 then
+      raise exception 'Pieces in one station unit must be 100000 or less.';
+    end if;
+  end if;
+  if v_id is not null and (v_units is distinct from v_old.units_per_box or v_pieces is distinct from v_old.pieces_per_unit) then
+    if exists (select 1 from public.stock_events e where e.item_id = v_id and not e.is_void)
+       or exists (select 1 from public.par_overrides p where p.item_id = v_id)
+       or exists (select 1 from public.needs n where n.item_id = v_id and n.cancelled_at is null)
+       or exists (select 1 from public.set_asides s where s.item_id = v_id and s.closed_at is null) then
+      raise exception 'This item has history. Convert the pack so stored numbers stay in the same meaning, then recount if needed.';
+    end if;
   end if;
 
   if v_id is null then
@@ -715,3 +743,347 @@ begin
 exception when unique_violation then
   raise exception 'A template with that name already exists.';
 end $$;
+
+-- Formula PAR is entered in station units. Store it as pieces when pack fields are set.
+create or replace function public._par_table(p_location uuid)
+returns table (location_id uuid, item_id uuid, par int, par_is_override boolean, par_set boolean)
+language sql stable security definer set search_path = '' as $$
+  with station as (
+    select l.id as location_id, i.id as item_id, l.type, l.organization_id,
+      coalesce(po.par, public._to_pieces(i, ceil(i.par_per_ambulance * l.ambulance_count
+        + case when l.type = 'main' then i.main_station_buffer else 0 end)::bigint, false)) as par,
+      po.par is not null as ovr,
+      (po.par is not null or i.par_per_ambulance > 0 or (l.type = 'main' and i.main_station_buffer > 0)) as par_set
+    from public.locations l
+    join public.items i on i.organization_id = l.organization_id
+    left join public.par_overrides po on po.location_id = l.id and po.item_id = i.id
+    where l.active and i.active and not i.hub_only and i.empty_of is null and l.type <> 'hub'
+  ),
+  hub as (
+    select h.id as location_id, i.id as item_id,
+      coalesce(po.par, (select coalesce(sum(s.par), 0) from station s
+        where s.item_id = i.id and s.organization_id = h.organization_id))::int as par,
+      po.par is not null as ovr,
+      (po.par is not null or exists (select 1 from station s where s.item_id = i.id and s.par_set)) as par_set
+    from public.locations h
+    join public.items i on i.organization_id = h.organization_id
+    left join public.par_overrides po on po.location_id = h.id and po.item_id = i.id
+    where h.type = 'hub' and h.active and i.active and i.empty_of is null and i.supply_location_id is null
+  )
+  select location_id, item_id, par, ovr, par_set from station where p_location is null or location_id = p_location
+  union all
+  select location_id, item_id, par, ovr, par_set from hub where p_location is null or location_id = p_location
+$$;
+
+-- Templates store station units (boxes/rolls), not pieces.
+create or replace function public.admin_save_par_template(p_name text, p_location_id uuid)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_org uuid := public.current_org();
+  v_lines jsonb;
+  v_id uuid;
+begin
+  perform public._require_permission('admin.manage');
+  if p_name is null or char_length(btrim(p_name)) not between 1 and 60 then
+    raise exception 'Enter a template name of 1 to 60 characters.';
+  end if;
+  if not exists (select 1 from public.locations
+    where id = p_location_id and organization_id = v_org and active and type <> 'hub') then
+    raise exception 'Select an active station to copy its targets.';
+  end if;
+  select jsonb_agg(jsonb_build_object(
+      'item_id', p.item_id,
+      'par', case
+        when public._pack_size(i) is null then p.par
+        else p.par / public._pack_size(i)
+      end
+    ) order by p.item_id)
+    into v_lines
+  from public._par_table(p_location_id) p
+  join public.items i on i.id = p.item_id
+  where p.par_set and p.par is not null;
+  if v_lines is null then
+    raise exception 'Set at least one stock target before saving a template.';
+  end if;
+  insert into public.par_templates (organization_id, name, lines)
+    values (v_org, btrim(p_name), v_lines) returning id into v_id;
+  return v_id;
+exception when unique_violation then
+  raise exception 'A template with that name already exists.';
+end $$;
+
+create or replace function public.record_set_aside(
+  p_location_id uuid, p_lines jsonb, p_client_submission_id text default null
+) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := public._require_permission('walkthrough.write');
+  v_org uuid := public.current_org();
+  v_line jsonb;
+  v_item uuid;
+  v_row public.items%rowtype;
+  v_qty int;
+  v_n int := 0;
+begin
+  if not exists (select 1 from public.locations where id = p_location_id and organization_id = v_org and active) then
+    raise exception 'Pick a station.';
+  end if;
+  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'Nothing to set aside.';
+  end if;
+  if jsonb_array_length(p_lines) > 300 then raise exception 'Too many lines.'; end if;
+  for v_line in select * from jsonb_array_elements(p_lines) loop
+    begin
+      v_item := (v_line->>'item_id')::uuid;
+      v_qty := (v_line->>'qty')::int;
+    exception when others then
+      raise exception 'Each line needs an item and a whole number.';
+    end;
+    if v_qty is null or v_qty < 1 or v_qty > 100000 then raise exception 'Set aside 1 or more.'; end if;
+    select * into v_row from public.items where id = v_item and organization_id = v_org;
+    if not found then raise exception 'Unknown item.'; end if;
+    if public._is_tank_item(v_item) then raise exception 'Oxygen tanks are moved with Oxygen swap, not set aside.'; end if;
+    v_qty := public._to_pieces(v_row, v_qty, false);
+    insert into public.set_asides (from_location_id, item_id, qty, qty_left, set_by, client_submission_id)
+    values (p_location_id, v_item, v_qty, v_qty, v_actor, p_client_submission_id)
+    on conflict (organization_id, client_submission_id, item_id) do nothing;
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  return jsonb_build_object('status', 'ok', 'set_aside', v_n);
+end $$;
+
+-- Rescale stored station-unit numbers when pack fields change on an item that already has history.
+-- A new count at each location keeps on-hand meaning: 2 boxes stays 2 boxes (200 pieces).
+create or replace function public.admin_convert_item_pack(
+  p_item_id uuid, p_units_per_box int, p_pieces_per_unit int
+) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := public._require_permission('admin.manage');
+  v_org uuid := public.current_org();
+  v_item public.items%rowtype;
+  v_old int;
+  v_new int;
+  v_loc record;
+  v_hand bigint;
+  v_next bigint;
+begin
+  select * into v_item from public.items where id = p_item_id and organization_id = v_org for update;
+  if not found then raise exception 'That item was not found.'; end if;
+  if v_item.unit is not distinct from 'each' then
+    raise exception 'Pack fields are only for items counted in a box, roll, or other pack unit.';
+  end if;
+  if p_units_per_box is not null and (p_units_per_box < 1 or p_units_per_box > 100000) then
+    raise exception 'Units per box must be a whole number from 1 to 100000.';
+  end if;
+  if p_pieces_per_unit is not null and (p_pieces_per_unit < 1 or p_pieces_per_unit > 100000) then
+    raise exception 'Items per unit must be a whole number from 1 to 100000.';
+  end if;
+  v_old := coalesce(public._pack_size(v_item), 1);
+  if p_units_per_box is null and p_pieces_per_unit is null then
+    v_new := 1;
+  else
+    v_new := greatest(coalesce(p_units_per_box, 1), 1) * greatest(coalesce(p_pieces_per_unit, 1), 1);
+  end if;
+  if v_new > 100000 then raise exception 'Pieces in one station unit must be 100000 or less.'; end if;
+  if v_old = v_new and p_units_per_box is not distinct from v_item.units_per_box
+     and p_pieces_per_unit is not distinct from v_item.pieces_per_unit then
+    return jsonb_build_object('status', 'ok', 'id', p_item_id, 'unchanged', true);
+  end if;
+
+  if v_new < v_old then
+    if exists (select 1 from public.par_overrides where item_id = p_item_id and par % (v_old / v_new) <> 0)
+       or exists (select 1 from public.needs where item_id = p_item_id and cancelled_at is null and quantity_needed % (v_old / v_new) <> 0)
+       or exists (select 1 from public.set_asides where item_id = p_item_id and closed_at is null and (qty % (v_old / v_new) <> 0 or qty_left % (v_old / v_new) <> 0)) then
+      raise exception 'Stored numbers do not divide evenly into the new pack. Recount first.';
+    end if;
+  end if;
+
+  update public.par_overrides set par = (par::bigint * v_new / v_old)::int, updated_by = v_actor, updated_at = now()
+    where item_id = p_item_id;
+  update public.needs set quantity_needed = (quantity_needed::bigint * v_new / v_old)::int
+    where item_id = p_item_id and cancelled_at is null;
+  update public.set_asides set qty = (qty::bigint * v_new / v_old)::int, qty_left = (qty_left::bigint * v_new / v_old)::int
+    where item_id = p_item_id and closed_at is null;
+
+  for v_loc in select id from public.locations where organization_id = v_org loop
+    select coalesce(on_hand, 0) into v_hand from public._stock_rows(v_loc.id) where item_id = p_item_id;
+    if v_hand is null then continue; end if;
+    if v_hand = 0 and not exists (
+      select 1 from public.stock_events where item_id = p_item_id and (location_id = v_loc.id or from_location_id = v_loc.id)
+    ) then continue; end if;
+    v_next := v_hand * v_new / v_old;
+    if v_next < 0 then
+      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
+      values ('count', p_item_id, v_loc.id, 0, v_actor, 'Pack conversion');
+      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
+      values ('adjustment', p_item_id, v_loc.id, v_next::int, v_actor, 'Pack conversion');
+    else
+      insert into public.stock_events (event_type, item_id, location_id, quantity, actor_user_id, note)
+      values ('count', p_item_id, v_loc.id, v_next::int, v_actor, 'Pack conversion');
+    end if;
+  end loop;
+
+  update public.items set units_per_box = p_units_per_box, pieces_per_unit = p_pieces_per_unit where id = p_item_id;
+  return jsonb_build_object('status', 'ok', 'id', p_item_id, 'from', v_old, 'to', v_new);
+end $$;
+
+revoke all on function public.admin_convert_item_pack(uuid, int, int) from public, anon, authenticated;
+grant execute on function public.admin_convert_item_pack(uuid, int, int) to authenticated;
+revoke all on function public.admin_save_par_template(text, uuid) from public, anon, authenticated;
+grant execute on function public.admin_save_par_template(text, uuid) to authenticated;
+revoke all on function public.record_set_aside(uuid, jsonb, text) from public, anon, authenticated;
+grant execute on function public.record_set_aside(uuid, jsonb, text) to authenticated;
+
+-- FTO counts stay in station units. Optional loose pieces ride with the line and are
+-- applied when a supervisor accepts the report.
+create or replace function public.submit_fto_report(
+  p_location_id uuid, p_lines jsonb, p_note text default null, p_client_submission_id text default null
+) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := public._require_permission('report.submit');
+  v_org uuid := public.current_org();
+  v_loc public.locations%rowtype;
+  v_line jsonb;
+  v_clean jsonb := '[]'::jsonb;
+  v_out jsonb;
+  v_id uuid;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_seen uuid[] := '{}';
+  v_total int;
+  v_required jsonb;
+  v_item uuid;
+  v_has_count boolean;
+  v_has_empty boolean;
+begin
+  select * into v_loc from public.locations where id = p_location_id and organization_id = v_org and active;
+  if not found then raise exception 'Pick a station.'; end if;
+  if v_loc.type = 'hub' then raise exception 'Freehold is counted by supervisors.'; end if;
+  if p_client_submission_id is not null then
+    select id into v_id from public.fto_reports where organization_id = v_org and client_submission_id = p_client_submission_id;
+    if found then return jsonb_build_object('id', v_id, 'duplicate', true); end if;
+  end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then p_lines := '[]'::jsonb; end if;
+  if jsonb_array_length(p_lines) > 1000 then raise exception 'Too many lines.'; end if;
+  for v_line in select x from jsonb_array_elements(p_lines) x loop
+    v_item := (v_line ->> 'item_id')::uuid;
+    if not exists (select 1 from public.items i where i.id = v_item and i.organization_id = v_org and i.active) then
+      raise exception 'An item in this report was not found. Reload and try again.';
+    end if;
+    if v_item = any (v_seen) then raise exception 'An item is listed twice.'; end if;
+    v_seen := v_seen || v_item;
+    if (v_line ? 'count' and jsonb_typeof(v_line -> 'count') <> 'null'
+          and (jsonb_typeof(v_line -> 'count') <> 'number' or (v_line ->> 'count')::numeric not between 0 and 100000 or (v_line ->> 'count')::numeric % 1 <> 0))
+       then
+      raise exception 'Counts must be whole numbers from 0 to 100,000.';
+    end if;
+    if v_line ? 'loose' and jsonb_typeof(v_line -> 'loose') <> 'null'
+       and (jsonb_typeof(v_line -> 'loose') <> 'number' or (v_line ->> 'loose')::numeric not between 0 and 100000 or (v_line ->> 'loose')::numeric % 1 <> 0) then
+      raise exception 'Loose pieces must be whole numbers from 0 to 100,000.';
+    end if;
+    if coalesce(jsonb_typeof(v_line -> 'need'), 'null') <> 'null' then
+      raise exception 'FTO reports are on-hand counts only.';
+    end if;
+    v_has_count := coalesce(jsonb_typeof(v_line -> 'count'), 'null') <> 'null';
+    v_has_empty := coalesce(jsonb_typeof(v_line -> 'empty'), 'null') <> 'null';
+    if v_has_empty then
+      if jsonb_typeof(v_line -> 'empty') <> 'number' or (v_line ->> 'empty')::numeric not between 0 and 1000
+         or (v_line ->> 'empty')::numeric % 1 <> 0 then
+        raise exception 'Empty tanks must be whole numbers from 0 to 1,000.';
+      end if;
+      if not exists (select 1 from public.items i where i.id = v_item
+                           and exists (select 1 from public.items e where e.empty_of = i.id and e.active)
+                           and i.supply_location_id is distinct from p_location_id) then
+        raise exception 'Empty tanks can only be entered for oxygen tanks.';
+      end if;
+    end if;
+    if not v_has_count and not v_has_empty then
+      continue;
+    end if;
+    v_out := jsonb_build_object('item_id', v_line ->> 'item_id');
+    if v_has_count then v_out := v_out || jsonb_build_object('count', v_line -> 'count'); end if;
+    if v_has_count and v_line ? 'loose' and jsonb_typeof(v_line -> 'loose') = 'number' then
+      v_out := v_out || jsonb_build_object('loose', v_line -> 'loose');
+    end if;
+    if v_has_empty then v_out := v_out || jsonb_build_object('empty', v_line -> 'empty'); end if;
+    v_clean := v_clean || jsonb_build_array(v_out);
+  end loop;
+  if jsonb_array_length(v_clean) = 0 and v_note is null then
+    raise exception 'Enter a count or a note.';
+  end if;
+  select count(*), jsonb_object_agg(item_id::text, tank)
+    into v_total, v_required from public._fto_report_items(p_location_id);
+  if v_total = 0 then
+    select count(*), jsonb_object_agg(id::text, false)
+      into v_total, v_required from public.public_items();
+  end if;
+  select coalesce(jsonb_agg(x || jsonb_build_object('covered',
+    v_required ? (x->>'item_id') and x ? 'count'
+    and (not (v_required->>(x->>'item_id'))::boolean or x ? 'empty')
+  ) order by ord), '[]'::jsonb) into v_clean
+  from jsonb_array_elements(v_clean) with ordinality a(x, ord);
+  insert into public.fto_reports (organization_id, location_id, submitted_by, client_submission_id, note, lines, items_total)
+    values (v_org, p_location_id, v_actor, p_client_submission_id, left(v_note, 1000), v_clean, v_total)
+    returning id into v_id;
+  return jsonb_build_object('id', v_id, 'duplicate', false, 'lines', jsonb_array_length(v_clean));
+end $$;
+
+create or replace function public.review_fto_report(p_id uuid, p_action text, p_note text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := public._require_permission('walkthrough.write');
+  v_org uuid := public.current_org();
+  v_r public.fto_reports%rowtype;
+  v_name text;
+  v_result jsonb := null;
+  v_lines jsonb;
+  v_tz text;
+  v_line jsonb;
+  v_empty uuid;
+  v_empties int := 0;
+begin
+  if p_action not in ('accept', 'dismiss') then raise exception 'Unknown action.'; end if;
+  select * into v_r from public.fto_reports where id = p_id and organization_id = v_org for update;
+  if not found then raise exception 'Report not found.'; end if;
+  if v_r.status <> 'open' then raise exception 'This report was already reviewed.'; end if;
+  if p_action = 'accept' then
+    perform pg_advisory_xact_lock(hashtextextended(v_r.location_id::text, 0));
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'item_id', x->>'item_id', 'count', x->'count', 'source', 'entered')
+        || case when x ? 'loose' then jsonb_build_object('loose', x->'loose') else '{}'::jsonb end)
+      filter (where x->>'count' is not null), '[]'::jsonb)
+      into v_lines from jsonb_array_elements(v_r.lines) x;
+    for v_line in select x from jsonb_array_elements(v_r.lines) x where x->>'empty' is not null loop
+      select id into v_empty from public.items
+        where empty_of = (v_line->>'item_id')::uuid and organization_id = v_org and active;
+      if not found then raise exception 'That tank was not found.'; end if;
+      v_lines := v_lines || jsonb_build_array(jsonb_build_object('item_id', v_empty,
+        'count', v_line->'empty', 'source', 'entered'));
+      v_empties := v_empties + 1;
+    end loop;
+    if jsonb_array_length(v_lines) = 0 then raise exception 'This report has only a note. Press Mark read instead.'; end if;
+    if exists (
+      select 1 from public.stock_events e
+      where (e.location_id = v_r.location_id or e.from_location_id = v_r.location_id)
+        and e.recorded_at > v_r.submitted_at
+        and e.item_id in (select (x->>'item_id')::uuid from jsonb_array_elements(v_lines) x)
+    ) then
+      raise exception 'Stock changed after this report was sent. Check the affected items and request a new count.';
+    end if;
+    select display_name into v_name from public.app_users where id = v_r.submitted_by;
+    select timezone into v_tz from public.app_settings where organization_id = v_org;
+    if jsonb_array_length(v_lines) > 0 then
+      v_result := public.record_walkthrough(v_r.location_id, v_lines, true, 'fto-report-' || v_r.id::text,
+        left(format('FTO report from %s, sent %s.%s', coalesce(v_name, 'an FTO'),
+          to_char(v_r.submitted_at at time zone coalesce(v_tz, 'America/New_York'), 'Mon DD HH24:MI'),
+          coalesce(' ' || v_r.note, '')), 500));
+    end if;
+  end if;
+  update public.fto_reports set status = case when p_action = 'accept' then 'accepted' else 'dismissed' end,
+    reviewed_by = v_actor, reviewed_at = now(), review_note = left(nullif(btrim(coalesce(p_note, '')), ''), 500)
+    where id = p_id;
+  return jsonb_build_object('status', p_action, 'walkthrough', v_result, 'empties', v_empties);
+end $$;
+
+revoke all on function public.submit_fto_report(uuid, jsonb, text, text) from public, anon, authenticated;
+grant execute on function public.submit_fto_report(uuid, jsonb, text, text) to authenticated;
+revoke all on function public.review_fto_report(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.review_fto_report(uuid, text, text) to authenticated;

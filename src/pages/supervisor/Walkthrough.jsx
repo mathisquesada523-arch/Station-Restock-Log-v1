@@ -60,6 +60,26 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
   const [savedDraft] = useState(() => draftKey ? readLocal(draftKey, null) : null);
   // Every item starts at today's on-hand; a draft on this device wins for what it holds.
   const [entries, setEntries] = useState(() => ({ ...prefill.entries, ...(savedDraft?.entries ?? {}) }));
+  const stationEntries = useMemo(() => {
+    const next = {};
+    for (const [itemId, entry] of Object.entries(entries)) {
+      if (!entry || entry.packSplit || entry.count == null || !packSize(packs[itemId])) {
+        next[itemId] = entry;
+        continue;
+      }
+      const split = boxesFromPieces(entry.count, packs[itemId]);
+      const prevSplit = entry.prev == null ? null : boxesFromPieces(entry.prev, packs[itemId]);
+      next[itemId] = {
+        ...entry,
+        count: split.boxes,
+        loose: entry.loose ?? split.loose,
+        prev: prevSplit ? prevSplit.boxes : entry.prev,
+        prevLoose: prevSplit ? prevSplit.loose : entry.prevLoose,
+        packSplit: true,
+      };
+    }
+    return next;
+  }, [entries, packs]);
   const [conflict, setConflict] = useState(null);
   // Never attach a fresh baseline to a previously entered draft count.
   const [versions] = useState(() => {
@@ -85,23 +105,23 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
   useEffect(() => {
     if (!draftKey) return;
     // Only typed (changed) numbers are kept; an Edit refills the rest from today's on-hand.
-    const typed = changedEntries(entries);
+    const typed = changedEntries(stationEntries);
     const keep = draftItemCount({ entries: typed }) > 0 || note.trim() !== '';
     writeLocal(draftKey, keep ? { entries: typed, versions, note, submissionId, savedAt: new Date().toISOString() } : null);
-  }, [draftKey, entries, note, submissionId, versions]);
+  }, [draftKey, stationEntries, note, submissionId, versions]);
 
-  const lines = walkthroughLines(changedEntries(entries));
-  const asides = asideLines(entries);
-  const tooMuchAside = badAsides(entries);
-  const emptyFixes = emptyTankChanges(entries, oxygen.data);
+  const lines = walkthroughLines(changedEntries(stationEntries));
+  const asides = asideLines(stationEntries);
+  const tooMuchAside = badAsides(stationEntries);
+  const emptyFixes = emptyTankChanges(stationEntries, oxygen.data);
   const total = lines.length + emptyFixes.filter((f) => !lines.some((l) => l.item_id === f.item_id)).length;
-  const changedCount = Object.keys(changedEntries(entries)).filter((k) => entries[k]?.count != null).length;
+  const changedCount = Object.keys(changedEntries(stationEntries)).filter((k) => stationEntries[k]?.count != null).length;
   const lastCount = rows.reduce((best, r) => (r.last_count_at && (!best || r.last_count_at > best.last_count_at) ? r : best), null);
 
   const edit = (itemId, patch) => {
     setSubmissionId(null);
     setError(null);
-    setEntries((e) => ({ ...e, [itemId]: { ...e[itemId], ...patch } }));
+    setEntries((e) => ({ ...e, [itemId]: { ...(stationEntries[itemId] || e[itemId]), ...patch, packSplit: true } }));
   };
 
   const send = async () => {
@@ -112,12 +132,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
     try {
       const r = await rpc('save_checked_count', {
         p_location_id: id, p_report: false, p_versions: versions,
-        p_lines: lines.map((line) => {
-          const item = packs[line.item_id];
-          if (!packSize(item) || line.count == null) return line;
-          const split = boxesFromPieces(line.count, item);
-          return { ...line, count: split.boxes, loose: split.loose };
-        }), p_empties: emptyFixes,
+        p_lines: lines, p_empties: emptyFixes,
         p_client_submission_id: sid, p_note: note.trim() || null,
       });
       if (r.status === 'conflict') {
@@ -164,7 +179,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
 
   const shown = rows.filter((r) =>
     matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search)
-    && (!onlyEntered || isTyped(entries[r.item_id])));
+    && (!onlyEntered || isTyped(stationEntries[r.item_id])));
   const grouped = groupForCount(shown, spots, groupMode, supplyGroups);
   const listOpen = Boolean(search.trim()) || onlyEntered;
 
@@ -212,10 +227,10 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
       <CategoryList open={listOpen}>
       {grouped.map(([cat, list]) => (
         <CategorySection key={cat} title={cat} group="count-category" open={listOpen} count={list.length}
-          done={list.filter((r) => isTyped(entries[r.item_id])).length}>
+          done={list.filter((r) => isTyped(stationEntries[r.item_id])).length}>
           <ul className="item-list">
             {list.map((r) => {
-              const e = entries[r.item_id] || {};
+              const e = stationEntries[r.item_id] || {};
               const val = e.count ?? null;
               const tank = tanks.get(r.item_id);
               const tankCount = Boolean(tank);
@@ -283,7 +298,13 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
                     </div>
                   ) : (
                     <Stepper allowBlank value={val} unit={units[r.item_id]} label={`count for ${r.item_name}`}
-                      onChange={(v) => edit(r.item_id, { count: v, confirm: undefined, boxed: undefined, loose: undefined })} />
+                      onChange={(v) => edit(r.item_id, { count: v, confirm: undefined, boxed: undefined })} />
+                  )}
+                  {packSize(packs[r.item_id]) && !tankCount && (
+                    <label className="inline-field small">
+                      Loose pieces
+                      <input inputMode="numeric" value={e.loose ?? ''} onChange={(ev) => edit(r.item_id, { loose: ev.target.value === '' ? 0 : Number(ev.target.value.replace(/[^\d]/g, '')), confirm: undefined })} />
+                    </label>
                   )}
                 </li>
               );
@@ -296,7 +317,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
 
       <Modal open={Boolean(conflict)} title="Recount needed" onClose={() => setConflict(null)}
         actions={<button type="button" className="btn btn-primary" onClick={() => {
-          const keep = changedEntries(entries);
+          const keep = changedEntries(stationEntries);
           for (const k of conflict) delete keep[k];
           writeLocal(draftKey, { entries: keep, versions, note, savedAt: new Date().toISOString() });
           restart();
@@ -330,7 +351,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
           }} />
       )}
       {looseItem && (() => {
-        const entry = entries[looseItem.item_id] ?? {};
+        const entry = stationEntries[looseItem.item_id] ?? {};
         const base = entry.boxed ?? ((entry.count ?? 0) - (entry.loose ?? 0));
         const loose = /^\d+$/.test(looseDraft) ? Number(looseDraft) : NaN;
         const total = base + loose;

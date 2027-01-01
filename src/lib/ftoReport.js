@@ -17,14 +17,18 @@ export function looksOff(count, stock) {
 
 // Report lines with now / par / off added. stock is missing for reviewed reports (numbers
 // changed since), so they get only the sent count.
-export function reportRows(report, lookup) {
+export function reportRows(report, lookup, packs = {}) {
   return report.lines.map((line) => {
     const s = lookup?.get(`${report.location_id}|${line.item_id}`);
+    const pack = packs[line.item_id];
+    const size = pack && (pack.units_per_box != null || pack.pieces_per_unit != null)
+      ? (pack.units_per_box ?? 1) * (pack.pieces_per_unit ?? 1) : null;
+    const sent = size && line.count != null ? line.count * size + (line.loose || 0) : line.count;
     return {
       ...line,
       now: s ? s.on_hand : null,
       par: s?.par_set ? s.par : null,
-      off: lookup ? looksOff(line.count, s) || (line.empty != null && (line.empty >= 50 || looksOff(line.empty, s))) : false,
+      off: lookup ? looksOff(sent, s) || (line.empty != null && (line.empty >= 50 || looksOff(line.empty, s))) : false,
     };
   });
 }

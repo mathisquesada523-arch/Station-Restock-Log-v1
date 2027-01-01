@@ -1,7 +1,7 @@
 import { naturalByGroup } from './sort.js';
 import { formatDate, formatTime } from './time.js';
 import { supplyGroups } from './usage.js';
-import { qtyLabel } from './units.js';
+import { stockLabel } from './pack.js';
 
 // stock_levels supplies the timestamp of the last non-void count per item.
 // Do not substitute on_hand, which includes later transfers and usage.
@@ -25,8 +25,8 @@ export function countLines(stock, events, voids, sources) {
 function countSheetRows(items, keep, delivery) {
   return items.filter(keep).map(r => [r.item_name, r.pack_note,
     r.last_count_at ? formatDate(r.last_count_at) + '\n' + formatTime(r.last_count_at) : 'Never',
-    r.qty == null ? r.qty : qtyLabel(r.qty, r.unit), r.par_set ? qtyLabel(r.par, r.unit) : 'Unset',
-    r.gap == null ? r.gap : qtyLabel(r.gap, r.unit), delivery ? '□' : r.last_count_by_name]);
+    r.qty == null ? r.qty : stockLabel(r.qty, r), r.par_set ? stockLabel(r.par, r) : 'Unset',
+    r.gap == null ? r.gap : stockLabel(r.gap, r), delivery ? '□' : r.last_count_by_name]);
 }
 
 // Blank count sheets follow the station count page: categories in count order,
@@ -35,7 +35,7 @@ function blankCountSheet(location, items) {
   const ordered = naturalByGroup(items, r => r.category, r => r.item_name);
   const groups = supplyGroups(ordered, 'Other').map(([name, list]) => ({
     name,
-    rows: list.map(r => [r.item_name, r.par_set ? qtyLabel(r.par, r.unit) : '—', '']),
+    rows: list.map(r => [r.item_name, r.par_set ? stockLabel(r.par, r) : '—', '']),
   }));
   return {
     heading: location.name,

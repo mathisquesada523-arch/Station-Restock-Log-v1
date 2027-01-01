@@ -12,6 +12,7 @@ describe('pack pieces', () => {
   test('station screens show partial boxes', () => {
     expect(packSize(gloves)).toBe(100);
     expect(stockLabel(60, gloves)).toBe('about 0.6 boxes (60 pieces)');
+    expect(stockLabel(97, gloves)).toBe('about 0.97 boxes (97 pieces)');
     expect(stockLabel(140, gloves)).toBe('1 box + 40');
     expect(stockLabel(200, gloves)).toBe('2 boxes');
     expect(boxesFromPieces(140, gloves)).toEqual({ boxes: 1, loose: 40 });

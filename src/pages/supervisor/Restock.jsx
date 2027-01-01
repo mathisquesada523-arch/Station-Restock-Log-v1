@@ -4,6 +4,7 @@ import { Plus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
 import { packSize, stockLabel } from '../../lib/pack.js';
+import { qtyLabel } from '../../lib/units.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatAgo } from '../../lib/time.js';
@@ -186,16 +187,16 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
               <li key={n.key} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
                 <div className="item-name static">
                   <span>{n.item_name}</span>
-                  <UnitNote unit={itemOf(n.item_id)} />
+                  <UnitNote unit={itemOf(n.item_id)?.unit} />
                   <span className="muted small">
                     Needs {stockLabel(n.remaining, itemOf(n.item_id))}
                     {n.asked > 0 && ` · ${n.par > 0 ? `${stockLabel(n.asked, itemOf(n.item_id))} ` : ''}asked${n.asked_of ? ` (of ${stockLabel(n.asked_of, itemOf(n.item_id))})` : ''} ${formatAgo(n.asked_at)}`}
                     {n.par > 0 && (n.asked > 0 ? ` + ${stockLabel(n.par, itemOf(n.item_id))} to reach PAR` : ' · to reach PAR')}
-                    {n.qty > n.remaining && <strong> · {stockLabel(n.qty - n.remaining, itemOf(n.item_id))} extra</strong>}
-                    {n.qty > 0 && n.qty < n.remaining && <strong> · {stockLabel(n.remaining - n.qty, itemOf(n.item_id))} stays open</strong>}
+                    {n.qty > n.remainingUnits && <strong> · {qtyLabel(n.qty - n.remainingUnits, itemOf(n.item_id)?.unit)} extra</strong>}
+                    {n.qty > 0 && n.qty < n.remainingUnits && <strong> · {qtyLabel(n.remainingUnits - n.qty, itemOf(n.item_id)?.unit)} stays open</strong>}
                   </span>
                 </div>
-                <Stepper value={n.qty} unit={itemOf(n.item_id)} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.key]: v })); }} />
+                <Stepper value={n.qty} unit={itemOf(n.item_id)?.unit} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.key]: v })); }} />
               </li>
             ))}
           </ul>

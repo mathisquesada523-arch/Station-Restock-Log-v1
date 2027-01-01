@@ -179,7 +179,7 @@ export function onHandEntries(rows, last) {
 // unless it was confirmed with Same (counted, same number) or some of it is set aside.
 export function changedEntries(entries) {
   return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
-    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null && !e.confirm && !asideQty(e))));
+    !(e?.prev != null && e.count === e.prev && (e.prevLoose == null || e.loose === e.prevLoose) && e.need == null && e.empty == null && !e.confirm && !asideQty(e))));
 }
 
 // Set aside (count only to PAR): how many of an item are taken out of this count.

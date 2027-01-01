@@ -111,13 +111,22 @@ export default function Supplies() {
     const it = itemEdit;
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
     if (items.some(i => i.id === it.id && i.active) && !it.active && !(await confirmHide(it.name))) return;
+    const units = it.units_per_box === '' || it.units_per_box == null ? null : Number(it.units_per_box);
+    const pieces = it.pieces_per_unit === '' || it.pieces_per_unit == null ? null : Number(it.pieces_per_unit);
+    if (it.id) {
+      try {
+        await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: units, p_pieces_per_unit: pieces });
+      } catch (err) {
+        if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+      }
+    }
     const done = await run(() => rpc('admin_save_supply', {
       p_item: {
         id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
         unit: it.unit.trim().toLowerCase() || 'each', tracks_expiry: it.tracks_expiry,
         active: it.active, hub_only: it.hub_only,
-        units_per_box: it.units_per_box === '' || it.units_per_box == null ? null : Number(it.units_per_box),
-        pieces_per_unit: it.pieces_per_unit === '' || it.pieces_per_unit == null ? null : Number(it.pieces_per_unit),
+        units_per_box: units,
+        pieces_per_unit: pieces,
         tank_size: it.tank_role ? it.tank_size || null : null,
         empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
       },

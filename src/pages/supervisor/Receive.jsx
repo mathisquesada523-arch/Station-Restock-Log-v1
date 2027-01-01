@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { packSize, stockLabel } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
@@ -21,6 +22,7 @@ export default function Receive() {
   // Other names/codes (Dec 15 database update); without them invoice lines match by name only.
   const aliasRows = useAsync(() => query((sb) => sb.from('items').select('id, aliases, unit, pack_note')).catch(() => []), 'receive-aliases');
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
   const supply = useSupply(query);
   const isHub = stock.data?.[0]?.location_type === 'hub';
   const rows = useMemo(() => {
@@ -33,8 +35,10 @@ export default function Receive() {
         aliases: extra.get(r.item_id)?.aliases || [],
         unit: extra.get(r.item_id)?.unit || units[r.item_id] || 'each',
         pack_note: r.pack_note || extra.get(r.item_id)?.pack_note || '',
+        units_per_box: packs[r.item_id]?.units_per_box,
+        pieces_per_unit: packs[r.item_id]?.pieces_per_unit,
       }));
-  }, [stock.data, aliasRows.data, isHub, supply, id, units]);
+  }, [stock.data, aliasRows.data, isHub, supply, id, units, packs]);
   const hubName = stock.data?.[0]?.location_name || 'Hub';
 
   const [search, setSearch] = useState('');
@@ -247,7 +251,7 @@ export default function Receive() {
           <div className="card-head">
             <div>
               <h2>{item.item_name}</h2>
-              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}Hub has {qtyLabel(item.on_hand + pending(item.item_id), item.unit)}</span>
+              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}Hub has {stockLabel(item.on_hand + pending(item.item_id) * (packSize(item) || 1), item)}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>
@@ -320,11 +324,12 @@ export default function Receive() {
         <div className="stack-sm">
           <ul className="plain-list">
             {lines.map((l, n) => {
-              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + x.total, 0);
+              const pack = packSize(l.item) || 1;
+              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + x.total * pack, 0);
               return (
                 <li key={l.key} className="need-row">
                   <span>{l.item.item_name}<div className="muted small">{l.text}</div></span>
-                  <span className="small">{qtyLabel(before, l.item.unit)} → <strong>{qtyLabel(before + l.total, l.item.unit)}</strong></span>
+                  <span className="small">{stockLabel(before, l.item)} → <strong>{stockLabel(before + l.total * pack, l.item)}</strong></span>
                 </li>
               );
             })}
