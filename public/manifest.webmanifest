@@ -1,6 +1,6 @@
 {
-  "name": "Restock",
-  "short_name": "Restock",
+  "name": "Stay at Par",
+  "short_name": "Stay at Par",
   "description": "Log supplies used and keep stations stocked.",
   "start_url": "/",
   "display": "standalone",
