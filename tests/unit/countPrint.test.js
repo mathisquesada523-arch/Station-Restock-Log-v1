@@ -78,5 +78,8 @@ describe('station printouts', () => {
     expect(pairs[0]).toEqual({ type: 'cat', name: 'Airway' });
     expect(pairs[1].left[0]).toBe('14 NPA');
     expect(pairs[1].right[0]).toBe('100 MM OPA');
+    const down = blankCountPairs([{ name: 'Airway', rows: [['A'], ['B'], ['C'], ['D'], ['E']] }]);
+    expect(down.filter(entry => entry.type === 'pair').map(entry => [entry.left[0], entry.right?.[0] || null]))
+      .toEqual([['A', 'D'], ['B', 'E'], ['C', null]]);
   });
 });

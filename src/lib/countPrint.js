@@ -44,27 +44,18 @@ function blankCountSheet(location, items) {
   };
 }
 
-// Pair supplies left-to-right so the blank sheet can print as a normal table.
+// Pair each category down the left column, then down the right, so a counter
+// can follow the same order as the count page.
 export function blankCountPairs(groups) {
   const out = [];
-  let pending = null;
-  const flush = () => {
-    if (!pending) return;
-    out.push({ type: 'pair', left: pending, right: null });
-    pending = null;
-  };
   for (const group of groups || []) {
-    flush();
     if (group.name) out.push({ type: 'cat', name: group.name });
-    for (const row of group.rows || []) {
-      if (!pending) pending = row;
-      else {
-        out.push({ type: 'pair', left: pending, right: row });
-        pending = null;
-      }
+    const rows = group.rows || [];
+    const mid = Math.ceil(rows.length / 2);
+    for (let i = 0; i < mid; i += 1) {
+      out.push({ type: 'pair', left: rows[i], right: rows[i + mid] || null });
     }
   }
-  flush();
   return out;
 }
 
