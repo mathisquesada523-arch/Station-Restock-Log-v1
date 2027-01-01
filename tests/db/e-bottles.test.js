@@ -27,6 +27,13 @@ describe('E bottles', () => {
     expect(again.value.added).toEqual(['E0004']);
     expect(again.value.skipped).toEqual(['E0002', 'E0003']);
     expect(await bottle('E0001')).toMatchObject({ size: 'E', material: 'steel', status: 'unknown' });
+    const mismatch = await call(db, admin, 'add_oxygen_bottles', ['D0999', 'E', null]);
+    expect(mismatch.ok, mismatch.error).toBe(true);
+    expect(mismatch.value.added).toEqual([]);
+    expect(mismatch.value.bad).toEqual(['D0999']);
+    const matched = await call(db, admin, 'add_oxygen_bottles', ['D0999', 'D', null]);
+    expect(matched.ok, matched.error).toBe(true);
+    expect(matched.value.added).toEqual(['D0999']);
   });
 
   test('E mark and MOG fill work without an E tank item', async () => {

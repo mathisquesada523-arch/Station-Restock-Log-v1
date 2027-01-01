@@ -91,6 +91,54 @@ describe('admin delete entry', () => {
     expect(await count('select count(*) n from public.oxygen_bottle_moves where batch_id = $1', [b])).toBe(0);
   });
 
+  test('deleting a bottle move puts the bottle back where the move found it; a mark stays', async () => {
+    const bottle = async (n) => (await db.query(
+      'select status, location_id from public.oxygen_bottles where number = $1', [n],
+    )).rows[0];
+    const history = async (n) => (await db.query(
+      `select m.kind, m.batch_id is null as no_batch from public.oxygen_bottle_moves m
+       join public.oxygen_bottles b on b.id = m.bottle_id where b.number = $1 order by m.id`, [n],
+    )).rows;
+    expect(await bottle('D0001')).toEqual({ status: 'unknown', location_id: null });
+    expect((await call(db, sup, 'mark_oxygen_bottles', [L.station[22], j([{ number: 'D0001', status: 'full' }]), null])).ok).toBe(true);
+    expect(await bottle('D0001')).toEqual({ status: 'full', location_id: L.station[22] });
+    const markBatch = (await db.query(
+      `select m.batch_id from public.oxygen_bottle_moves m
+       join public.oxygen_bottles b on b.id = m.bottle_id where b.number = 'D0001'`,
+    )).rows[0];
+    expect(markBatch.batch_id).toBeNull();
+
+    const moved = await call(db, sup, 'move_oxygen_bottles', [j([{
+      number: 'D0001', status: 'full', from_location_id: L.station[22], to_location_id: L.station[31],
+    }]), 'Demo move', sid('move')]);
+    expect(moved.ok, moved.error).toBe(true);
+    expect(await bottle('D0001')).toEqual({ status: 'full', location_id: L.station[31] });
+
+    const r = await call(db, admin, 'admin_delete_entry', [moved.value.batch_id, 'Demo move']);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.value.bottles_back).toBe(1);
+    expect(await bottle('D0001')).toEqual({ status: 'full', location_id: L.station[22] });
+    expect(await history('D0001')).toEqual([{ kind: 'seen', no_batch: true }]);
+  });
+
+  test('deleting a move of a never-seen bottle puts it back to not seen', async () => {
+    const bottle = async (n) => (await db.query(
+      'select status, location_id from public.oxygen_bottles where number = $1', [n],
+    )).rows[0];
+    expect(await bottle('D0003')).toEqual({ status: 'unknown', location_id: null });
+    const moved = await call(db, sup, 'move_oxygen_bottles', [j([{
+      number: 'D0003', status: 'full', from_location_id: L.station[22], to_location_id: L.station[31],
+    }]), 'Never seen', sid('move')]);
+    expect(moved.ok, moved.error).toBe(true);
+    const r = await call(db, admin, 'admin_delete_entry', [moved.value.batch_id, 'Never seen']);
+    expect(r.ok, r.error).toBe(true);
+    expect(await bottle('D0003')).toEqual({ status: 'unknown', location_id: null });
+    expect(await count(
+      `select count(*) n from public.oxygen_bottle_moves m
+       join public.oxygen_bottles b on b.id = m.bottle_id where b.number = 'D0003'`,
+    )).toBe(0);
+  });
+
   test('a bottle moved again later stays where it is; only the link goes', async () => {
     const dTank = (await db.query(`select id from public.items where name = '(D) Portable Tank'`)).rows[0].id;
     const s = sid('crew');
