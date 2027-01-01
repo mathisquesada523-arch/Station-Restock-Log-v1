@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { nextSort } from './sort.js';
 
 // Loads data with `fn` whenever `key` changes or reload() is called.
-// Keeps the previous data on screen while reloading, so lists don't flash.
+// Keeps the previous data on screen while reloading the same key, so lists don't flash.
+// A new key (another page, search, or tab) clears the old rows and shows loading.
 export function useAsync(fn, key) {
   const [state, setState] = useState({ data: null, error: null, loading: true, refreshing: false, updatedAt: null });
   const [tick, setTick] = useState(0);
+  const keyRef = useRef(key);
 
   useEffect(() => {
     let alive = true;
+    if (keyRef.current !== key) {
+      keyRef.current = key;
+      setState({ data: null, error: null, loading: true, refreshing: false, updatedAt: null });
+    }
     Promise.resolve()
       .then(fn)
       .then(
@@ -26,7 +32,13 @@ export function useAsync(fn, key) {
     setState((s) => ({ ...s, refreshing: true }));
     setTick((t) => t + 1);
   }, []);
-  return { ...state, reload };
+  const setData = useCallback((updater) => {
+    setState((s) => ({
+      ...s,
+      data: typeof updater === 'function' ? updater(s.data) : updater,
+    }));
+  }, []);
+  return { ...state, reload, setData };
 }
 
 // Sort state for a table: sort = { key, dir } | initial, onSort(key) cycles asc → desc → initial.

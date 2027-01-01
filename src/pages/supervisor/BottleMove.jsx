@@ -142,7 +142,7 @@ function BottleJob({ mode, station, setParams }) {
   );
 
   return (
-    <div className="stack">
+    <div className="stack bottle-job">
       <p><Link to="/oxygen" className="back-link">← Oxygen bottles</Link></p>
       <div className="segmented" role="radiogroup" aria-label="What are you doing">
         {Object.entries(MODES).map(([k, m]) => (
@@ -165,7 +165,7 @@ function BottleJob({ mode, station, setParams }) {
 
       {mode === 'move' && (
         <section className="card stack-sm">
-          <div className="row-wrap">
+          <div className="bottle-stations">
             {stationSelect('From (fulls loaded here)', from, setFrom)}
             {stationSelect('To (fulls dropped here)', to, setTo)}
           </div>

@@ -20,6 +20,6 @@ test('Counts and Activity rows keep the name column wide and Delete for good cli
   const browser = await findBrowser();
   if (!browser) skip(NO_BROWSER);
   const results = await measureActivityLayout();
-  expect(results.map((page) => page.width)).toEqual([800, 950, 1280, 390]);
+  expect(results.map((page) => page.width)).toEqual([768, 800, 950, 1280, 390]);
   expect(layoutProblems(results)).toEqual([]);
 }, 30000);

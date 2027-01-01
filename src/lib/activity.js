@@ -131,6 +131,17 @@ export function matchesActivityFilter(entry, filter) {
   return true;
 }
 
+// Drop a deleted entry from the list right away, before the reload finishes.
+export function withoutBatch(rows, batchId) {
+  return (rows || []).filter((row) => row.batch_id !== batchId);
+}
+
+// Mark reversed lines immediately so they leave the default list (or show as reversed).
+export function markEventsReversed(rows, ids, reversal) {
+  const set = new Set(ids);
+  return (rows || []).map((row) => (set.has(row.id) ? { ...row, void: row.void || reversal } : row));
+}
+
 export function visibleActivity(rows, { showReversed = false, filter = 'all', search = '' } = {}) {
   return (rows || []).filter((entry) => (showReversed || !entry.void)
     && matchesActivityFilter(entry, filter)
