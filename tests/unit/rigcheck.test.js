@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups } from '../../src/lib/rigcheck.js';
+import { outOfRange, readingWarning, rigDraftHasContent, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups } from '../../src/lib/rigcheck.js';
 
 const v = { id: 'a', label: 'SO-50', info: { type: 'Ambulance' } };
 const gas = { id: 'b', label: 'SO-80', info: { type: 'Ambulance', fuel: 'Gas', meter: false } };
@@ -92,6 +92,18 @@ test('readingWarning: lower or a big jump asks the crew to check, then the tick 
   expect(rigPayload(v, { ...a, reading_confirmed: true }).reading_confirmed).toBe(true);
   expect(rigPayload(v, { ...good, miles: '32300', hours: '4890', reading_confirmed: true }).reading_confirmed).toBeUndefined();
   expect(readingWarning({ label: 'SO-61', info: {} }, a)).toBeNull(); // no last reading yet
+});
+
+test('a restored rig check draft is unfinished only when something is filled in', () => {
+  expect(rigDraftHasContent(null)).toBe(false);
+  expect(rigDraftHasContent({ badge: '70001', vehicleId: '', unit: '', answers: {}, subId: 'x' })).toBe(false);
+  expect(rigDraftHasContent({ vehicleId: 'veh-1', answers: {} })).toBe(true);
+  expect(rigDraftHasContent({ unit: 'MS311', answers: {} })).toBe(true);
+  expect(rigDraftHasContent({ answers: { miles: '12000' } })).toBe(true);
+  expect(rigDraftHasContent({ answers: { ewd: false } })).toBe(true);
+  expect(rigDraftHasContent({ answers: { missing: { ewd: '' } } })).toBe(false);
+  expect(rigDraftHasContent({ answers: { expired: [{}] } })).toBe(false);
+  expect(rigDraftHasContent({ answers: { expired: [{ name: 'Aspirin' }] } })).toBe(true);
 });
 
 test('requires complete medication rows and drops stale details after switching back', () => {

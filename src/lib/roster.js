@@ -75,3 +75,12 @@ export function toImportRows(rows) {
     badge, name, role, email: email || null, home_station: home_station || null,
   }));
 }
+
+export const badgeFormatOk = (badge) => /^70[0-9]{3}$/.test(String(badge ?? '').trim());
+
+// New people, and anyone whose badge is being changed, still need the 70xxx format.
+// An existing person keeping an older badge can save other fields such as home station.
+export function badgeFormatRequired(draft) {
+  if (!draft?.id) return true;
+  return String(draft.badge ?? '').trim() !== String(draft.originalBadge ?? draft.badge ?? '').trim();
+}

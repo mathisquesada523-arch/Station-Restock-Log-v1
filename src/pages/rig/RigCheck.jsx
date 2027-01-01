@@ -6,10 +6,11 @@ import { useAuth } from '../../auth/context.js';
 import { formatTime } from '../../lib/time.js';
 import { deviceLabel, newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import {
-  damageLocations, medications, oxygenAlert, NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
+  damageLocations, medications, oxygenAlert, NUMBERS, SWITCH_REASONS, YES_NO, asked, hasMeter, needsMore, outOfRange, readingWarning, rigDraftHasContent, rigForm, rigIssue, rigPayload, unitAllowed, unitGroups, vehicleGroups,
 } from '../../lib/rigcheck.js';
 import { Loading, Modal, Notice } from '../../components/ui.jsx';
 import './rig.css';
+import { askConfirm } from '../../lib/ask.js';
 import { unitName } from '../../lib/unitNames.js';
 
 const DRAFT = 'restock.rig.draft';
@@ -105,6 +106,7 @@ export default function RigCheck() {
   const [why, setWhy] = useState('');
   const [other, setOther] = useState('');
   const [done, setDone] = useState(null);
+  const [continuing, setContinuing] = useState(() => rigDraftHasContent(draft));
 
   useEffect(() => {
     if (!done) writeLocal(DRAFT, { badge, vehicleId, unit, answers: a, subId });
@@ -121,6 +123,13 @@ export default function RigCheck() {
   const reset = () => {
     setVehicleId(''); setUnit(''); setA({}); setSubId(newSubmissionId());
     setReason(null); setWhy(''); setOther(''); setConflicts(null); setError(null);
+    setContinuing(false);
+  };
+
+  const startOver = async () => {
+    if (!(await askConfirm('Start over? This clears the unfinished rig check on this phone.', 'Start over'))) return;
+    writeLocal(DRAFT, null);
+    reset();
   };
 
   if (done) {
@@ -161,6 +170,7 @@ export default function RigCheck() {
       });
       writeLocal(DRAFT, null);
       setConflicts(null);
+      setContinuing(false);
       setDone({ duplicate: res.duplicate, vehicle: vehicle.label, unit, problems: res.problems || [], reading: res.reading !== false });
       window.scrollTo(0, 0);
     } catch (e) {
@@ -202,6 +212,14 @@ export default function RigCheck() {
   return (
     <form className="stack narrow rig" onSubmit={submit} noValidate>
       <h1>Rig check</h1>
+      {continuing && (
+        <Notice kind="info">
+          <div className="rig-draft-note">
+            <span>Continuing your unfinished rig check</span>
+            <button type="button" className="btn btn-sm" onClick={startOver}>Start over</button>
+          </div>
+        </Notice>
+      )}
 
       <section className="card stack">
         <h2>Vehicle and unit</h2>
