@@ -38,6 +38,30 @@ export function parseBottles(text, size = 'D') {
   return { numbers, bad, twice };
 }
 
+// Add bottles: a typed D/M/E letter picks the size. Bare digits keep the chosen size.
+// Mixed letters in one save are reported so the dialog does not silently drop them.
+export function inferAddBottleSize(text, fallback = 'E') {
+  const raw = String(text ?? '').trim();
+  const fallbackSize = BOTTLE_SIZES.includes(String(fallback || '').toUpperCase())
+    ? String(fallback).toUpperCase()
+    : 'E';
+  if (!raw) return { size: fallbackSize, mixed: false };
+  const sizes = new Set();
+  const range = raw.match(/^([DME]?)(\d+)\s*[-–]\s*([DME]?)(\d+)$/i);
+  if (range) {
+    if (range[1]) sizes.add(range[1].toUpperCase());
+    if (range[3]) sizes.add(range[3].toUpperCase());
+  } else {
+    for (const token of raw.split(/[\s,;]+/).filter(Boolean)) {
+      const letter = token.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^([DME])/);
+      if (letter) sizes.add(letter[1]);
+    }
+  }
+  if (sizes.size > 1) return { size: fallbackSize, mixed: true };
+  if (sizes.size === 1) return { size: [...sizes][0], mixed: false };
+  return { size: fallbackSize, mixed: false };
+}
+
 // "E1-E40", "1-40" with a size, or a normal typed list.
 export function parseBottleRange(text, size = 'E') {
   const raw = String(text ?? '').trim();

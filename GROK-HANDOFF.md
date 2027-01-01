@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, bottle move undo and Add bottles size, branch `grok/bottle-undo-add-size`**
+- What changed and why: Demo test of Delete for good on an oxygen move. D0001 was not seen, marked full at Station 22, then moved to Station 31. Deleting the move put it back to full at Station 22 and left the mark. That is the right restore: the move replaced "full at Station 22", so that is the state to return to. Marks have no batch and do not write Activity lines, so they cannot be deleted for good from Activity. Add bottles opened on size E, and typing D0999 saved as "Not added" until the size was switched to D. The dialog now takes D, M or E from a typed letter, still uses the chosen size for bare digits, and still stores E as E plus 4 digits.
+- Files: `src/lib/bottles.js`, `src/pages/supervisor/OxygenBottles.jsx`, `tests/unit/bottles.test.js`, `tests/db/admin-delete.test.js`, `tests/db/e-bottles.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 441 passed. `npm run build` passed.
+- Not checked: signed-in clicking on a preview or the TEST COPY (no demo login here). Live, demo and Docker databases untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Dec 31, 2026 ~10:35 PM ET, live database updated, branch `grok/mog`**
 - What changed and why: With the owner's yes ("Yes, push it live"), the 4 MOG migrations were applied to the LIVE database (restock-v2) on Dec 31, 2026, in order: `20261231000100_v2_mog_fill`, `20261231000200_v2_e_bottles_mog`, `20270101000100_v2_e_tank_setup`, `20270101000200_v2_mog_fill_delete`. They only add things. A backup of live was saved first, outside the repo. History rows for the 4 were added by hand, as earlier live releases did.
 - Files: notes only (`AGENTS.md`, `GROK-HANDOFF.md`). No migration file was edited.

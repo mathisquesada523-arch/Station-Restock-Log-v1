@@ -5,7 +5,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import { hydroStatus, BOTTLE_STATUS, BOTTLE_TYPE, BOTTLE_SIZES, BOTTLE_SIZE_LABEL, bottleSummary, bottleType, filterBottles, bottleWhere, bottleNumber, parseBottleRange } from '../../lib/bottles.js';
+import { hydroStatus, BOTTLE_STATUS, BOTTLE_TYPE, BOTTLE_SIZES, BOTTLE_SIZE_LABEL, bottleSummary, bottleType, filterBottles, bottleWhere, bottleNumber, parseBottleRange, inferAddBottleSize } from '../../lib/bottles.js';
 import { askConfirm } from '../../lib/ask.js';
 import { fleetTime } from '../../lib/vpm.js';
 import { formatDate, formatDateTime } from '../../lib/time.js';
@@ -364,13 +364,15 @@ function AddBottles({ open, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
-  const parsed = parseBottleRange(text, size);
+  const inferred = inferAddBottleSize(text, size);
+  const activeSize = inferred.mixed ? size : inferred.size;
+  const parsed = inferred.mixed ? { numbers: [], bad: [], twice: [] } : parseBottleRange(text, activeSize);
   const save = async () => {
-    if (busy || !parsed.numbers.length || parsed.bad.length) return;
+    if (busy || inferred.mixed || !parsed.numbers.length || parsed.bad.length) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await rpc('add_oxygen_bottles', { p_numbers: text.trim(), p_size: size, p_material: material || null });
+      const r = await rpc('add_oxygen_bottles', { p_numbers: text.trim(), p_size: activeSize, p_material: material || null });
       setResult(r);
       setText('');
       onSaved();
@@ -387,15 +389,23 @@ function AddBottles({ open, onClose, onSaved }) {
     <div className="stack-sm">
       <div className="segmented" role="radiogroup" aria-label="Bottle size">
         {BOTTLE_SIZES.map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? 'seg on' : 'seg'}
+          <button key={s} type="button" role="radio" aria-checked={activeSize === s} className={activeSize === s ? 'seg on' : 'seg'}
             onClick={() => setSize(s)}>{BOTTLE_SIZE_LABEL[s]}</button>
         ))}
       </div>
       <label className="field">
         <span>Numbers or a range</span>
-        <input value={text} placeholder="e.g. E1-E40" autoComplete="off" spellCheck={false}
-          onChange={(e) => { setText(e.target.value); setResult(null); setError(null); }} />
+        <input value={text} placeholder="e.g. E1-E40 or D0999" autoComplete="off" spellCheck={false}
+          onChange={(e) => {
+            const next = e.target.value;
+            setText(next);
+            const picked = inferAddBottleSize(next, size);
+            if (!picked.mixed) setSize(picked.size);
+            setResult(null);
+            setError(null);
+          }} />
       </label>
+      <p className="muted small">Digits alone use the size above. Type D, M or E to pick the size.</p>
       <label className="field">
         <span>Type (optional)</span>
         <select value={material} onChange={(e) => setMaterial(e.target.value)}>
@@ -404,6 +414,7 @@ function AddBottles({ open, onClose, onSaved }) {
           <option value="aluminum">Aluminum</option>
         </select>
       </label>
+      {inferred.mixed && <p className="muted small">Add one size at a time (D, M or E).</p>}
       {parsed.numbers.length > 0 && <p className="muted small">{parsed.numbers.length} bottle{parsed.numbers.length === 1 ? '' : 's'}: {parsed.numbers[0]}{parsed.numbers.length > 1 ? `–${parsed.numbers.at(-1)}` : ''}</p>}
       {parsed.bad.length > 0 && <p className="muted small">Not a bottle number: {parsed.bad.join(', ')}</p>}
       {error && <Notice kind="error">{error}</Notice>}
@@ -414,7 +425,7 @@ function AddBottles({ open, onClose, onSaved }) {
           {result.bad?.length ? ` Not added: ${result.bad.join(', ')}.` : ''}
         </Notice>
       )}
-      <button type="button" className="btn btn-primary" disabled={busy || !parsed.numbers.length || parsed.bad.length} onClick={save}>
+      <button type="button" className="btn btn-primary" disabled={busy || inferred.mixed || !parsed.numbers.length || parsed.bad.length} onClick={save}>
         {busy ? 'Saving…' : 'Add'}
       </button>
     </div>

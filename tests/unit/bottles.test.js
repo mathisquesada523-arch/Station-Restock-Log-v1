@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bottleNumber, bottleSummary, filterBottles, parseBottles, parseBottleRange } from '../../src/lib/bottles.js';
+import { bottleNumber, bottleSummary, filterBottles, inferAddBottleSize, parseBottles, parseBottleRange } from '../../src/lib/bottles.js';
 
 describe('bottle numbers', () => {
   test('digits take the size and leading zeros, letters keep theirs', () => {
@@ -20,6 +20,21 @@ describe('bottle numbers', () => {
     expect(parseBottleRange('E1-E3', 'E').numbers).toEqual(['E0001', 'E0002', 'E0003']);
     expect(parseBottleRange('1-2', 'E').numbers).toEqual(['E0001', 'E0002']);
     expect(parseBottleRange('E1, E3', 'E').numbers).toEqual(['E0001', 'E0003']);
+    expect(bottleNumber('12', 'E')).toBe('E0012');
+    expect(bottleNumber('E12')).toBe('E0012');
+  });
+
+  test('Add bottles infers D/M/E from a typed letter and keeps E as 4 digits', () => {
+    expect(inferAddBottleSize('D0999', 'E')).toEqual({ size: 'D', mixed: false });
+    expect(inferAddBottleSize('m7', 'E')).toEqual({ size: 'M', mixed: false });
+    expect(inferAddBottleSize('E1-E3', 'D')).toEqual({ size: 'E', mixed: false });
+    expect(inferAddBottleSize('D1-D3', 'E')).toEqual({ size: 'D', mixed: false });
+    expect(inferAddBottleSize('0999', 'E')).toEqual({ size: 'E', mixed: false });
+    expect(inferAddBottleSize('D1 M2', 'E')).toEqual({ size: 'E', mixed: true });
+    expect(inferAddBottleSize('', 'E')).toEqual({ size: 'E', mixed: false });
+    expect(parseBottleRange('D0999', inferAddBottleSize('D0999', 'E').size).numbers).toEqual(['D0999']);
+    expect(parseBottleRange('D1-D2', 'D').numbers).toEqual(['D0001', 'D0002']);
+    expect(parseBottleRange('12', 'E').numbers).toEqual(['E0012']);
   });
 
   test('a typed list: spaces or commas, mixed sizes, bad and doubles reported', () => {
