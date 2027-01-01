@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, phone polish, branch `grok/mog`, no pull request**
+- What changed and why: MOG History showed Load more with only a few fills because the unused extra page started as not done. It now waits for the first page. MOG size buttons say D, M and E so the label is not cut off. Sheets start below the TEST COPY banner. On a phone the last odd Oxygen button spans both columns.
+- Files: `src/lib/mog.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/mog.test.js`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 434 passed. `npm run build` passed.
+- Not checked: a fresh 390px phone pass. Live and demo untouched.
+- Database change needed: none.
+- Next step: owner reviews `grok/mog`. No new migration.
+
 **[Grok] Jan 1, 2027, E tank setup, Oxygen phone layout, MOG Load more, branch `grok/mog`, no pull request**
 - What changed and why: Admins can mark Supplies items as D/M/E tanks and link the empty twin, so E tanks can work like D and M once set up. Crews only see E bottle fields when an E full tank is on the crew list. MOG History Load more only shows when another fill exists. Oxygen actions, including Add bottles, are buttons; on a phone they sit in a 2-column grid. Add bottles opens in a sheet. Edit number is full width on a phone.
 - Files: `supabase/migrations/20270101000100_v2_e_tank_setup.sql`, `src/pages/admin/Supplies.jsx`, `src/pages/emt/UsageLog.jsx`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/index.css`, `tests/db/e-bottles.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.

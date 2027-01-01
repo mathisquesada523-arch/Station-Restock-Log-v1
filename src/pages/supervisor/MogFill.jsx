@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
-import { BOTTLE_STATUS, BOTTLE_SIZE_LABEL, bottleWhere, hydroStatus } from '../../lib/bottles.js';
+import { BOTTLE_STATUS, bottleWhere, hydroStatus } from '../../lib/bottles.js';
 import { fleetTime } from '../../lib/vpm.js';
 import { formatDateTime } from '../../lib/time.js';
 import { readLocal, writeLocal } from '../../lib/device.js';
 import { EmptyState, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 import {
   HYDRO_LABELS, MOG_LOCATION_KEY, MOG_NOTE_MAX, MOG_SIZES, MOG_TARGET_PSI,
-  defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
+  defaultMogLocation, fillHistoryHasMore, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
 } from '../../lib/mog.js';
 
 const todayInNJ = () => fleetTime().slice(0, 10);
@@ -151,7 +151,7 @@ function RefillForm() {
       <div className="segmented" role="radiogroup" aria-label="Bottle size">
         {MOG_SIZES.map((s) => (
           <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? 'seg on' : 'seg'}
-            onClick={() => { setSize(s); setError(null); }}>{BOTTLE_SIZE_LABEL[s]}</button>
+            onClick={() => { setSize(s); setError(null); }}>{s}</button>
         ))}
       </div>
       <button type="button" className="link-btn" onClick={() => { setSeveral(!several); setError(null); setRowResults(null); }}>
@@ -258,12 +258,15 @@ function FillHistory() {
     () => rpc('mog_fills', { p_limit: PAGE + 1, p_before: null, p_number: search.trim() || null }),
     `mog-history-${search}`,
   );
-  const [extra, setExtra] = useState({ search: '', rows: [], done: false });
+  const [extra, setExtra] = useState({ search: '', rows: [], hasMore: false, ready: false });
   const [more, setMore] = useState(false);
   const firstPage = takeFillPage(first.data || [], PAGE);
-  const extraRows = extra.search === search ? extra.rows : [];
+  const extraReady = extra.search === search && extra.ready;
+  const extraRows = extraReady ? extra.rows : [];
   const rows = [...firstPage.rows, ...extraRows];
-  const finished = extra.search === search ? extra.done : !firstPage.hasMore;
+  const hasMore = fillHistoryHasMore({
+    firstRows: first.data || [], pageSize: PAGE, extraReady, extraHasMore: extra.hasMore,
+  });
 
   const loadMore = async () => {
     if (!rows.length) return;
@@ -272,10 +275,10 @@ function FillHistory() {
       const page = takeFillPage(await rpc('mog_fills', {
         p_limit: PAGE + 1, p_before: rows.at(-1).filled_at, p_number: search.trim() || null,
       }) || [], PAGE);
-      setExtra({ search, rows: [...extraRows, ...page.rows], done: !page.hasMore });
+      setExtra({ search, rows: [...extraRows, ...page.rows], hasMore: page.hasMore, ready: true });
     } catch (err) {
       first.reload();
-      setExtra({ search, rows: extraRows, done: extra.done, error: err.message });
+      setExtra({ search, rows: extraRows, hasMore: extra.hasMore, ready: extra.ready, error: err.message });
     } finally {
       setMore(false);
     }
@@ -307,7 +310,7 @@ function FillHistory() {
           ))}
         </ul>
       )}
-      {!finished && rows.length > 0 && (
+      {hasMore && rows.length > 0 && (
         <button type="button" className="btn" disabled={more || first.loading} onClick={loadMore}>
           {more ? 'Loading…' : 'Load more'}
         </button>

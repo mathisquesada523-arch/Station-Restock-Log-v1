@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  MOG_DEFAULT_STATION, MOG_SIZES, defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
+  MOG_DEFAULT_STATION, MOG_SIZES,   defaultMogLocation, fillHistoryHasMore, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
 } from '../../src/lib/mog.js';
 
 const today = '2026-12-31';
@@ -56,5 +56,9 @@ describe('MOG fill checks', () => {
     expect(takeFillPage(Array.from({ length: 51 }, (_, i) => i))).toEqual({
       rows: Array.from({ length: 50 }, (_, i) => i), hasMore: true,
     });
+    // A fresh History tab starts with an unused extra page. Seven fills must not show Load more.
+    expect(fillHistoryHasMore({ firstRows: Array.from({ length: 7 }, (_, i) => i), extraReady: false })).toBe(false);
+    expect(fillHistoryHasMore({ firstRows: Array.from({ length: 51 }, (_, i) => i), extraReady: false })).toBe(true);
+    expect(fillHistoryHasMore({ firstRows: [], extraReady: true, extraHasMore: false })).toBe(false);
   });
 });

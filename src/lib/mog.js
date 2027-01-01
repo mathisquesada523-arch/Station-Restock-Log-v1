@@ -66,6 +66,12 @@ export function takeFillPage(rows, pageSize = 50) {
   return { rows: list.slice(0, pageSize), hasMore: list.length > pageSize };
 }
 
+// extra.ready is false until Load more has been pressed for this search.
+export function fillHistoryHasMore({ firstRows, pageSize = 50, extraReady = false, extraHasMore = false }) {
+  if (extraReady) return extraHasMore;
+  return takeFillPage(firstRows, pageSize).hasMore;
+}
+
 export function defaultMogLocation(locations, savedId) {
   const list = locations || [];
   if (savedId && list.some((l) => l.id === savedId)) return savedId;
