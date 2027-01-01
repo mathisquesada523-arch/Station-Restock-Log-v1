@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, Counts row layout, branch `grok/counts-layout`**
+- What changed and why: On desktop Counts, the station name was squeezed into about 28px ('Stati / 31'). Activity rows use a 3-column grid for the type icon, but Counts rows have no icon, so the text landed in that first column. Counts now use two columns: text takes the leftover width, Undo count and ⋯ stay on the right. Activity rows still use the icon column. Delete for good stays clickable.
+- Files: `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `tests/unit/activity-layout.test.js`, `eslint.config.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 453 passed. `npm run build` passed. At 950px, Counts admin text column went from 28px to 739px of a 913px row; Station 31 is no longer clipped.
+- Not checked: signed-in clicking on a preview (no demo login here). Live database untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, Activity page cleanup, branch `grok/activity-cleanup`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/6**
 - What changed and why: Supervisors found Activity confusing. History was not older activity, Reverse hid the row, Delete for good appeared on every line, oxygen moves looked like restocks, and the phone header used half the screen. The page now has Activity and Counts, type chips, Show reversed, folded entries of 2+ lines, clear labels, one Delete for good per entry in a menu, and compact rows. Old hide-on-this-device keys are cleared so those rows are not stuck hidden. MOG History can open from `/oxygen/mog?tab=history`. Follow-up after local testing: reversed rows no longer fade the whole line, so Delete for good stays clickable; phone chips wrap; admin ⋯ sits with the row without making it taller; phone dates drop the weekday; Print uses the same cleaned Added note as the screen. Second follow-up: phone item names break only between words, and admin rows no longer reserve a right column for ⋯, so names match supervisor width.
 - Files: `src/pages/supervisor/Review.jsx`, `src/lib/activity.js`, `src/lib/time.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/activity.test.js`, `tests/unit/time.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.

@@ -1057,9 +1057,15 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .activity-help > p { margin: 6px 0 0; max-width: 42ch; }
 .activity-page .event-list { overflow: visible; }
 .activity-page .event-list .event {
-  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
   padding: 8px 10px; gap: 8px; align-items: start;
 }
+/* Activity lines have a type icon; Counts rows do not. Without this, Counts text sits in the 28px icon column. */
+.activity-page .event-list .event:has(> .event-type) {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+.activity-page .event-list .event > .event-main { min-width: 0; }
+.activity-page .event-list .event > .event-actions { justify-self: end; }
 .activity-page .event:has(.event-more[open]) { position: relative; z-index: 10; }
 .activity-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .activity-page .when-short { display: none; }
