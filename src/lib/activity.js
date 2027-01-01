@@ -98,6 +98,11 @@ export function visibleNote(entry) {
   return note;
 }
 
+// Print uses the same cleaned note as the screen, including a blank Added note.
+export function printNote(entry) {
+  return visibleNote(entry);
+}
+
 export function bottleNumbersIn(entry) {
   return String(entry?.note || '').match(BOTTLE_IN_TEXT) || [];
 }

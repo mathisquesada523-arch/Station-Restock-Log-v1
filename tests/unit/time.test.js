@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatAge, formatDateTime, formatTime, hoursSince } from '../../src/lib/time.js';
+import { formatAge, formatDateTime, formatDateTimeShort, formatTime, hoursSince } from '../../src/lib/time.js';
 
 test('formats in America/New_York, standard time', () => {
   // 04:40 UTC on Dec 15 = 11:40 PM Mon Dec 14 in New York (EST, UTC-5)
@@ -24,6 +24,12 @@ test('a count that crosses midnight shows the right day', () => {
 test('blank or bad values show a dash', () => {
   expect(formatDateTime(null)).toBe('—');
   expect(formatDateTime('nope')).toBe('—');
+  expect(formatDateTimeShort(null)).toBe('—');
+});
+
+test('short date-time drops the weekday so phone Activity rows can fit', () => {
+  expect(formatDateTimeShort('2026-12-15T04:40:00Z')).toBe('Dec 14, 11:40 PM');
+  expect(formatDateTimeShort('2026-12-15T04:40:00Z')).not.toMatch(/Mon/);
 });
 
 test('ages', () => {

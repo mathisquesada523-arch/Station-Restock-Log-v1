@@ -7,11 +7,11 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import {
   ACTIVITY_PAGE_SIZE, activityLabel, clearActivityHiddenState, countsCapHit,
-  entryActions, entryWhat, groupActivity, recentEntries, reverseWholeLabel, visibleActivity, visibleNote,
+  entryActions, entryWhat, groupActivity, printNote, recentEntries, reverseWholeLabel, visibleActivity, visibleNote,
 } from '../../lib/activity.js';
 import { ROLE_LABELS, useAuth } from '../../auth/context.js';
-import { formatDateTime } from '../../lib/time.js';
-import { Badge, ChipBar, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
+import { formatDateTime, formatDateTimeShort } from '../../lib/time.js';
+import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
 import { askText } from '../../lib/ask.js';
 
 const EVENT_SORT = {
@@ -92,6 +92,15 @@ function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm
     }
   };
   return <button type="button" className={className} disabled={busy} onClick={run}>{busy ? 'Deleting…' : label}</button>;
+}
+
+function When({ value }) {
+  return (
+    <>
+      <span className="when-full">{formatDateTime(value)}</span>
+      <span className="when-short">{formatDateTimeShort(value)}</span>
+    </>
+  );
 }
 
 function MoreMenu({ children }) {
@@ -253,11 +262,11 @@ function Activity({ can, role }) {
           </div>
           <div className="muted small event-meta">
             {placeText(e)}
-            {' · '}{formatDateTime(e.occurred_at)}
+            {' · '}<When value={e.occurred_at} />
             {' · '}{actorText(e)}
           </div>
           {note && <div className="small event-note">{note}</div>}
-          {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
+          {e.void && <div className="small">Reversed <When value={e.void.recorded_at} /> by {e.void.actor?.display_name}: {e.void.note}</div>}
         </div>
         {lineActions(e, { grouped })}
       </li>
@@ -285,7 +294,7 @@ function Activity({ can, role }) {
             </span>
             <span className="muted small event-meta">
               {placeText(first)}
-              {' · '}{formatDateTime(first.occurred_at)}
+              {' · '}<When value={first.occurred_at} />
               {' · '}{first.actor ? first.actor.display_name : 'Unknown'}
             </span>
           </summary>
@@ -315,7 +324,7 @@ function Activity({ can, role }) {
           rows: rows.map((e) => [formatDateTime(e.occurred_at), activityLabel(e),
             [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, e.quantity,
             [e.actor?.display_name, e.actor?.badge].filter(Boolean).join(' · '),
-            [e.flagged && (e.flag_reason || 'Flagged'), visibleNote(e) || e.note, e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
+            [e.flagged && (e.flag_reason || 'Flagged'), printNote(e), e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
         }]} />}
         {tab !== 'counts' && <RefreshButton source={events} />}
       </PageHeader>
@@ -332,12 +341,12 @@ function Activity({ can, role }) {
         ))}
       </div>
       {tab === 'counts' ? <CountsList can={can} /> : <>
-      <ChipBar label="Activity type">
+      <div className="activity-chips" role="group" aria-label="Activity type">
         {TYPE_CHIPS.map(([v, l]) => (
           <button key={v} type="button" className={filter === v ? 'chip on' : 'chip'} aria-pressed={filter === v}
             onClick={() => { setFilter(v); resetList(); }}>{l}</button>
         ))}
-      </ChipBar>
+      </div>
       <div className="activity-toolbar">
         <label className="check small">
           <input type="checkbox" checked={showReversed} onChange={(e) => { setShowReversed(e.target.checked); resetList(); }} />
@@ -494,7 +503,7 @@ function CountsList({ can }) {
                 {c.undone && <Badge>Undone</Badge>}
               </div>
               <div className="muted small event-meta">
-                {formatDateTime(c.counted_at)} · {c.counted_by_name || 'Unknown'}
+                <When value={c.counted_at} /> · {c.counted_by_name || 'Unknown'}
                 {' · '}{c.count_lines} item{c.count_lines === 1 ? '' : 's'}
                 {c.need_lines > 0 && <> · {c.open_needs} open</>}
               </div>

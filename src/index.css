@@ -634,7 +634,9 @@ details.card[open] > summary { margin-bottom: 10px; }
   padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .event.flagged { border-left: 3px solid var(--warn-line); }
-.event.voided { opacity: 0.6; }
+/* Fade the row content, not the whole row: opacity on the row traps the ⋯ menu under the next line. */
+.event.voided .event-main,
+.event.voided .event-type { opacity: 0.65; }
 .event.voided strong { text-decoration: line-through; }
 .event-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .event-list .event { justify-content: flex-start; align-items: flex-start; }
@@ -1053,10 +1055,16 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .activity-help > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; font-weight: 550; list-style: none; }
 .activity-help > summary::-webkit-details-marker { display: none; }
 .activity-help > p { margin: 6px 0 0; max-width: 42ch; }
+.activity-page .event-list { overflow: visible; }
 .activity-page .event-list .event {
   display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
   padding: 8px 10px; gap: 8px; align-items: start;
 }
+.activity-page .event:has(.event-more[open]) { position: relative; z-index: 10; }
+.activity-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.activity-page .when-short { display: none; }
+.activity-page .event-actions { flex-wrap: nowrap; align-items: center; }
+.activity-page .event-more > summary { min-width: 32px; min-height: 32px; padding: 0 6px; }
 .activity-page .event-type { width: 28px; height: 28px; }
 .activity-page .event-main { gap: 1px; }
 .activity-page .row-title { gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -1080,8 +1088,18 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 @media (max-width: 639px) {
   .activity-page .page-header { align-items: flex-start; }
   .activity-help { margin-left: 0; }
-  .activity-page .chip { padding-inline: 10px; font-size: 0.82rem; }
-  .activity-page .event-actions .btn-sm { padding-inline: 10px; }
+  .activity-page .chip { padding-inline: 10px; font-size: 0.82rem; min-height: 34px; }
+  .activity-page .event-actions .btn-sm { padding-inline: 10px; min-height: 32px; }
+  .activity-page .when-full { display: none; }
+  .activity-page .when-short { display: inline; }
+  .activity-page .event-meta { white-space: normal; overflow: visible; text-overflow: unset; }
+  .activity-page .row-title { flex-wrap: nowrap; }
+  .activity-page .event-group .row-title strong,
+  .activity-page .event-qty { white-space: nowrap; }
+  /* Keep ⋯ out of the title row so admin rows stay the same height as supervisor rows. */
+  .activity-page .event-list .event:has(.event-more) { position: relative; padding-right: 40px; }
+  .activity-page .event-more { position: absolute; bottom: 8px; right: 6px; z-index: 2; }
+  .activity-page .event:has(.event-more[open]) .event-more { z-index: 11; }
 }
 
 .bottle-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

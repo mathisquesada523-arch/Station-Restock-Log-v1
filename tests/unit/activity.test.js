@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityLabel, clearActivityHiddenState, countsCapHit, entryActions, groupActivity, groupEntries,
-  matchesActivitySearch, reverseWholeLabel, visibleActivity, visibleNote,
+  matchesActivitySearch, printNote, reverseWholeLabel, visibleActivity, visibleNote,
 } from '../../src/lib/activity.js';
 
 const ev = (id, batch_id, extra = {}) => ({ id, batch_id, ...extra });
@@ -34,6 +34,11 @@ describe('activity labels', () => {
     expect(visibleNote({ note: 'Added: other (no note)' })).toBe('');
     expect(visibleNote({ note: 'Added: set aside from Station 22' })).toBe('set aside from Station 22');
     expect(visibleNote({ note: 'Oxygen move (full): D0001' })).toBe('Oxygen move (full): D0001');
+  });
+  it('prints the same cleaned note as the screen, including a blank Added note', () => {
+    expect(printNote({ note: 'Added: other (no note)' })).toBe('');
+    expect(printNote({ note: 'Added: set aside from Station 22' })).toBe('set aside from Station 22');
+    expect(printNote({ note: 'Oxygen move (full): D0001' })).toBe('Oxygen move (full): D0001');
   });
   it('asks to reverse the whole add, not a delivery', () => {
     expect(reverseWholeLabel({ event_type: 'delivery_received', note: 'Added: other (no note)' }, 3))
