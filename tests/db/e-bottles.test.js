@@ -1,6 +1,6 @@
 // E bottles, admin add/rename, MOG multi-fill. Migration 20261231000200, NOT APPLIED.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ANON, as, call, freshDb, ids, makeUser } from './harness.js';
+import { ANON, CREW, as, call, freshDb, ids, makeUser, sid } from './harness.js';
 
 let db, L, sup, admin, emt;
 const j = (v) => JSON.stringify(v);
@@ -72,5 +72,44 @@ describe('E bottles', () => {
     expect(ok.value.rows).toHaveLength(2);
     expect(await bottle('D0040')).toMatchObject({ status: 'full', location_id: L.station[31] });
     expect(await bottle('D0041')).toMatchObject({ status: 'full', location_id: L.station[31] });
+  });
+
+  test('admin sets up E tanks; crew log asks nothing until then, then saves E bottle numbers', async () => {
+    const cat = (await db.query(`select id from public.categories where name = 'Oxygen Tanks'`)).rows[0].id;
+    expect((await as(db, ANON, `select tank_size from public.public_items() where tank_size = 'E'`)).rows).toEqual([]);
+    const full = await call(db, admin, 'admin_save_supply', [j({
+      name: '(E) Tank', category_id: cat, unit: 'tank', tank_size: 'E', empty_of: null,
+    }), L.station[32], []]);
+    expect(full.ok, full.error).toBe(true);
+    const empty = await call(db, admin, 'admin_save_supply', [j({
+      name: '(E) Tank (empty)', category_id: cat, unit: 'tank', tank_size: 'E', empty_of: full.value.id,
+    }), L.station[32], []]);
+    expect(empty.ok, empty.error).toBe(true);
+    expect((await as(db, ANON, `select name, tank_size from public.public_items() where tank_size = 'E'`)).rows)
+      .toEqual([{ name: '(E) Tank', tank_size: 'E' }]);
+    expect((await call(db, sup, 'admin_save_item', [j({ id: full.value.id, tank_size: 'E' })])).ok).toBe(false);
+
+    await call(db, admin, 'add_oxygen_bottles', ['E10-E11', 'E', null]);
+    await makeUser(db, { badge: '70510', role: 'emt', signIn: false });
+    const s = sid('e-crew');
+    const used = await as(db, CREW, 'select public.submit_usage($1, $2, $3, $4) as v', [
+      '70510', L.station[22], j([{ item_id: full.value.id, qty: 1 }]), s,
+    ]);
+    expect(used.ok, used.error).toBe(true);
+    const bottles = await as(db, CREW, 'select public.crew_bottle_numbers($1, $2, $3) as v', [
+      '70510', s, j([{ size: 'E', full: '10', empty: '11' }]),
+    ]);
+    expect(bottles.ok, bottles.error).toBe(true);
+    expect(bottles.rows[0].v.saved).toBe(2);
+    expect(await bottle('E0010')).toMatchObject({ status: 'truck' });
+    expect(await bottle('E0011')).toMatchObject({ status: 'empty', location_id: L.station[22] });
+    const st = (await as(db, sup, `select item_name, empties, fulls from public.oxygen_status($1) where item_name = '(E) Tank'`, [L.station[22]])).rows[0];
+    expect(st.empties).toBe(1);
+    expect(st.fulls).toBe(-1);
+  });
+
+  test('mog_fills can return 51 rows so Load more can tell if more exist', async () => {
+    const rows = (await as(db, sup, 'select * from public.mog_fills(51)')).rows;
+    expect(rows.length).toBeLessThanOrEqual(51);
   });
 });

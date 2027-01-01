@@ -108,15 +108,9 @@ export default function OxygenBottles() {
         }} />
       </PageHeader>
 
-      {write && (
-        <div className="row-wrap oxygen-actions">
-          <Link to={`/oxygen/move?mode=move${q}`} className="btn btn-primary">Move bottles</Link>
-          <Link to={`/oxygen/move?mode=mark${q}`} className="btn">Mark bottles at a station</Link>
-          <Link to="/oxygen/move?mode=vendor" className="btn">Vendor swap</Link>
-          <Link to="/oxygen/mog" className="btn mog-btn">MOG</Link>
-        </div>
+      {(write || can('admin.manage')) && (
+        <OxygenActions write={write} admin={can('admin.manage')} q={q} onSaved={bottles.reload} />
       )}
-      {can('admin.manage') && <AddBottles onSaved={bottles.reload} />}
 
       <div className="stats">
         <Stat label="At stations" value={all.length - summary.other.truck - summary.other.vendor - summary.other.unknown} />
@@ -345,8 +339,25 @@ function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admi
   );
 }
 
-function AddBottles({ onSaved }) {
-  const [open, setOpen] = useState(false);
+function OxygenActions({ write, admin, q, onSaved }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <div className="oxygen-actions">
+        {write && <>
+          <Link to={`/oxygen/move?mode=move${q}`} className="btn btn-primary">Move bottles</Link>
+          <Link to={`/oxygen/move?mode=mark${q}`} className="btn">Mark bottles at a station</Link>
+          <Link to="/oxygen/move?mode=vendor" className="btn">Vendor swap</Link>
+          <Link to="/oxygen/mog" className="btn mog-btn">MOG</Link>
+        </>}
+        {admin && <button type="button" className="btn" onClick={() => setAdding(true)}>Add bottles</button>}
+      </div>
+      {admin && <AddBottles open={adding} onClose={() => setAdding(false)} onSaved={onSaved} />}
+    </>
+  );
+}
+
+function AddBottles({ open, onClose, onSaved }) {
   const [size, setSize] = useState('E');
   const [text, setText] = useState('');
   const [material, setMaterial] = useState('');
@@ -363,18 +374,17 @@ function AddBottles({ onSaved }) {
       setResult(r);
       setText('');
       onSaved();
+      if (!(r.skipped?.length || r.bad?.length)) onClose();
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
   };
-  if (!open) {
-    return <button type="button" className="link-btn" onClick={() => setOpen(true)}>Add bottles</button>;
-  }
   return (
-    <section className="card stack-sm">
-      <strong>Add bottles</strong>
+    <Modal open={open} title="Add bottles" onClose={onClose}
+      actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+    <div className="stack-sm">
       <div className="segmented" role="radiogroup" aria-label="Bottle size">
         {BOTTLE_SIZES.map((s) => (
           <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? 'seg on' : 'seg'}
@@ -404,13 +414,11 @@ function AddBottles({ onSaved }) {
           {result.bad?.length ? ` Not added: ${result.bad.join(', ')}.` : ''}
         </Notice>
       )}
-      <div className="row-wrap">
-        <button type="button" className="btn btn-primary" disabled={busy || !parsed.numbers.length || parsed.bad.length} onClick={save}>
-          {busy ? 'Saving…' : 'Add'}
-        </button>
-        <button type="button" className="btn" onClick={() => { setOpen(false); setResult(null); setError(null); }}>Close</button>
-      </div>
-    </section>
+      <button type="button" className="btn btn-primary" disabled={busy || !parsed.numbers.length || parsed.bad.length} onClick={save}>
+        {busy ? 'Saving…' : 'Add'}
+      </button>
+    </div>
+    </Modal>
   );
 }
 
@@ -435,12 +443,12 @@ function RenameBottle({ b, onSaved }) {
     }
   };
   return (
-    <div className="row-wrap bottle-type-edit">
+    <div className="stack-sm bottle-rename">
       <label className="field">Edit number
         <input value={next} placeholder={b.number} autoComplete="off" spellCheck={false}
           onChange={(e) => { setNext(e.target.value); setError(null); }} />
       </label>
-      <button type="button" className="btn btn-sm" disabled={busy || !parsed || parsed === b.number} onClick={save}>
+      <button type="button" className="btn" disabled={busy || !parsed || parsed === b.number} onClick={save}>
         {busy ? 'Saving…' : 'Save number'}
       </button>
       {error && <Notice kind="error">{error}</Notice>}

@@ -10,7 +10,7 @@ import { readLocal, writeLocal } from '../../lib/device.js';
 import { EmptyState, Loading, Notice, PageHeader } from '../../components/ui.jsx';
 import {
   HYDRO_LABELS, MOG_LOCATION_KEY, MOG_NOTE_MAX, MOG_SIZES, MOG_TARGET_PSI,
-  defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi,
+  defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
 } from '../../lib/mog.js';
 
 const todayInNJ = () => fleetTime().slice(0, 10);
@@ -255,23 +255,24 @@ function RefillForm() {
 function FillHistory() {
   const [search, setSearch] = useState('');
   const first = useAsync(
-    () => rpc('mog_fills', { p_limit: PAGE, p_before: null, p_number: search.trim() || null }),
+    () => rpc('mog_fills', { p_limit: PAGE + 1, p_before: null, p_number: search.trim() || null }),
     `mog-history-${search}`,
   );
   const [extra, setExtra] = useState({ search: '', rows: [], done: false });
   const [more, setMore] = useState(false);
+  const firstPage = takeFillPage(first.data || [], PAGE);
   const extraRows = extra.search === search ? extra.rows : [];
-  const rows = [...(first.data || []), ...extraRows];
-  const finished = extra.search === search ? extra.done : (first.data || []).length < PAGE;
+  const rows = [...firstPage.rows, ...extraRows];
+  const finished = extra.search === search ? extra.done : !firstPage.hasMore;
 
   const loadMore = async () => {
     if (!rows.length) return;
     setMore(true);
     try {
-      const page = await rpc('mog_fills', {
-        p_limit: PAGE, p_before: rows.at(-1).filled_at, p_number: search.trim() || null,
-      }) || [];
-      setExtra({ search, rows: [...extraRows, ...page], done: page.length < PAGE });
+      const page = takeFillPage(await rpc('mog_fills', {
+        p_limit: PAGE + 1, p_before: rows.at(-1).filled_at, p_number: search.trim() || null,
+      }) || [], PAGE);
+      setExtra({ search, rows: [...extraRows, ...page.rows], done: !page.hasMore });
     } catch (err) {
       first.reload();
       setExtra({ search, rows: extraRows, done: extra.done, error: err.message });

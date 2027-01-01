@@ -60,6 +60,12 @@ export function mogFillWarnings({ bottle, endPsi, today }) {
   return warnings;
 }
 
+// Fetch one extra row so Load more only shows when another fill exists.
+export function takeFillPage(rows, pageSize = 50) {
+  const list = rows || [];
+  return { rows: list.slice(0, pageSize), hasMore: list.length > pageSize };
+}
+
 export function defaultMogLocation(locations, savedId) {
   const list = locations || [];
   if (savedId && list.some((l) => l.id === savedId)) return savedId;

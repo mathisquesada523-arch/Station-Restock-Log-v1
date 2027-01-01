@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  MOG_DEFAULT_STATION, MOG_SIZES, defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi,
+  MOG_DEFAULT_STATION, MOG_SIZES, defaultMogLocation, mogBottleNumber, mogFillProblem, mogFillWarnings, parsePsi, takeFillPage,
 } from '../../src/lib/mog.js';
 
 const today = '2026-12-31';
@@ -49,5 +49,12 @@ describe('MOG fill checks', () => {
     expect(defaultMogLocation(locations, null)).toBe('b');
     expect(defaultMogLocation(locations, 'a')).toBe('a');
     expect(defaultMogLocation(locations, 'gone')).toBe('b');
+  });
+
+  test('Load more only when an extra fill was fetched', () => {
+    expect(takeFillPage(Array.from({ length: 50 }, (_, i) => i)).hasMore).toBe(false);
+    expect(takeFillPage(Array.from({ length: 51 }, (_, i) => i))).toEqual({
+      rows: Array.from({ length: 50 }, (_, i) => i), hasMore: true,
+    });
   });
 });

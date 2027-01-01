@@ -1081,8 +1081,13 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .hydro-dates label, .hydro-dates input { min-width: 0; max-width: 100%; }
 .hydro-alert { color: var(--danger); white-space: normal; font-weight: 600; }
 .hydro-alert.soon { color: var(--warn, #975408); }
+.oxygen-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .oxygen-actions .mog-btn { margin-left: auto; }
+.bottle-rename { margin: 12px 0; }
+.bottle-rename .btn, .bottle-rename input { width: 100%; }
 @media (max-width: 639px) {
+  .oxygen-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .oxygen-actions .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
   .oxygen-actions .mog-btn { margin-left: 0; }
 }
 

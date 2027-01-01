@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, E tank setup, Oxygen phone layout, MOG Load more, branch `grok/mog`, no pull request**
+- What changed and why: Admins can mark Supplies items as D/M/E tanks and link the empty twin, so E tanks can work like D and M once set up. Crews only see E bottle fields when an E full tank is on the crew list. MOG History Load more only shows when another fill exists. Oxygen actions, including Add bottles, are buttons; on a phone they sit in a 2-column grid. Add bottles opens in a sheet. Edit number is full width on a phone.
+- Files: `supabase/migrations/20270101000100_v2_e_tank_setup.sql`, `src/pages/admin/Supplies.jsx`, `src/pages/emt/UsageLog.jsx`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/index.css`, `tests/db/e-bottles.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 434 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175. Live and demo untouched. Earlier MOG migrations were not edited.
+- Database change needed: new migration `20270101000100_v2_e_tank_setup.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes. Do not re-apply `20261231000100` or `20261231000200`.
+- Next step: owner reviews. After a yes, apply only `20270101000100` on Docker 5175. E bottles are still not added until he adds them. People non-70 badges were left alone.
+
 **[Grok] Dec 31, 2026, E bottles, MOG sizes and multi-fill, branch `grok/mog`, no pull request**
 - What changed and why: E bottles now work next to D and M. Number format is E + 4 digits (E0012). Width lives in `BOTTLE_WIDTH` and `_bottle_number` so it can become 3 later; the owner is not sure yet. Admins can Add bottles (list or range) and Edit number. MOG fills D, M and E, with an optional Fill several mode saved in one transaction. If there is no E tank item, moves and fills still work and skip the count line.
 - Files: `src/lib/bottles.js`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/BottleMove.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/pages/emt/UsageLog.jsx`, `supabase/migrations/20261231000200_v2_e_bottles_mog.sql`, `tests/db/e-bottles.test.js`, `tests/db/mog-fill.test.js`, `tests/unit/bottles.test.js`, `tests/unit/mog.test.js`, `tests/unit/oxygen.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.
