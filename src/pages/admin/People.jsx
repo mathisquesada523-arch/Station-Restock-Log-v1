@@ -5,7 +5,7 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth, ROLE_LABELS } from '../../auth/context.js';
-import { EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
+import { badgeFormatOk, badgeFormatRequired, EMAIL_ROLES, parseRosterCsv, ROSTER_TEMPLATE, toImportRows } from '../../lib/roster.js';
 import { Badge, Loading, Modal, Notice, PageHeader, SortTh } from '../../components/ui.jsx';
 import { askConfirm } from '../../lib/ask.js';
 
@@ -107,6 +107,10 @@ export default function People() {
 
   const savePerson = (event) => {
     event.preventDefault();
+    if (badgeFormatRequired(draft) && !badgeFormatOk(draft.badge)) {
+      setError('Enter a five-digit badge beginning with 70.');
+      return;
+    }
     return act({ id: 'editor' }, async () => {
       await rpc('admin_save_person_with_home', {
         p_location_id: draft.home_location_id || null,
@@ -202,7 +206,7 @@ export default function People() {
                 </tr>
                 {expanded === p.id && <tr><td colSpan={7}>
                   <div className="row-wrap">
-                    <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => { setError(null); setDraft(p); }}>Edit</button>
+                    <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => { setError(null); setDraft({ ...p, originalBadge: p.badge }); }}>Edit</button>
                     {p.active && p.username && (
                       <button type="button" className="btn btn-sm" disabled={Boolean(busyId)} onClick={() => resetLogin(p)}>Reset password</button>
                     )}
@@ -231,7 +235,9 @@ export default function People() {
         {draft && <form className="stack" onSubmit={savePerson}>
           <label className="field"><span>Name</span><input required maxLength={100} value={draft.display_name}
             onChange={(event) => setDraft({ ...draft, display_name: event.target.value })} /></label>
-          <label className="field"><span>Badge number</span><input required pattern="70[0-9]{3}" inputMode="numeric" maxLength={5} value={draft.badge}
+          <label className="field"><span>Badge number</span><input required inputMode="numeric"
+            maxLength={badgeFormatRequired(draft) ? 5 : 20} value={draft.badge}
+            pattern={badgeFormatRequired(draft) ? '70[0-9]{3}' : undefined}
             readOnly={Boolean(draft.login?.password_set)} onChange={(event) => setDraft({ ...draft, badge: event.target.value })} /></label>
           <label className="field"><span>Position shown on roster</span><input maxLength={80} value={draft.position ?? ''}
             onChange={(event) => setDraft({ ...draft, position: event.target.value })} /></label>

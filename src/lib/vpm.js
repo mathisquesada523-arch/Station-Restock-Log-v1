@@ -6,6 +6,11 @@ export const friday = day => new Date(day + 'T12:00Z').getUTCDay() === 5;
 export const pending = v => (v.onRoster ?? v.active) && !v.away && !v.daily;
 export const current = v => v.info.transfer || v.info;
 export const reading = v => v.latest || v.info.scan || {};
+// Keep a number with its unit so a phone line cannot split "12 mi" or "3 h".
+export function meterText(value, unit) {
+  const shown = value == null || value === '' ? '—' : value;
+  return String(shown) + '\u00a0' + unit;
+}
 export const status = v => v.info.status || 'Unverified';
 export function service(v) {
   const {basis, target, warning} = v.info;

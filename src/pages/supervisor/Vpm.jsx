@@ -7,7 +7,7 @@ import { useAsync } from '../../lib/hooks.js';
 import { rpc } from '../../lib/supabase.js';
 import { Modal, PageHeader } from '../../components/ui.jsx';
 import { compareValues } from '../../lib/sort.js';
-import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, unusual, entered, readingIssue, FLEET_TABS, fleetTab } from '../../lib/vpm.js';
+import { current, reading, status, service, pending, matches, fleetTime, friday, extinguisherDue, vehicleNumber, lower, unusual, entered, readingIssue, FLEET_TABS, fleetTab, meterText } from '../../lib/vpm.js';
 import './vpm.css';
 import { askConfirm } from '../../lib/ask.js';
 import { unitCode, unitName } from '../../lib/unitNames.js';
@@ -30,6 +30,7 @@ const regionOf = v => current(v).region || 'Unassigned';
 const entry = (v,kind,data) => { const rest={...data}; delete rest.sure; return {id:v.id,rev:v.rev,kind,data:rest}; };
 const usable = v => v.active && !v.away && status(v)!=='Away for repairs';
 const actionName = (k,i) => ({Reading:'Enter readings',Profile:'Edit vehicle',Ticket:i.ticket==='Not Started'?'Drop off at Fleet':'Log LOF ticket',Pickup:'Fleet pickup',Damage:'Report damage'})[k]||k;
+const Meter = ({value, unit}) => <span className="vp-meter">{meterText(value, unit)}</span>;
 const ticketOpen = v => ['Not Started','In Progress'].includes(v.info.ticket);
 const fields = (data,update) => (key,label,type='text',required=false) => {
   const props = {value:data[key] ?? '',required,onChange:e=>update({...data,[key]:e.target.value})};
@@ -176,11 +177,11 @@ function Board({admin}) {
               <span><strong>{v.label}</strong> · {status(v)}<small>{place(current(v))}</small>
                 {v.duplicate && <small className="soon">Shared barcode · verify number</small>}
                 {v.info.transfer && <small>Home · {place(v.info)}</small>}</span>
-              <span><b className={tone}>{tone==='due'?'LOF due · ':tone==='soon'?'Due soon · ':tone==='ok'?'Not due · ':''}{text}</b><small>{r.miles ?? '—'} mi · {r.hours ?? '—'} h</small>
+              <span><b className={tone}>{tone==='due'?'LOF due · ':tone==='soon'?'Due soon · ':tone==='ok'?'Not due · ':''}{text}</b><small><Meter value={r.miles} unit="mi"/> · <Meter value={r.hours} unit="h"/></small>
                 {tone==='unknown' && <small>{setupHint(v)}</small>}
                 <small>{ticketOpen(v)?v.info.ticket:''} {extinguisherDue(v,data.today)?'Check extinguisher':''}</small></span>
               <span>{v.away?'Check when back':v.daily?'✓ Checked':'Unchecked'}
-                {date && v.daily && <small>{v.daily.miles} mi · {v.daily.hours??'—'} h · {v.daily.author}</small>}
+                {date && v.daily && <small><Meter value={v.daily.miles} unit="mi"/> · <Meter value={v.daily.hours} unit="h"/> · {v.daily.author}</small>}
                 <small>{check.checked ? (v.daily ? '' : 'Last · ') + checkedAt(check.checked) : r.date ? 'Scan '+r.date : 'No check yet'}{check.checked && check.author && ' · ' + check.author.split(/\s+/).map(s=>s[0]).join('')}</small></span>
             </button>
             {v.active && !v.away && status(v)!=='Away for repairs' && <button className="btn" onClick={()=>launch('Reading',v)}>Update</button>}
@@ -218,8 +219,8 @@ function Details({v,admin,launch}) {
         : ' in Enter readings.'}</span>}
     </div>}
     {i.transfer && <p>Permanent · {place(i)}</p>}
-    <p>{r.miles??'—'} miles · {r.hours??'—'} hours · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
-    {i.scan && v.latest && <small>Scan baseline · {i.scan.miles??'—'} mi · {i.scan.hours??'—'} h · {i.scan.date||'Undated'} (year unknown)</small>}
+    <p><Meter value={r.miles} unit="miles"/> · <Meter value={r.hours} unit="hours"/> · {r.checked?when(r.checked)+' '+r.author:'Scan '+(r.date||'—')}</p>
+    {i.scan && v.latest && <small>Scan baseline · <Meter value={i.scan.miles} unit="mi"/> · <Meter value={i.scan.hours} unit="h"/> · {i.scan.date||'Undated'} (year unknown)</small>}
     {v.duplicate && <p className="soon">Shared barcode · confirm {v.label} before recording readings.</p>}
     <p>LOF · {service(v)[1]} {i.target!=null && i.basis!=='off' && ' · Target '+i.target+' '+i.basis} · {i.ticket||'No ticket'}</p>
     {admin && i.review && <p className="soon">Review · {i.review}</p>}
@@ -244,7 +245,7 @@ function Details({v,admin,launch}) {
         const date=when(e.checked).slice(0,10);
         if(seen.has(date)) return null;
         seen.add(date);
-        return <p key={date}>{date} · {e.details.miles} mi · {e.details.hours??'—'} h · {e.author}</p>;
+        return <p key={date}>{date} · <Meter value={e.details.miles} unit="mi"/> · <Meter value={e.details.hours} unit="h"/> · {e.author}</p>;
       })}
     </details>
     <details name="vp-history"><summary>All changes · {events.length}</summary>
@@ -259,7 +260,7 @@ function Readings({v,data,update}) {
   const r=reading(v);
   const low=lower(r,data);
   return <>
-    <p>{v.label}{v.duplicate?' · Shared barcode':''} · Previous {r.miles??'—'} mi · {r.hours??'—'} h</p>
+    <p>{v.label}{v.duplicate?' · Shared barcode':''} · Previous <Meter value={r.miles} unit="mi"/> · <Meter value={r.hours} unit="h"/></p>
     <div className="vp-grid">{f('miles','Mileage','number',true)}
       {v.info.meter!==false && f('hours','Engine hours','number',true)}</div>
     {f('note',data.source==='Fleet'?'Work done':low?'Reason for lower reading':'Note','text',data.source==='Fleet'||low)}
@@ -317,7 +318,7 @@ function BulkSheet({vehicles,rows,change,shared,today,view,setView}) {
         const set=k=>e=>put(row,{[k]:e.target.value});
         return <div key={row.id} className={typed?'vp-sheet-row on':'vp-sheet-row'} data-vehicle={row.id}>
           <div className="vp-sheet-name"><strong>{row.label}</strong>
-            <small><span>{r.miles!=null?Number(r.miles).toLocaleString():'—'} mi</span><span>{r.hours!=null?Number(r.hours).toLocaleString():'—'} h</span>{r.checked && <span>{when(r.checked).slice(5,10)}</span>}</small></div>
+            <small><Meter value={r.miles!=null?Number(r.miles).toLocaleString():null} unit="mi"/><Meter value={r.hours!=null?Number(r.hours).toLocaleString():null} unit="h"/>{r.checked && <span>{when(r.checked).slice(5,10)}</span>}</small></div>
           <input name="miles" type="number" inputMode="decimal" min="0" step="any" aria-label={row.label+' mileage'} placeholder="mi"
             required={typed} value={values.miles??''} onChange={set('miles')}/>
           {row.info.meter===false?<span className="vp-sheet-none">No meter</span>:

@@ -21,6 +21,8 @@
   background: color-mix(in srgb, var(--bg, var(--surface)) 94%, transparent); backdrop-filter: blur(10px); }
 .sticky-actions .btn { width: 100%; }
 .sticky-actions .notice { margin: 0 0 8px; }
+.rig-draft-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rig-draft-note .btn { flex: none; }
 .rig-done { display: flex; align-items: center; gap: 8px; margin: 0; }
 .rig-problems { margin: 0; padding-left: 18px; }
 .rig-conflict { display: flex; gap: 8px; align-items: flex-start; }
