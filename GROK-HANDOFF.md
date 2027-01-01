@@ -16,7 +16,7 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
-**[Grok] Jan 1, 2027, Activity page cleanup, branch `grok/activity-cleanup`**
+**[Grok] Jan 1, 2027, Activity page cleanup, branch `grok/activity-cleanup`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/6**
 - What changed and why: Supervisors found Activity confusing. History was not older activity, Reverse hid the row, Delete for good appeared on every line, oxygen moves looked like restocks, and the phone header used half the screen. The page now has Activity and Counts, type chips, Show reversed, folded entries of 2+ lines, clear labels, one Delete for good per entry in a menu, and compact rows. Old hide-on-this-device keys are cleared so those rows are not stuck hidden. MOG History can open from `/oxygen/mog?tab=history`.
 - Files: `src/pages/supervisor/Review.jsx`, `src/lib/activity.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/activity.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
 - Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 450 passed. `npm run build` passed. Signed-out `/review` still goes to sign-in. Phone fixture at 390px: page height about 4394px before and 1795px after; first entry at 678px before and 418px after; no horizontal overflow.
