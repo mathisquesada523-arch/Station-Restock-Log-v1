@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, blank count printout, branch `grok/blank-count-print`**
+- What changed and why: Station print had Latest counts, Below PAR, and Restock needed. Crews who count on paper had no blank sheet. Blank for count lists every supply at the station, grouped like the count page, with PAR and an empty count line. Station, Date, Counted by and Time are blank fill-in fields. A Notes box sits at the bottom. Rows do not split across pages, and the table header repeats.
+- Files: `src/lib/countPrint.js`, `src/components/PrintReport.jsx`, `src/components/print.css`, `tests/unit/countPrint.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 456 passed. `npm run build` passed. A fixture station with 76 supplies printed 4 US Letter pages; page 2+ repeated the table header; the Notes box stayed with the last items.
+- Not checked: signed-in clicking on a preview (no demo login here). A physical printer. Live database untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, Counts row layout, branch `grok/counts-layout`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/7**
 - What changed and why: On desktop Counts, the station name was squeezed into about 28px ('Stati / 31'). Activity rows use a 3-column grid for the type icon, but Counts rows have no icon, so the text landed in that first column. Counts now use two columns: text takes the leftover width, Undo count and ⋯ stay on the right. Activity rows still use the icon column. Delete for good stays clickable.
 - Files: `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `tests/unit/activity-layout.test.js`, `eslint.config.js`, `AGENTS.md`, `GROK-HANDOFF.md`.

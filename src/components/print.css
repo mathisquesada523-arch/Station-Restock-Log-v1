@@ -28,6 +28,13 @@
   .report-paper thead { display: table-header-group; }
   .report-paper .report-running th { color: #333; background: white; font-size: 8pt; }
   .report-paper tr, .report-paper .rig-answers section { break-inside: avoid; }
+  .report-paper .report-group { break-after: avoid; page-break-after: avoid; }
+  .report-paper .print-notes { break-inside: avoid; page-break-inside: avoid; }
+  .report-paper .print-write-in { border-bottom-color: #333; }
+  .report-paper .print-notes-box, .report-paper .print-fill-line { border-color: #333; }
+  .report-paper .report-blank-count .eom-sheet-table { font-size: 10pt; }
+  .report-paper .report-blank-count .eom-sheet-table :is(td, th) { padding: 5pt 6pt; }
+  .report-paper .report-blank-count .print-write-in { min-height: 14pt; }
   .report-paper .rig-answers { grid-template-columns: 1fr 1fr; font-size: 9pt; }
   .report-paper .rig-answers dl > div { padding: 2pt 0; }
 }
@@ -40,6 +47,15 @@
 .report-roomy .eom-sheet-table :is(td, th) { padding: 7pt 6pt; }
 .report-roomy .report-group { break-after: avoid; }
 .report-roomy .report-group th { border-top: 2px solid currentColor; font-size: 12pt; }
+.print-fill-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; min-width: 220px; }
+.print-fill-fields label { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: end; }
+.print-fill-line { display: block; min-width: 72px; border-bottom: 1px solid currentColor; height: 1.1em; }
+.print-write-in { display: block; min-height: 1.15em; border-bottom: 1px solid #666; }
+.print-notes { margin-top: 12pt; break-inside: avoid; page-break-inside: avoid; }
+.print-notes-box { margin-top: 6pt; border: 1px solid currentColor; min-height: 72pt; padding: 6pt 8pt; display: flex; flex-direction: column; justify-content: space-evenly; }
+.print-notes-box span { display: block; border-bottom: 1px solid #999; height: 16pt; }
+.report-blank-count .eom-sheet-table td:last-child { width: 18%; }
+.report-blank-count .eom-sheet-table td:nth-child(3) { width: 12%; text-align: right; }
 .report-roomy .rig-answers { display: block; font-size: 11pt; line-height: 1.45; }
 .report-roomy .rig-answers section { margin: 14pt 0; }
 .report-roomy .rig-answers dl > div { display: grid; grid-template-columns: 45% 1fr; padding: 6pt 0; break-inside: avoid; }
@@ -68,5 +84,7 @@
   .report-scroll .report-group th { display: block; padding: 6px; }
   .report-scroll .rig-answers dl > div { grid-template-columns: 1fr; gap: 4px; }
   .report-scroll .rig-answers dd { text-align: left; }
+  .report-scroll .print-fill-fields { grid-template-columns: 1fr; min-width: 0; width: 100%; }
+  .report-scroll .print-write-in { min-height: 1.4em; }
   .print-options .print-categories { max-height: none; }
 }

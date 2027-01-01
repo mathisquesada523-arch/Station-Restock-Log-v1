@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 1, 2027, blank count printout.** Pull request from `grok/blank-count-print` into `rebuild-v2`. Station print now has a fourth report, Blank for count: every supply at the station, grouped like the count page, with PAR and an empty count line, blank Station / Date / Counted by / Time fields, and a Notes box. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+
 **Grok, Jan 1, 2027, Counts row layout.** Pull request from `grok/counts-layout` into `rebuild-v2`. Counts rows no longer squeeze the station name into the icon column. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, Activity page cleanup.** Merged in PR #6. Activity is two tabs, type chips, Show reversed, folded entries, and compact phone rows.
@@ -479,6 +481,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Station print has a Blank for count sheet. It lists every supply at the station in count-page category order, shows PAR, leaves a line to write the count, and ends with a Notes box. Header fields Station, Date, Counted by and Time are blank. Front end only. 456 tests, lint and build passed.
 
 - Jan 1, 2027: Counts rows show the full station name on the left, with Undo count and ⋯ on the right. The 3-column Activity grid had put icon-less Counts text in the 28px icon column. Front end only. 454 tests, lint and build passed. The layout test finds Chrome on Windows and skips if no browser is installed.
 

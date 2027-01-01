@@ -21,10 +21,55 @@ describe('station printouts', () => {
     const lines = countLines([item, { ...item, par_set: false }, { ...item, last_count_at: null }],
       [{ ...event, quantity: 0 }], [], { x: { supply: 'a' } });
     expect(lines.map(r => r.gap)).toEqual([10, null, null]);
-    expect(stationReports(lines, [station]).map(r => r.sheets[0].rows.length)).toEqual([3, 1, 0]);
+    expect(stationReports(lines, [station]).map(r => r.sheets[0].rows.length)).toEqual([3, 1, 0, 3]);
   });
 
   it('blocks an incomplete ledger instead of printing misleading shortages', () => {
     expect(() => countLines([item], [], [], {})).toThrow(/verify/);
+  });
+
+  it('keeps Restock needed as Below PAR minus items this station supplies itself', () => {
+    const local = { ...item, item_id: 'local', item_name: 'Local kit' };
+    const remote = { ...item, item_id: 'remote', item_name: 'Remote gauze' };
+    const lines = countLines(
+      [local, remote],
+      [{ ...event, item_id: 'local', quantity: 2 }, { ...event, item_id: 'remote', quantity: 2, id: 2 }],
+      [],
+      { local: { supply: 'a' } },
+    );
+    const reports = stationReports(lines, [station]);
+    expect(reports.map(r => r.name)).toEqual(['Latest counts', 'Below PAR', 'Restock needed', 'Blank for count']);
+    expect(reports[1].sheets[0].rows.map(r => r[0])).toEqual(['Local kit', 'Remote gauze']);
+    expect(reports[2].sheets[0].rows.map(r => r[0])).toEqual(['Remote gauze']);
+    expect(reports[2].columns.at(-1)).toBe('Packed');
+    expect(reports[1].columns.at(-1)).toBe('Counted by');
+  });
+
+  it('lists every supply on a blank count sheet, grouped like the count page, with an empty count box', () => {
+    const trauma = { ...item, item_id: 't', item_name: '10x10 gauze', category: 'Trauma', pack_note: 'box of 10' };
+    const airway = { ...item, item_id: 'a1', item_name: '100 MM OPA', category: 'Airway', pack_note: '', par_set: false, last_count_at: null };
+    const laterAirway = { ...item, item_id: 'a2', item_name: '14 NPA', category: 'Airway', par: 4, last_count_at: null };
+    const atPar = { ...item, item_id: 'ok', item_name: 'Gloves', category: 'Medical PPE/Etc.', last_count_at: time };
+    const lines = countLines(
+      [trauma, airway, laterAirway, atPar],
+      [
+        { ...event, item_id: 't', quantity: 2 },
+        { ...event, item_id: 'ok', quantity: 10, id: 2 },
+      ],
+      [],
+      {},
+    );
+    const blank = stationReports(lines, [station]).find(r => r.name === 'Blank for count');
+    expect(blank.blankHeader).toBe(true);
+    expect(blank.writeIn).toBe(true);
+    expect(blank.columns).toEqual(['Supply', 'Pack', 'PAR', 'Count']);
+    expect(blank.sheets[0].notes).toBe(true);
+    expect(blank.sheets[0].groups.map(g => g.name)).toEqual(['Airway', 'Trauma', 'Medical PPE/Etc.']);
+    expect(blank.sheets[0].groups[0].rows.map(r => r[0])).toEqual(['14 NPA', '100 MM OPA']);
+    expect(blank.sheets[0].rows).toHaveLength(4);
+    expect(blank.sheets[0].rows.every(r => r[3] === '')).toBe(true);
+    expect(blank.sheets[0].rows.find(r => r[0] === '100 MM OPA')[2]).toBe('Unset');
+    expect(blank.sheets[0].rows.find(r => r[0] === 'Gloves')[2]).toBe(10);
+    expect(blank.sheets[0].rows.find(r => r[0] === '10x10 gauze')[2]).toBe(10);
   });
 });

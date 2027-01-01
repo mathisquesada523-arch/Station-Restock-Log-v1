@@ -56,15 +56,28 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
           <h2>{s.heading || report.name}</h2>
           {s.heading && <strong>{report.name}</strong>}
         </div>
-        <div className="eom-sheet-meta small">
-          <strong>{formatDate(opened)}</strong><div>{formatTime(opened)} ET</div>
-          {s.rows && <div>{s.rows.length} {s.rows.length === 1 ? 'entry' : 'entries'}</div>}
-        </div>
+        {report.blankHeader ? (
+          <div className="print-fill-fields small">
+            {['Station', 'Date', 'Counted by', 'Time'].map(label => (
+              <label key={label}><span>{label}</span><span className="print-fill-line" /></label>
+            ))}
+          </div>
+        ) : (
+          <div className="eom-sheet-meta small">
+            <strong>{formatDate(opened)}</strong><div>{formatTime(opened)} ET</div>
+            {s.rows && <div>{s.rows.length} {s.rows.length === 1 ? 'entry' : 'entries'}</div>}
+          </div>
+        )}
       </header>
       {(s.note || report.note) && <p className="small">{s.note || report.note}</p>}
     </>;
+    const columns = s.columns || report.columns;
+    const cell = (value, column) => {
+      if (report.writeIn && column === 'Count') return <span className="print-write-in" />;
+      return value == null || value === '' ? '—' : value;
+    };
     return (
-      <section className={'eom-sheet report-sheet' + (s.roomy || report.roomy ? ' report-roomy' : '')} key={i}>
+      <section className={'eom-sheet report-sheet' + (s.roomy || report.roomy ? ' report-roomy' : '') + (report.blankHeader ? ' report-blank-count' : '')} key={i}>
         {s.sections ? (
           <table className="rig-paper">
             <thead><tr><th>{heading}</th></tr></thead>
@@ -73,18 +86,22 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
         ) : heading}
         {!s.sections && (s.content || (s.rows.length ? <table className="eom-sheet-table">
           <thead>
-            <tr className="report-running"><th colSpan={(s.columns || report.columns).length}>
-              {s.heading || title} · {report.name} · {formatDate(opened)}
+            <tr className="report-running"><th colSpan={columns.length}>
+              {s.heading || title} · {report.name}{report.blankHeader ? '' : ' · ' + formatDate(opened)}
               {import.meta.env.VITE_TEST_COPY === '1' && (import.meta.env.MODE === 'demo' ? ' · ADMIN DEMO' : ' · TEST COPY')}
             </th></tr>
-            <tr>{(s.columns || report.columns).map(c => <th scope="col" key={c}>{c}</th>)}</tr>
+            <tr>{columns.map(c => <th scope="col" key={c}>{c}</th>)}</tr>
           </thead>
           {(s.groups || [{ rows: s.rows }]).map((group, index) => <tbody key={index}>
-            {group.name && <tr className="report-group"><th scope="rowgroup" colSpan={s.columns.length}>{group.name}</th></tr>}
+            {group.name && <tr className="report-group"><th scope="rowgroup" colSpan={columns.length}>{group.name}</th></tr>}
             {group.rows.map((row, j) => <tr key={j}>{row.map((value, k) =>
-              <td key={k} data-label={(s.columns || report.columns)[k]}>{value == null || value === '' ? '—' : value}</td>)}</tr>)}
+              <td key={k} data-label={columns[k]}>{cell(value, columns[k])}</td>)}</tr>)}
           </tbody>)}
         </table> : <p>No matching entries.</p>))}
+        {s.notes && <div className="print-notes">
+          <strong>Notes</strong>
+          <div className="print-notes-box" aria-hidden="true"><span /><span /><span /><span /></div>
+        </div>}
       </section>
     );
   });
