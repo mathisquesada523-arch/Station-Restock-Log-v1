@@ -8,7 +8,7 @@ import { extname, join, resolve, sep, win32, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const WIDTHS = [800, 950, 1280, 390];
+const WIDTHS = [768, 800, 950, 1280, 390];
 export const NO_BROWSER = 'No Chrome or Chromium found. Set CHROME_PATH, install Chrome, or install Playwright Chromium. Skipping the Activity layout test.';
 
 export function browserCandidates(env = process.env, platform = process.platform) {
@@ -189,6 +189,11 @@ export async function measureActivityLayout() {
           const firstTab = tabRow.querySelector('.tab').getBoundingClientRect();
           const firstReachable = firstTab.width > 8 && firstTab.left >= -1;
           const header = document.getElementById('topbar')?.getBoundingClientRect();
+          const avatar = document.getElementById('avatar')?.getBoundingClientRect();
+          const headerName = document.getElementById('header-name')?.getBoundingClientRect();
+          const nameCoversAvatar = Boolean(avatar && headerName && avatar.width > 0
+            && headerName.left < avatar.right - 1 && headerName.right > avatar.left + 1
+            && headerName.top < avatar.bottom && headerName.bottom > avatar.top);
           const stations = [...document.querySelectorAll('#stations select')].map((el) => el.getBoundingClientRect());
           const overlap = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
           return {
@@ -201,6 +206,7 @@ export async function measureActivityLayout() {
             tabs,
             tabsReachable: firstReachable && lastReachable,
             headerH: header ? Math.round(header.height) : 0,
+            nameCoversAvatar,
             stationsStacked: stations.length === 2 && (window.innerWidth > 639 || stations[1].top >= stations[0].bottom - 1),
             stationsSpaced: stations.length === 2 && (window.innerWidth <= 639 || stations[1].left >= stations[0].right + 8),
           };
@@ -261,6 +267,7 @@ export function layoutProblems(results) {
     } else if (page.tabs?.some((tab) => !tab.visible)) {
       problems.push(`${page.width}px: a menu item is cut off`);
     }
+    if (page.nameCoversAvatar) problems.push(`${page.width}px: header name covers the avatar`);
     if (!page.bannerStacked) problems.push(`${page.width}px: header sticks behind the test banner`);
     if (!page.bannerClearsName) problems.push(`${page.width}px: banner covers the signed-in name`);
     if (!page.liveHeaderAtTop) problems.push(`${page.width}px: header does not stick at the top without the banner`);

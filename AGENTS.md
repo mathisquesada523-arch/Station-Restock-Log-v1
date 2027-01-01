@@ -4,7 +4,7 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
-**Grok, Jan 1, 2027, layout fixes.** Pull request from `grok/layout-fixes` into `rebuild-v2`: https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8. Follow-up: the test banner and header stick as one block, the phone tab row scrolls sideways so the header stays short, and the Activity more menu no longer moves the button or covers Reverse. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+**Grok, Jan 1, 2027, layout fixes.** Pull request from `grok/layout-fixes` into `rebuild-v2`: https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8. Follow-up: the signed-in name no longer covers the avatar at 800px. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, Counts row layout.** Merged in PR #7. Counts rows no longer squeeze the station name into the icon column.
 

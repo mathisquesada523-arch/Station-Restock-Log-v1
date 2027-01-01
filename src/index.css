@@ -138,7 +138,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .topbar-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 /* Who is signed in sits beside the brand. On a phone the logo stands for the brand, so the full name fits. */
-.topbar-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .topbar-who .brand { flex: none; }
 @media (max-width: 639px) { .topbar-who { gap: 6px; } .topbar-who.signed-in .brand-text { display: none; } }
 .icon-btn {
@@ -153,14 +153,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn-label { display: none; }
 @media (min-width: 640px) { .icon-btn-label { display: inline; } }
 
-.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 0 4px 12px; border-left: 1px solid var(--border); min-width: 0; }
+.user-chip { display: flex; align-items: center; gap: 9px; padding: 4px 0 4px 12px; border-left: 1px solid var(--border); min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .avatar {
-  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 28px;
   background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--text-2); font-size: 0.72rem; font-weight: 600;
 }
-.user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.user-name { color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-role { color: var(--muted); font-size: 0.74rem; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.user-name { display: block; color: var(--text); font-size: 0.84rem; font-weight: 550; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-role { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 450; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 639px) {
   .topbar-inner { min-height: 40px; padding-block: 2px; }
   .topbar .icon-btn { min-height: 32px; min-width: 32px; }

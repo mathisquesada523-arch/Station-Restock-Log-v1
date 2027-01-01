@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, header name and avatar, branch `grok/layout-fixes`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8**
+- What changed and why: At 800px the signed-in name could sit on top of the initials circle. The avatar now keeps its size, and a long name shortens with an ellipsis in the leftover space.
+- Files: `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `tests/unit/activity-layout.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 456 passed. `npm run build` passed. Fixture at 390, 768, 800, 950 and 1280px: name does not cover the avatar. Phone header stayed 101px. 800 and 768 still wrap the last tabs onto a second row.
+- Not checked: signed-in clicking on the new preview (no demo login here).
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, layout follow-up, branch `grok/layout-fixes`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/8**
 - What changed and why: The orange test banner and the app header now stick together, so the banner no longer covers the name or icons while scrolling. The banner does not take clicks meant for the page. On a phone the menu is one sideways row with a fade at the edge, so the header stays short and every tab can still be reached. The Activity more button stays put when opened, and Delete for good sits under it without covering Reverse.
 - Files: `src/components/AppShell.jsx`, `src/index.css`, `tests/layout/activity-layout.html`, `tests/layout/measure-activity-layout.mjs`, `AGENTS.md`, `GROK-HANDOFF.md`.
