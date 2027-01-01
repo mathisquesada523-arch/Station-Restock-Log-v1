@@ -164,13 +164,36 @@ export async function measureActivityLayout() {
           const btn = document.getElementById('reversed-delete');
           const r = btn.getBoundingClientRect();
           const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return Boolean(top && (top.id === 'reversed-delete' || top.closest('#reversed-delete')));
+          const next = document.querySelector('[data-row="activity-admin-next"]')?.getBoundingClientRect();
+          const menuRow = document.querySelector('[data-row="activity-admin-reversed"]')?.getBoundingClientRect();
+          const inner = document.getElementById('inner-name')?.getBoundingClientRect();
+          const reverse = document.getElementById('inner-reverse')?.getBoundingClientRect();
+          const alum = document.getElementById('alum');
+          const tabs = [...document.querySelectorAll('#tabs .tab')].map((tab) => {
+            const box = tab.getBoundingClientRect();
+            return { text: tab.textContent.trim(), visible: box.width > 8 && box.right <= window.innerWidth + 1 && box.left >= -1 };
+          });
+          const header = document.getElementById('topbar')?.getBoundingClientRect();
+          const stations = [...document.querySelectorAll('#stations select')].map((el) => el.getBoundingClientRect());
+          return {
+            deleteClickable: Boolean(top && (top.id === 'reversed-delete' || top.closest('#reversed-delete'))),
+            menuCoversNext: Boolean(next && r.bottom > next.top + 4 && r.top < next.bottom),
+            menuClipped: r.left < 0 || r.right > window.innerWidth + 1,
+            menuInsideRow: Boolean(menuRow && r.top >= menuRow.top - 1 && r.bottom <= menuRow.bottom + 1),
+            innerNameW: inner ? Math.round(inner.width) : 0,
+            reverseOverlapsName: Boolean(inner && reverse && reverse.left < inner.right - 2 && reverse.top < inner.bottom && reverse.bottom > inner.top),
+            aluminumIntact: alum ? alum.scrollWidth <= alum.clientWidth + 1 && alum.textContent === 'Aluminum' : false,
+            tabs,
+            headerH: header ? Math.round(header.height) : 0,
+            stationsStacked: stations.length === 2 && (window.innerWidth > 639 || stations[1].top >= stations[0].bottom - 1),
+            stationsSpaced: stations.length === 2 && (window.innerWidth <= 639 || stations[1].left >= stations[0].right + 8),
+          };
         })()`,
       }, sessionId);
 
       results.push({
         ...measured.result.result.value,
-        deleteClickable: click.result.result.value,
+        ...click.result.result.value,
       });
     }
     ws.close();
@@ -186,6 +209,15 @@ export function layoutProblems(results) {
   for (const page of results) {
     if (page.overflowX) problems.push(`${page.width}px: horizontal overflow`);
     if (!page.deleteClickable) problems.push(`${page.width}px: Delete for good is covered`);
+    if (page.width <= 390 && page.menuCoversNext) problems.push(`${page.width}px: Delete for good menu covers the next row`);
+    if (page.width <= 390 && page.menuClipped) problems.push(`${page.width}px: Delete for good menu is clipped`);
+    if (page.width <= 390 && page.menuInsideRow === false) problems.push(`${page.width}px: Delete for good menu sits outside its row`);
+    if (page.width <= 390 && page.innerNameW < 120) problems.push(`${page.width}px: opened crew line name is only ${page.innerNameW}px`);
+    if (page.reverseOverlapsName) problems.push(`${page.width}px: Reverse overlaps the inner item name`);
+    if (page.width <= 390 && !page.aluminumIntact) problems.push(`${page.width}px: Aluminum is split or clipped`);
+    if (page.tabs?.some((tab) => !tab.visible)) problems.push(`${page.width}px: a menu item is cut off`);
+    if (page.width <= 390 && page.headerH > 150) problems.push(`${page.width}px: phone header is ${page.headerH}px tall`);
+    if (!page.stationsStacked || !page.stationsSpaced) problems.push(`${page.width}px: bottle station dropdowns are cramped`);
     for (const row of page.rows) {
       if (page.width >= 800 && row.mainShare < 0.5) {
         problems.push(`${page.width}px ${row.id}: text column ${row.mainW}px is under half of ${row.rowW}px`);

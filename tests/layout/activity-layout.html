@@ -10,6 +10,34 @@
   </style>
 </head>
 <body>
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-who signed-in">
+        <a class="brand" href="#"><span class="brand-mark">P</span><span class="brand-text"><span class="brand-name">Stay at Par</span></span></a>
+        <span class="user-chip"><span class="user-meta"><span class="user-name">Example Admin</span><span class="user-role">Admin · 00000</span></span></span>
+      </div>
+    </div>
+    <nav class="tabs">
+      <div class="tabs-inner" id="tabs">
+        <div class="tabs-crew">
+          <a class="tab tab-crew" href="#"><span class="tab-full">Rig check</span><span class="tab-short">Rig</span></a>
+          <a class="tab tab-crew" href="#"><span class="tab-full">Log supplies</span><span class="tab-short">Log</span></a>
+          <a class="tab tab-crew" href="#" id="eom-tab">EOM</a>
+        </div>
+        <div class="tabs-staff">
+          <a class="tab tab-staff" href="#">Needs</a>
+          <a class="tab tab-staff" href="#">Stations</a>
+          <a class="tab tab-staff" href="#">Oxygen</a>
+          <a class="tab tab-staff" href="#">VPM</a>
+          <a class="tab tab-staff" href="#">Activity</a>
+        </div>
+        <div class="tabs-staff tabs-admin">
+          <a class="tab tab-staff" href="#" id="people-tab">People</a>
+          <a class="tab tab-staff" href="#" id="supplies-tab">Supplies</a>
+        </div>
+      </div>
+    </nav>
+  </header>
   <div class="activity-page wrap">
     <ul class="plain-list event-list" id="counts-admin">
       <li class="event" data-row="count-admin">
@@ -51,25 +79,35 @@
       </li>
       <li class="event event-group" data-row="activity-admin-group">
         <span class="event-type transfer"></span>
-        <details class="event-main">
-          <summary>
-            <span class="row-title"><strong class="row-name">Restock: 2 lines</strong><span class="event-qty">5 units</span></span>
-            <span class="muted small event-meta">Freehold → Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</span>
-          </summary>
-        </details>
+        <div class="event-main">
+          <button type="button" class="event-group-toggle" aria-expanded="true">
+            <span class="row-title"><strong class="row-name">Crew used: 3 lines</strong><span class="event-qty">5 units</span></span>
+            <span class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</span>
+          </button>
+        </div>
         <div class="event-actions">
           <button type="button" class="btn btn-sm">Reverse</button>
           <details class="event-more"><summary class="btn btn-sm btn-ghost">⋯</summary></details>
         </div>
+        <ul class="plain-list event-list event-group-lines">
+          <li class="event" data-row="activity-admin-inner">
+            <span class="event-type usage"></span>
+            <div class="event-main">
+              <div class="row-title"><strong class="row-name" id="inner-name">Nitrile gloves, large</strong><span class="event-qty">× 4</span><span class="badge">Crew used</span></div>
+              <div class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</div>
+            </div>
+            <div class="event-actions"><button type="button" class="btn btn-sm" id="inner-reverse">Reverse</button></div>
+          </li>
+        </ul>
       </li>
       <li class="event event-group voided" data-row="activity-admin-reversed">
         <span class="event-type usage"></span>
-        <details class="event-main">
-          <summary>
+        <div class="event-main">
+          <button type="button" class="event-group-toggle">
             <span class="row-title"><strong class="row-name">Crew used: 3 lines</strong><span class="event-qty">5 units</span><span class="badge">Reversed</span></span>
             <span class="muted small event-meta">Station 22 · Fri, Jan 1, 11:23 AM · Supervisor</span>
-          </summary>
-        </details>
+          </button>
+        </div>
         <div class="event-actions">
           <details class="event-more" id="reversed-menu">
             <summary class="btn btn-sm btn-ghost" aria-label="More actions">⋯</summary>
@@ -97,12 +135,12 @@
       </li>
       <li class="event event-group" data-row="activity-supervisor-group">
         <span class="event-type transfer"></span>
-        <details class="event-main">
-          <summary>
+        <div class="event-main">
+          <button type="button" class="event-group-toggle">
             <span class="row-title"><strong class="row-name">Restock: 2 lines</strong><span class="event-qty">5 units</span></span>
             <span class="muted small event-meta">Freehold → Station 31 · Fri, Jan 1, 11:23 AM · Supervisor</span>
-          </summary>
-        </details>
+          </button>
+        </div>
         <div class="event-actions"><button type="button" class="btn btn-sm">Reverse</button></div>
       </li>
       <li class="event voided" data-row="activity-supervisor-reversed">
@@ -113,6 +151,24 @@
         </div>
       </li>
     </ul>
+  </div>
+  <div class="wrap">
+    <table class="table bottle-table" id="bottles">
+      <thead><tr><th>Bottle</th><th>Type</th><th>Status</th><th>Where</th><th>Last changed</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-label="Bottle"><strong>D0012</strong></td>
+          <td data-label="Type" id="alum">Aluminum</td>
+          <td data-label="Status">Full</td>
+          <td data-label="Where">Station 31</td>
+          <td data-label="Last changed" class="muted small">Marked seen</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="bottle-stations" id="stations">
+      <label class="field"><span>From (fulls loaded here)</span><select><option>Station 31</option></select></label>
+      <label class="field"><span>To (fulls dropped here)</span><select><option>Pick a station</option></select></label>
+    </div>
   </div>
 </body>
 </html>

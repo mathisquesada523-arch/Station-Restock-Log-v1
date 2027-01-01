@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityLabel, clearActivityHiddenState, countsCapHit, entryActions, groupActivity, groupEntries,
-  matchesActivitySearch, printNote, reverseWholeLabel, visibleActivity, visibleNote,
+  markEventsReversed, matchesActivitySearch, printNote, reverseWholeLabel, visibleActivity, visibleNote, withoutBatch,
 } from '../../src/lib/activity.js';
 
 const ev = (id, batch_id, extra = {}) => ({ id, batch_id, ...extra });
@@ -111,5 +111,12 @@ describe('admin-only delete and leftover hide keys', () => {
       { item: (e) => e.item?.name },
     );
     expect(grouped.map((g) => g.lines.map((l) => l.id))).toEqual([[3], [1, 2]]);
+  });
+  it('drops a deleted batch and marks reversed lines before the list reloads', () => {
+    const rows = [ev(1, 'a'), ev(2, 'a'), ev(3, 'b')];
+    expect(withoutBatch(rows, 'a').map((r) => r.id)).toEqual([3]);
+    const marked = markEventsReversed(rows, [1, 2], { note: 'Example' });
+    expect(marked[0].void.note).toBe('Example');
+    expect(marked[2].void).toBeUndefined();
   });
 });

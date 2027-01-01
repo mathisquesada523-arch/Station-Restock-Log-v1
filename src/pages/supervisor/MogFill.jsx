@@ -17,8 +17,9 @@ const todayInNJ = () => fleetTime().slice(0, 10);
 const PAGE = 50;
 
 export default function MogFill() {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get('tab') === 'history' ? 'history' : 'refill');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'history' ? 'history' : 'refill';
+  const setTab = (key) => setParams(key === 'history' ? { tab: 'history' } : {}, { replace: true });
   return (
     <div className="stack">
       <p><Link to="/oxygen" className="back-link">← Oxygen bottles</Link></p>
@@ -294,7 +295,7 @@ function FillHistory() {
       </label>
       {first.error && <Notice kind="error">{first.error}</Notice>}
       {extra.error && extra.search === search && <Notice kind="error">{extra.error}</Notice>}
-      {first.loading && !rows.length ? <Loading /> : !rows.length ? (
+      {first.loading ? <Loading /> : !rows.length ? (
         <EmptyState title="No fills yet">Saved MOG fills show here, newest first.</EmptyState>
       ) : (
         <ul className="plain-list">

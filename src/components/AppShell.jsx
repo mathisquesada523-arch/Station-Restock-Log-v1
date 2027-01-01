@@ -30,8 +30,6 @@ export default function AppShell() {
   const [theme, setTheme] = useState(loadTheme);
   const ThemeIcon = THEME_ICON[theme];
   const signedIn = status === 'signed_in';
-  // The crew station step shows its own EOM link, so it hides the EOM tab.
-  const [hideEomTab, setHideEomTab] = useState(false);
   const { crew, fto, staff, admin } = navGroups(can, signedIn, profile?.role);
   const announcements = useAnnouncements(signedIn && !profile?.must_change_password ? profile?.badge : null);
   // Crews can reopen the page while it is on; supervisors and admins always can (that is where they edit it).
@@ -114,7 +112,7 @@ export default function AppShell() {
         {signedIn && <nav className="tabs" aria-label="Main">
           <div className="tabs-inner" ref={tabsRef}>
             <div className={fto.length ? 'tabs-crew many' : 'tabs-crew'}>
-              {crew.filter((n) => !(hideEomTab && n.to === '/eom')).map((n) => (
+              {crew.map((n) => (
                 <NavLink key={n.to} to={n.to} className={tabClass('tab tab-crew')}>
                   <NavIcon to={n.to} />
                   {n.short
@@ -150,7 +148,7 @@ export default function AppShell() {
             Supply records are unavailable until this app is connected to its database.
           </Notice>
         )}
-        <Outlet context={{ setHideEomTab, announcements }} />
+        <Outlet context={{ announcements }} />
       </main>
       <AskHost />
     </div>
