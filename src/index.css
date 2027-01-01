@@ -94,6 +94,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- top bar (brand row + nav row, light, hairline borders) ---------- */
 .shell { min-height: 100dvh; display: flex; flex-direction: column; }
 .testcopy-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background: #b45309;
   color: #fff;
   font-weight: 700;
@@ -740,6 +743,10 @@ details.card[open] > summary { margin-bottom: 10px; }
   border: 1px solid var(--border); padding: 0; border-radius: 12px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
   background: var(--surface); color: var(--text); box-shadow: 0 24px 64px rgb(0 0 0 / 0.25);
 }
+html:has(.testcopy-banner) .modal {
+  margin-top: 2.6rem;
+  max-height: calc(100dvh - 3.4rem);
+}
 .modal[open] { animation: rise 0.18s ease-out; }
 .modal::backdrop { background: rgb(0 0 0 / 0.45); }
 .modal-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
@@ -1081,6 +1088,16 @@ details.stop-drop > summary.stop-summary .muted { margin-left: auto; font-weight
 .hydro-dates label, .hydro-dates input { min-width: 0; max-width: 100%; }
 .hydro-alert { color: var(--danger); white-space: normal; font-weight: 600; }
 .hydro-alert.soon { color: var(--warn, #975408); }
+.oxygen-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.oxygen-actions .mog-btn { margin-left: auto; }
+.bottle-rename { margin: 12px 0; }
+.bottle-rename .btn, .bottle-rename input { width: 100%; }
+@media (max-width: 639px) {
+  .oxygen-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .oxygen-actions .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+  .oxygen-actions .mog-btn { margin-left: 0; }
+  .oxygen-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 /* ---------- announcements ---------- */
 .ann-page { max-width: 760px; margin: 0 auto; width: 100%; }

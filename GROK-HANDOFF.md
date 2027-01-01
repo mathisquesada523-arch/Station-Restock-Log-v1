@@ -16,6 +16,62 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Dec 31, 2026 ~10:35 PM ET, live database updated, branch `grok/mog`**
+- What changed and why: With the owner's yes ("Yes, push it live"), the 4 MOG migrations were applied to the LIVE database (restock-v2) on Dec 31, 2026, in order: `20261231000100_v2_mog_fill`, `20261231000200_v2_e_bottles_mog`, `20270101000100_v2_e_tank_setup`, `20270101000200_v2_mog_fill_delete`. They only add things. A backup of live was saved first, outside the repo. History rows for the 4 were added by hand, as earlier live releases did.
+- Files: notes only (`AGENTS.md`, `GROK-HANDOFF.md`). No migration file was edited.
+- Checks run and results: read-only after the change: `oxygen_bottle_fills` exists (0 rows, RLS on), the MOG, add/rename bottle and delete functions exist, signed-out users cannot run them. Counts before and after: items 175, oxygen bottles 379, bottle moves 0, stock events 1430, batches 84, people 182, locations 12, PAR rows 1119; bottle and item fingerprints identical. On the PC, the local combined branch (fixes + MOG): lint passed, 438 tests passed, build passed.
+- Not checked: signed-in use of the new screens on live (they are not deployed until the pull requests are merged).
+- Database change needed: none. The 4 MOG migrations are APPLIED to live on Dec 31, 2026.
+- Next step: owner merges the pull request for `grok/rig-people-vpm-fixes`, then the one for `grok/mog`, into `rebuild-v2`. `grok/mog` now already includes `grok/rig-people-vpm-fixes` (both notes kept), so merging the fixes PR first and then the MOG PR has no conflict.
+
+**[Grok] Dec 31, 2026 ~10:30 PM ET, owner yes: ADMIN DEMO PUBLISHED from a local combine of rebuild-v2 568b00d + grok/rig-people-vpm-fixes (bab6a97) + grok/mog (15ae2ec). Netlify deploy 6b371adf9a18a69e836529a5. Applied to the DEMO database (zcvemhmzupaizenvkmlm) only: migrations 20261231000100_v2_mog_fill, 20261231000200_v2_e_bottles_mog, 20270101000100_v2_e_tank_setup, 20270101000200_v2_mog_fill_delete, plus the reset script update above. Also applied on the owner's Docker TEST COPY. LIVE (restock-v2) untouched: none of these migrations are on live. Before merging grok/mog into rebuild-v2, apply the 4 migrations to live in order, with the owner's yes. Lint clean, 438 tests passed on the combined code on the owner's PC.**
+- What changed and why: Record of the owner's demo publish. The keep-setup reset now deletes `oxygen_bottle_fills` before bottle moves, so Reset Demo still works after a MOG fill. That reset change was already applied to the demo database with the owner's yes.
+- Files: `scripts/admin-demo-reset-keep-setup.sql`, `scripts/admin-demo-reset-test.sql`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm run lint` passed. `npm test` 435 passed on this branch.
+- Not checked: running the demo reset script here. Live untouched.
+- Database change needed: none in this commit. The 4 MOG migrations are already on the demo and Docker TEST COPY, not on live.
+- Next step: owner decides whether to apply the 4 migrations to live, in order, before any merge of `grok/mog`.
+
+**[Grok] Jan 1, 2027, delete a MOG fill, branch `grok/mog`, no pull request**
+- What changed and why: Activity Delete for good failed on a MOG refill because the fill row still pointed at the batch. The new migration recreates `admin_delete_entry` and removes those fill rows first. Reverse does not delete the batch, so undo did not need the same change. Load more with an empty search and fewer than a page of fills was already fixed in `d7a06ae`; the unit test still covers 7 fills.
+- Files: `supabase/migrations/20270101000200_v2_mog_fill_delete.sql`, `tests/db/mog-delete.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 435 passed. `npm run build` passed.
+- Not checked: clicking Delete for good on Docker 5175. Live and demo untouched. Earlier migrations were not edited.
+- Database change needed: new migration `20270101000200_v2_mog_fill_delete.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes.
+- Next step: owner reviews. After a yes, apply only `20270101000200` on Docker 5175, then delete one test MOG fill from Activity.
+
+**[Grok] Jan 1, 2027, phone polish, branch `grok/mog`, no pull request**
+- What changed and why: MOG History showed Load more with only a few fills because the unused extra page started as not done. It now waits for the first page. MOG size buttons say D, M and E so the label is not cut off. Sheets start below the TEST COPY banner. On a phone the last odd Oxygen button spans both columns.
+- Files: `src/lib/mog.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/mog.test.js`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 434 passed. `npm run build` passed.
+- Not checked: a fresh 390px phone pass. Live and demo untouched.
+- Database change needed: none.
+- Next step: owner reviews `grok/mog`. No new migration.
+
+**[Grok] Jan 1, 2027, E tank setup, Oxygen phone layout, MOG Load more, branch `grok/mog`, no pull request**
+- What changed and why: Admins can mark Supplies items as D/M/E tanks and link the empty twin, so E tanks can work like D and M once set up. Crews only see E bottle fields when an E full tank is on the crew list. MOG History Load more only shows when another fill exists. Oxygen actions, including Add bottles, are buttons; on a phone they sit in a 2-column grid. Add bottles opens in a sheet. Edit number is full width on a phone.
+- Files: `supabase/migrations/20270101000100_v2_e_tank_setup.sql`, `src/pages/admin/Supplies.jsx`, `src/pages/emt/UsageLog.jsx`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/index.css`, `tests/db/e-bottles.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 434 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175. Live and demo untouched. Earlier MOG migrations were not edited.
+- Database change needed: new migration `20270101000100_v2_e_tank_setup.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes. Do not re-apply `20261231000100` or `20261231000200`.
+- Next step: owner reviews. After a yes, apply only `20270101000100` on Docker 5175. E bottles are still not added until he adds them. People non-70 badges were left alone.
+
+**[Grok] Dec 31, 2026, E bottles, MOG sizes and multi-fill, branch `grok/mog`, no pull request**
+- What changed and why: E bottles now work next to D and M. Number format is E + 4 digits (E0012). Width lives in `BOTTLE_WIDTH` and `_bottle_number` so it can become 3 later; the owner is not sure yet. Admins can Add bottles (list or range) and Edit number. MOG fills D, M and E, with an optional Fill several mode saved in one transaction. If there is no E tank item, moves and fills still work and skip the count line.
+- Files: `src/lib/bottles.js`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/pages/supervisor/BottleMove.jsx`, `src/pages/supervisor/MogFill.jsx`, `src/pages/emt/UsageLog.jsx`, `supabase/migrations/20261231000200_v2_e_bottles_mog.sql`, `tests/db/e-bottles.test.js`, `tests/db/mog-fill.test.js`, `tests/unit/bottles.test.js`, `tests/unit/mog.test.js`, `tests/unit/oxygen.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 431 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175. Live and demo untouched. `20261231000100` was not edited.
+- Database change needed: new migration `20261231000200_v2_e_bottles_mog.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes. Do not re-apply `20261231000100`.
+- Next step: owner reviews. After a yes, apply only `20261231000200` on Docker 5175, add a few E bottles, try MOG D/M/E and Fill several. To count E tanks, add E full/empty items and set `tank_size` / `empty_of` (Supplies does not set those two columns yet).
+
+**[Grok] Dec 31, 2026, MOG refill, branch `grok/mog`, no pull request**
+- What changed and why: The agency has a Mobile Oxygen Generator to refill D bottles in-house. Supervisors and admins get a MOG button on Oxygen, a Refill form (one bottle, start/end PSI, station defaulting to 31), and a History list. Vendor swap stays. Expired hydro blocks the fill. Ending PSI below 1800 warns and still saves. E sizes are not added: they need a numbering format first. M can be turned on later with `MOG_SIZES`.
+- Files: `src/pages/supervisor/MogFill.jsx`, `src/lib/mog.js`, `src/pages/supervisor/OxygenBottles.jsx`, `src/App.jsx`, `src/index.css`, `supabase/migrations/20261231000100_v2_mog_fill.sql`, `tests/db/mog-fill.test.js`, `tests/unit/mog.test.js`, `DATA-MODEL.md`, `RLS-MATRIX.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 426 passed. `npm run build` passed.
+- Not checked: clicking through on Docker 5175 or a preview (migration not applied; no pull request). Live and demo databases untouched.
+- Database change needed: new migration `20261231000100_v2_mog_fill.sql` NOT APPLIED. Apply to the owner's TEST COPY (Docker 5175) first with his yes.
+- Next step: owner reviews `grok/mog`. Do not merge or apply the migration until he says yes. After a yes, apply on Docker 5175, then try one D fill, History, and that Needs/PAR still look right.
+
 **[Grok] Dec 31, 2026, rig check draft notice, People badge edit, VPM phone wrap, branch `grok/rig-people-vpm-fixes`, no pull request**
 - What changed and why: (1) A restored unfinished rig check now says so at the top, with Start over after an in-page confirm, so a half-filled check is not silently reused. (2) People only checks the 70xxx badge format when adding someone or changing the badge, so other fields can be edited. The screen no longer blocks that save; the database function `admin_save_roster_person` still rejects an existing badge that is not five digits starting with 70, even when the badge is unchanged. That server rule was left alone. (3) VPM mileage and hours stay with mi / h on a phone, including the other VPM lines that show the same pair.
 - Files: `src/pages/rig/RigCheck.jsx`, `src/pages/rig/rig.css`, `src/lib/rigcheck.js`, `src/pages/admin/People.jsx`, `src/lib/roster.js`, `src/pages/supervisor/Vpm.jsx`, `src/pages/supervisor/vpm.css`, `src/lib/vpm.js`, `tests/unit/rigcheck.test.js`, `tests/unit/roster.test.js`, `tests/unit/vpm.test.js`, `GROK-HANDOFF.md`.

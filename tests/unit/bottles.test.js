@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bottleNumber, bottleSummary, filterBottles, parseBottles } from '../../src/lib/bottles.js';
+import { bottleNumber, bottleSummary, filterBottles, parseBottles, parseBottleRange } from '../../src/lib/bottles.js';
 
 describe('bottle numbers', () => {
   test('digits take the size and leading zeros, letters keep theirs', () => {
@@ -11,6 +11,15 @@ describe('bottle numbers', () => {
     expect(bottleNumber('0', 'D')).toBe(null);
     expect(bottleNumber('x1')).toBe(null);
     expect(bottleNumber('12')).toBe(null); // digits with no size
+    expect(bottleNumber('12', 'E')).toBe('E0012');
+    expect(bottleNumber('e-12')).toBe('E0012');
+    expect(bottleNumber('E12', 'D')).toBe(null);
+  });
+
+  test('a range or a typed list can add E bottles', () => {
+    expect(parseBottleRange('E1-E3', 'E').numbers).toEqual(['E0001', 'E0002', 'E0003']);
+    expect(parseBottleRange('1-2', 'E').numbers).toEqual(['E0001', 'E0002']);
+    expect(parseBottleRange('E1, E3', 'E').numbers).toEqual(['E0001', 'E0003']);
   });
 
   test('a typed list: spaces or commas, mixed sizes, bad and doubles reported', () => {

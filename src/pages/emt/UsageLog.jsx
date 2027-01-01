@@ -50,9 +50,9 @@ export default function UsageLog() {
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
   // Oxygen tanks in this entry: ask for the bottle numbers (optional, never blocks the log).
   const tankSizes = [...new Set(lines.map((l) => {
-    const name = itemById.get(l.item_id)?.name;
-    const sz = tankSize(name);
-    return sz !== name && (sz === 'D' || sz === 'M') ? sz : null;
+    const item = itemById.get(l.item_id);
+    const sz = item?.tank_size || tankSize(item?.name);
+    return sz === 'D' || sz === 'M' || sz === 'E' ? sz : null;
   }).filter(Boolean))];
   const bottleLines = tankSizes
     .map((size) => ({ size, full: (bottles[size]?.full || '').trim(), empty: (bottles[size]?.empty || '').trim() }))

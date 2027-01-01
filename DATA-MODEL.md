@@ -189,3 +189,21 @@ Everything is stored as `timestamptz` (UTC). The UI formats times in `America/Ne
 - Free projects **pause after 7 days without activity** and have **no automatic backups** (see OQ-10 for the fix).
 
 **Who does what:** creating the project is the owner's call. I'll ask for a yes at Gate 1, then do it through the Supabase connector or give exact clicks.
+
+## 10. Oxygen bottles and MOG fills (added Dec 31, 2026)
+
+Bottles are tracked by number in `oxygen_bottles` (D, M and E). Moves live in `oxygen_bottle_moves`. Supervisors mark, move and vendor-swap through functions; the tables themselves stay locked.
+
+Number widths live in one place on each side: `BOTTLE_WIDTH` in `src/lib/bottles.js` and `_bottle_number` in the database. D is 4 digits, M is 3, E is 4 for now (the owner is not sure yet whether E is 3 or 4).
+
+**Tank items:** D, M and E full/empty items are linked by `items.tank_size` and `empty_of` (the empty item points at the full item). Moves and MOG fills look up those items by the bottle's size. If no E tank item exists, the bottle still moves or fills and the count line is skipped, and crews see no E bottle fields. An admin sets this on Supplies, in the Oxygen tank section of an Oxygen Tanks item: Full tank or Empty tank, size D/M/E, and for an empty the full twin. Restock E tanks from Station 32, unit tank. `admin_save_item` accepts `tank_size` and `empty_of`. `public_items()` returns `tank_size` so Log supplies can ask for that size's bottle numbers.
+
+**`oxygen_bottle_fills`** (migration `20261231000100_v2_mog_fill.sql`): one in-house refill on the Mobile Oxygen Generator.
+- Columns: `id`, `organization_id`, `bottle_id`, `location_id` (the station the MOG is at), `start_psi`, `end_psi`, `note`, `filled_by`, `filled_at`, `batch_id`.
+- RLS on. No direct grants. Reads and writes go through functions only.
+- `mog_fill(...)`: supervisors and admins. D, M and E. Blocks expired hydro and bad PSI. Ending PSI below 1800 is allowed.
+- `mog_fill_many(p_location_id, p_rows, p_note)`: several fills in one transaction. If any row fails, nothing is saved; each row is reported.
+- `mog_fills(...)`: fill history, newest first, display name of who filled.
+- `add_oxygen_bottles(p_numbers, p_size, p_material)`: admins add bottles by list or range. Existing numbers are skipped and reported.
+- `rename_bottle(p_old, p_new)`: admins change a number. History stays on the same bottle id. The change is written on the bottle history and in `config_changes`.
+- Admin Delete for good (`admin_delete_entry`) removes the fill rows for that batch, the same way it already clears bottle moves, so the batch can be deleted. Reverse does not delete the batch, so the fill row stays.

@@ -27,7 +27,7 @@ begin
  then raise exception 'Invalid demo baseline'; end if;
 
  -- No CASCADE, no sequence reuse. New dependencies must be reviewed.
- lock table public.eom_findings,public.eom_reviews,public.eom_dates,public.eom_checks,public.rig_checks,public.vpm_events,public.oxygen_bottle_moves,public.set_aside_adds,public.set_asides,public.stock_events,public.needs,public.batches,public.fto_reports,public.submission_guard,public.oxygen_bottles,public.vpm_profiles in share row exclusive mode;
+ lock table public.eom_findings,public.eom_reviews,public.eom_dates,public.eom_checks,public.rig_checks,public.vpm_events,public.oxygen_bottle_moves,public.oxygen_bottle_fills,public.set_aside_adds,public.set_asides,public.stock_events,public.needs,public.batches,public.fto_reports,public.submission_guard,public.oxygen_bottles,public.vpm_profiles in share row exclusive mode;
 
  -- Bottles stay where staff last marked them. Test trips (crew use, moves, vendor swaps) are
  -- undone: back to the last "seen" place, or to where the bottle was before its first trip.
@@ -74,6 +74,7 @@ begin
  delete from public.eom_checks where true;
  delete from public.rig_checks where true;
  delete from public.vpm_events where true;
+ delete from public.oxygen_bottle_fills where true;
  delete from public.oxygen_bottle_moves where true;
  delete from public.set_aside_adds where true;
  delete from public.set_asides where true;

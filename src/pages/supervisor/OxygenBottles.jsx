@@ -5,12 +5,13 @@ import { ChevronDown, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
 import { useAsync } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
-import { hydroStatus, BOTTLE_STATUS, BOTTLE_TYPE, bottleSummary, bottleType, filterBottles, bottleWhere } from '../../lib/bottles.js';
+import { hydroStatus, BOTTLE_STATUS, BOTTLE_TYPE, BOTTLE_SIZES, BOTTLE_SIZE_LABEL, bottleSummary, bottleType, filterBottles, bottleWhere, bottleNumber, parseBottleRange } from '../../lib/bottles.js';
+import { askConfirm } from '../../lib/ask.js';
 import { fleetTime } from '../../lib/vpm.js';
 import { formatDate, formatDateTime } from '../../lib/time.js';
 import { Modal, EmptyState, Loading, Notice, PageHeader, RefreshButton, Stat } from '../../components/ui.jsx';
 
-const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor' };
+const KIND = { seen: 'Marked seen', move: 'Moved', crew: 'Crew log', vendor_out: 'Out for fill', vendor_back: 'Back from vendor', mog_fill: 'MOG fill', rename: 'Number changed' };
 const titles = { number: 'Bottle', type: 'Type', status: 'Status', where: 'Where', changed: 'Last changed' };
 
 const hydroLabels = { expired: 'Expired', today: 'Due today', soon: 'Due within 60 days', current: 'Current', missing: 'Dates missing' };
@@ -37,7 +38,7 @@ export default function OxygenBottles() {
   const all = useMemo(() => bottles.data?.[0] || [], [bottles.data]);
   const summary = useMemo(() => bottleSummary(all, bottles.data?.[1]), [all, bottles.data]);
   const options = {
-    number: [['D', 'D (portable)'], ['M', 'M (main)']],
+    number: BOTTLE_SIZES.map((size) => [size, BOTTLE_SIZE_LABEL[size]]),
     type: Object.entries(BOTTLE_TYPE),
     status: Object.entries(BOTTLE_STATUS),
     where: [
@@ -86,7 +87,7 @@ export default function OxygenBottles() {
   return (
     <div className="stack">
       <PageHeader eyebrow="Oxygen" title="Oxygen bottles"
-        sub="Every bottle by number: mark, move, vendor swap.">
+        sub="Every bottle by number: mark, move, vendor swap, MOG fill.">
         <RefreshButton source={bottles} />
         <PrintReport title="Oxygen bottles" disabled={!all.length} reports={() => {
           const statusOf = b => hydroStatus(b.hydro_due, today);
@@ -96,8 +97,8 @@ export default function OxygenBottles() {
             ...(picked.length ? [report('Selected bottles', picked)] : []),
             { ...report('Current list', shown), note: [...labels, hydroLabels[hydro], search].filter(Boolean).join(' · ') },
             report('All bottles', all),
-            { name: 'By station', columns: ['Station','D full','D empty','M full','M empty'],
-              rows: summary.rows.map(r => [r.name, r.D.full, r.D.empty, r.M.full, r.M.empty]) },
+            { name: 'By station', columns: ['Station','D full','D empty','M full','M empty','E full','E empty'],
+              rows: summary.rows.map(r => [r.name, r.D.full, r.D.empty, r.M.full, r.M.empty, r.E.full, r.E.empty]) },
             report('Assigned bottles by station', all.filter(b => ['full','empty'].includes(b.status))
               .sort((a,b) => (bottleWhere(a) || '').localeCompare(bottleWhere(b) || '', 'en', { numeric: true }))),
             ...Object.entries(hydroLabels).map(([key, label]) => report(key === 'soon' ? 'Due soon · 60 days' : label,
@@ -107,12 +108,8 @@ export default function OxygenBottles() {
         }} />
       </PageHeader>
 
-      {write && (
-        <div className="row-wrap">
-          <Link to={`/oxygen/move?mode=move${q}`} className="btn btn-primary">Move bottles</Link>
-          <Link to={`/oxygen/move?mode=mark${q}`} className="btn">Mark bottles at a station</Link>
-          <Link to="/oxygen/move?mode=vendor" className="btn">Vendor swap</Link>
-        </div>
+      {(write || can('admin.manage')) && (
+        <OxygenActions write={write} admin={can('admin.manage')} q={q} onSaved={bottles.reload} />
       )}
 
       <div className="stats">
@@ -144,12 +141,12 @@ export default function OxygenBottles() {
           </summary>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Station</th><th>D full</th><th>D empty</th><th>M full</th><th>M empty</th></tr></thead>
+              <thead><tr><th>Station</th><th>D full</th><th>D empty</th><th>M full</th><th>M empty</th><th>E full</th><th>E empty</th></tr></thead>
               <tbody>
                 {summary.rows.map((r) => (
                   <tr key={r.location_id}>
                     <td><button type="button" className="link-btn" onClick={() => setParams(station === r.location_id ? {} : { station: r.location_id })}>{r.name}</button></td>
-                    <td>{r.D.full || 0}</td><td>{r.D.empty || 0}</td><td>{r.M.full || 0}</td><td>{r.M.empty || 0}</td>
+                    <td>{r.D.full || 0}</td><td>{r.D.empty || 0}</td><td>{r.M.full || 0}</td><td>{r.M.empty || 0}</td><td>{r.E.full || 0}</td><td>{r.E.empty || 0}</td>
                   </tr>
                 ))}
               </tbody>
@@ -219,6 +216,10 @@ const PAGE_SIZE = 15;
 function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, admin, onSaved }) {
   const [open, setOpen] = useState(null);
   const history = useAsync(() => (open ? rpc('oxygen_bottle_history', { p_number: open }) : []), `bottle-${open}`);
+  const lastFill = useAsync(
+    () => (open ? rpc('mog_fills', { p_limit: 1, p_number: open }).catch(() => []) : []),
+    `mog-${open}`,
+  );
 
   const [page, setPage] = useState(0);
   const current = Math.max(0, Math.min(page, Math.ceil(shown.length / PAGE_SIZE) - 1));
@@ -256,7 +257,7 @@ function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, a
             {!shown.length && <tr><td colSpan={5}><EmptyState title="No bottles match">Change the filters or the number.</EmptyState></td></tr>}
             {shown.slice(start, start + PAGE_SIZE).map((b) => (
               <BottleRow picked={picks.includes(b.id)} togglePick={togglePick} today={today} key={b.id} b={b} open={open === b.number} onToggle={() => setOpen(open === b.number ? null : b.number)} history={history}
-                admin={admin} onSaved={onSaved} />
+                admin={admin} onSaved={onSaved} lastFill={lastFill} />
             ))}
           </tbody>
         </table>
@@ -265,7 +266,7 @@ function BottleList({ picks, togglePick, today, shown, active, sort, onFilter, a
   );
 }
 
-function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admin, onSaved }) {
+function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admin, onSaved, lastFill }) {
   const hydro = hydroStatus(b.hydro_due, today);
   const [type, setType] = useState(b.material || '');
   const [saving, setSaving] = useState(false);
@@ -310,7 +311,15 @@ function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admi
                 {error && <Notice kind="error">{error}</Notice>}
               </div>
             )}
+            {admin && <RenameBottle b={b} onSaved={onSaved} />}
             <HydroDates key={[b.hydro_last,b.hydro_due].join()} b={b} today={today} admin={admin} onSaved={onSaved}/>
+            {lastFill?.data?.[0] && (
+              <p className="small">Last MOG fill · {lastFill.data[0].start_psi} → {lastFill.data[0].end_psi} PSI
+                {' · '}{formatDateTime(lastFill.data[0].filled_at)}
+                {lastFill.data[0].location_name ? ` · ${lastFill.data[0].location_name}` : ''}
+                {lastFill.data[0].filled_by_name ? ` · ${lastFill.data[0].filled_by_name}` : ''}
+              </p>
+            )}
             {history.loading && !history.data ? <Loading /> : history.error ? <Notice kind="error">{history.error}</Notice>
               : (history.data || []).length === 0 ? <p className="muted small">No history yet.</p> : (
                 <ul className="plain-list small">
@@ -327,6 +336,123 @@ function BottleRow({ picked, togglePick, today, b, open, onToggle, history, admi
         </tr>
       )}
     </>
+  );
+}
+
+function OxygenActions({ write, admin, q, onSaved }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <div className="oxygen-actions">
+        {write && <>
+          <Link to={`/oxygen/move?mode=move${q}`} className="btn btn-primary">Move bottles</Link>
+          <Link to={`/oxygen/move?mode=mark${q}`} className="btn">Mark bottles at a station</Link>
+          <Link to="/oxygen/move?mode=vendor" className="btn">Vendor swap</Link>
+          <Link to="/oxygen/mog" className="btn mog-btn">MOG</Link>
+        </>}
+        {admin && <button type="button" className="btn" onClick={() => setAdding(true)}>Add bottles</button>}
+      </div>
+      {admin && <AddBottles open={adding} onClose={() => setAdding(false)} onSaved={onSaved} />}
+    </>
+  );
+}
+
+function AddBottles({ open, onClose, onSaved }) {
+  const [size, setSize] = useState('E');
+  const [text, setText] = useState('');
+  const [material, setMaterial] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+  const parsed = parseBottleRange(text, size);
+  const save = async () => {
+    if (busy || !parsed.numbers.length || parsed.bad.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await rpc('add_oxygen_bottles', { p_numbers: text.trim(), p_size: size, p_material: material || null });
+      setResult(r);
+      setText('');
+      onSaved();
+      if (!(r.skipped?.length || r.bad?.length)) onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} title="Add bottles" onClose={onClose}
+      actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+    <div className="stack-sm">
+      <div className="segmented" role="radiogroup" aria-label="Bottle size">
+        {BOTTLE_SIZES.map((s) => (
+          <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? 'seg on' : 'seg'}
+            onClick={() => setSize(s)}>{BOTTLE_SIZE_LABEL[s]}</button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Numbers or a range</span>
+        <input value={text} placeholder="e.g. E1-E40" autoComplete="off" spellCheck={false}
+          onChange={(e) => { setText(e.target.value); setResult(null); setError(null); }} />
+      </label>
+      <label className="field">
+        <span>Type (optional)</span>
+        <select value={material} onChange={(e) => setMaterial(e.target.value)}>
+          <option value="">Not set</option>
+          <option value="steel">Steel</option>
+          <option value="aluminum">Aluminum</option>
+        </select>
+      </label>
+      {parsed.numbers.length > 0 && <p className="muted small">{parsed.numbers.length} bottle{parsed.numbers.length === 1 ? '' : 's'}: {parsed.numbers[0]}{parsed.numbers.length > 1 ? `–${parsed.numbers.at(-1)}` : ''}</p>}
+      {parsed.bad.length > 0 && <p className="muted small">Not a bottle number: {parsed.bad.join(', ')}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {result && (
+        <Notice kind="ok" title="Saved">
+          Added {result.added?.length || 0}.
+          {result.skipped?.length ? ` Already on the list: ${result.skipped.join(', ')}.` : ''}
+          {result.bad?.length ? ` Not added: ${result.bad.join(', ')}.` : ''}
+        </Notice>
+      )}
+      <button type="button" className="btn btn-primary" disabled={busy || !parsed.numbers.length || parsed.bad.length} onClick={save}>
+        {busy ? 'Saving…' : 'Add'}
+      </button>
+    </div>
+    </Modal>
+  );
+}
+
+function RenameBottle({ b, onSaved }) {
+  const [next, setNext] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const parsed = bottleNumber(next) || bottleNumber(next, b.size);
+  const save = async () => {
+    if (!parsed || parsed === b.number) return;
+    if (!(await askConfirm(`Change ${b.number} to ${parsed}? History stays with this bottle.`, 'Change number'))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('rename_bottle', { p_old: b.number, p_new: parsed });
+      setNext('');
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack-sm bottle-rename">
+      <label className="field">Edit number
+        <input value={next} placeholder={b.number} autoComplete="off" spellCheck={false}
+          onChange={(e) => { setNext(e.target.value); setError(null); }} />
+      </label>
+      <button type="button" className="btn" disabled={busy || !parsed || parsed === b.number} onClick={save}>
+        {busy ? 'Saving…' : 'Save number'}
+      </button>
+      {error && <Notice kind="error">{error}</Notice>}
+    </div>
   );
 }
 

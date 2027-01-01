@@ -19,7 +19,7 @@ async function loadCatalog() {
   const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
   const [categories, items, templates, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
-    loadItems(', hub_only, aliases, supply_location_id, empty_of'),
+    loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size'),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
     query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
   ]);
@@ -41,7 +41,7 @@ const ITEM_SORT = {
   status: (i) => (i.active ? 0 : 1),
 };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '' };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '', tank_size: '', empty_of: '', tank_role: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -113,6 +113,8 @@ export default function Supplies() {
         id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
         unit: it.unit.trim().toLowerCase() || 'each', tracks_expiry: it.tracks_expiry,
         active: it.active, hub_only: it.hub_only,
+        tank_size: it.tank_role ? it.tank_size || null : null,
+        empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
       },
       p_source: it.supply_location_id || null,
       p_aliases: aliasList,
@@ -168,7 +170,7 @@ export default function Supplies() {
     if (done) setOrderEdit(null);
   };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', ') }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -383,6 +385,38 @@ export default function Supplies() {
             <label className="field"><span>Other names or codes <span className="muted small">(optional, comma between each: how invoices and receipts write it, e.g. a short name or a supplier code)</span></span>
               <input value={itemEdit.aliases} maxLength={600} onChange={(e) => setItemEdit({ ...itemEdit, aliases: e.target.value })} />
             </label>
+            {(categories.find((c) => c.id === itemEdit.category_id)?.name === 'Oxygen Tanks' || itemEdit.tank_size || itemEdit.empty_of) && (
+              <div className="stack-sm">
+                <strong className="small">Oxygen tank</strong>
+                <label className="field"><span>This item is</span>
+                  <select value={itemEdit.tank_role || ''} onChange={(e) => setItemEdit({ ...itemEdit, tank_role: e.target.value, empty_of: e.target.value === 'empty' ? itemEdit.empty_of : '' })}>
+                    <option value="">Not a tank</option>
+                    <option value="full">Full tank</option>
+                    <option value="empty">Empty tank</option>
+                  </select>
+                </label>
+                {itemEdit.tank_role && (
+                  <label className="field"><span>Size</span>
+                    <select value={itemEdit.tank_size || ''} onChange={(e) => setItemEdit({ ...itemEdit, tank_size: e.target.value })}>
+                      <option value="">Pick a size</option>
+                      <option value="D">D</option>
+                      <option value="M">M</option>
+                      <option value="E">E</option>
+                    </select>
+                  </label>
+                )}
+                {itemEdit.tank_role === 'empty' && (
+                  <label className="field"><span>Empty twin of</span>
+                    <select value={itemEdit.empty_of || ''} onChange={(e) => setItemEdit({ ...itemEdit, empty_of: e.target.value })}>
+                      <option value="">Pick the full tank</option>
+                      {items.filter((i) => i.tank_size === itemEdit.tank_size && !i.empty_of && i.id !== itemEdit.id).map((i) => (
+                        <option key={i.id} value={i.id}>{i.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
             <label className="check"><input type="checkbox" checked={itemEdit.tracks_expiry} onChange={(e) => setItemEdit({ ...itemEdit, tracks_expiry: e.target.checked })} /> <span>Track expiry dates</span></label>
             <label className="check"><input type="checkbox" checked={itemEdit.active} onChange={(e) => setItemEdit({ ...itemEdit, active: e.target.checked })} /> <span>Active (shown in the EMT log and counts)</span></label>
             <label className="check"><input type="checkbox" checked={itemEdit.hub_only} onChange={(e) => setItemEdit({ ...itemEdit, hub_only: e.target.checked })} /> <span>Freehold only (counted at Freehold; crews and stations don't see it)</span></label>
