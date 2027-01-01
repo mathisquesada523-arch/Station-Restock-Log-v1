@@ -1,14 +1,17 @@
 import PrintReport from '../../components/PrintReport.jsx';
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, MinusCircle, PackagePlus, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRightLeft, MinusCircle, MoreHorizontal, PackagePlus, Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
-import { groupEntries, recentEntries } from '../../lib/activity.js';
-import { useAuth } from '../../auth/context.js';
+import {
+  ACTIVITY_PAGE_SIZE, activityLabel, clearActivityHiddenState, countsCapHit,
+  entryActions, entryWhat, groupActivity, recentEntries, reverseWholeLabel, visibleActivity, visibleNote,
+} from '../../lib/activity.js';
+import { ROLE_LABELS, useAuth } from '../../auth/context.js';
 import { formatDateTime } from '../../lib/time.js';
-import { readLocal, writeLocal } from '../../lib/device.js';
-import { Badge, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
+import { Badge, ChipBar, EmptyState, Loading, Modal, Notice, PageHeader, SortBar, RefreshButton } from '../../components/ui.jsx';
 import { askText } from '../../lib/ask.js';
 
 const EVENT_SORT = {
@@ -19,27 +22,23 @@ const EVENT_SORT = {
   qty: (e) => e.quantity,
 };
 const DAYS = 14;
-const PAGE_SIZE = 25;
-const FILTERS = [
-  ['all', 'All activity'],
-  ['usage', 'Crew usage'],
-  ['restock', 'Restocks & deliveries'],
-  ['flagged', 'Flagged'],
+const TABS = [
+  ['activity', 'Activity'],
   ['counts', 'Counts'],
-  ['history', 'History'],
 ];
-const TYPE_LABEL = { usage: 'Used', transfer: 'Restock', delivery_received: 'Delivery' };
-// An Add (set aside / other) is saved as a delivery line at a station whose note starts "Added".
-const typeLabel = (e) => (e.event_type === 'delivery_received' && e.note?.startsWith('Added') ? 'Added' : TYPE_LABEL[e.event_type] || e.event_type);
+const TYPE_CHIPS = [
+  ['all', 'All'],
+  ['usage', 'Crew used'],
+  ['restock', 'Restocks'],
+  ['delivery', 'Deliveries & added'],
+  ['oxygen', 'Oxygen'],
+  ['flagged', 'Flagged'],
+];
 const TYPE_ICON = { usage: MinusCircle, transfer: ArrowRightLeft, delivery_received: PackagePlus };
+const ACTION_HELP = 'Reverse keeps a record and fixes stock. Delete for good erases the entry and puts stock back.';
+const COUNT_HELP = 'Undo count puts stock and needs back and keeps a record. Delete count for good erases the count.';
 
-function readRecentPreferences(key) {
-  const saved = key ? readLocal(key, []) : [];
-  const cutoff = Date.now() - DAYS * 86_400_000;
-  return Array.isArray(saved) ? saved.filter((entry) => entry?.at >= cutoff) : [];
-}
-
-async function loadEvents(filter) {
+async function loadEvents() {
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
   const events = await recentEntries((batch, offset, size) => query((sb) => {
     let q = sb
@@ -51,14 +50,11 @@ async function loadEvents(filter) {
         actor:app_users!stock_events_actor_user_id_fkey(display_name, badge)`)
       .eq('is_void', false)
       .gte('occurred_at', since)
+      .in('event_type', ['usage', 'transfer', 'delivery_received'])
       .order('occurred_at', { ascending: false })
       .order('id', { ascending: false })
       .range(offset, offset + size - 1);
     if (batch) q = q.eq('batch_id', batch);
-    if (filter === 'flagged') q = q.eq('event_type', 'usage').eq('flagged', true);
-    else if (filter === 'usage') q = q.eq('event_type', 'usage');
-    else if (filter === 'restock') q = q.in('event_type', ['transfer', 'delivery_received']);
-    else q = q.in('event_type', ['usage', 'transfer', 'delivery_received']);
     return q;
   }));
   const voids = [];
@@ -76,11 +72,11 @@ async function loadEvents(filter) {
 
 // Admin only: delete a whole saved entry for good (all its lines, reversals and requests).
 // A copy is kept in the admin change log. Stock goes back to how it was before the entry.
-function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm btn-ghost danger-text' }) {
+function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm btn-ghost danger-text', label = 'Delete for good' }) {
   const [busy, setBusy] = useState(false);
   if (!batchId) return null;
   const run = async () => {
-    const reason = await askText(`Delete this ${what} for good?\n\nEvery line saved with it, its reversals and any requests it made are removed from the app, and stock goes back to how it was before it. This cannot be undone here (a copy is kept in the admin log).`, 'Test entry', { label: 'Why', ok: 'Delete for good' });
+    const reason = await askText(`Delete this ${what} for good?\n\nEvery line saved with it, its reversals and any requests it made are removed from the app, and stock goes back to how it was before it. This cannot be undone here (a copy is kept in the admin log).`, 'Test entry', { label: 'Why', ok: label });
     if (reason === null) return;
     setBusy(true);
     try {
@@ -95,7 +91,17 @@ function DeleteForGood({ batchId, what, onDone, onError, className = 'btn btn-sm
       setBusy(false);
     }
   };
-  return <button type="button" className={className} disabled={busy} onClick={run}>{busy ? 'Deleting…' : 'Delete for good'}</button>;
+  return <button type="button" className={className} disabled={busy} onClick={run}>{busy ? 'Deleting…' : label}</button>;
+}
+
+function MoreMenu({ children }) {
+  if (!children) return null;
+  return (
+    <details className="event-more">
+      <summary className="btn btn-sm btn-ghost" aria-label="More actions"><MoreHorizontal size={18} aria-hidden /></summary>
+      <div className="event-more-panel">{children}</div>
+    </details>
+  );
 }
 
 // Every line saved together with this entry (one restock, delivery or crew entry) that is not reversed yet.
@@ -117,22 +123,32 @@ async function loadOpenBatchLines(entry) {
 
 // Flagged EMT entries and recent activity, with one-tap voids for supervisors.
 export default function Review() {
-  const { can, session } = useAuth();
-  const key = session?.user?.id ? `restock.activity-hidden.${session.user.id}` : null;
-  return <Activity key={key ?? 'preview'} can={can} hiddenKey={key} />;
+  const { can, profile } = useAuth();
+  useEffect(() => {
+    try { clearActivityHiddenState(window.localStorage); } catch { /* private mode */ }
+  }, []);
+  return <Activity can={can} role={profile?.role} />;
 }
 
-const WHAT = (e) => (e.note?.startsWith('Added') ? 'add' : e.event_type === 'delivery_received' ? 'delivery' : e.event_type === 'usage' ? 'crew entry' : 'restock');
+function placeText(e) {
+  return e.event_type === 'transfer' ? `${e.from_location?.name || '?'} → ${e.location?.name || '?'}` : (e.location?.name || '');
+}
 
-function Activity({ can, hiddenKey }) {
+function actorText(e) {
+  if (!e.actor) return 'Unknown';
+  const showBadge = (e.event_type === 'usage' || /^Added/.test(e.note || '')) && e.actor.badge;
+  return `${e.actor.display_name}${showBadge ? ` (${e.actor.badge})` : ''}`;
+}
+
+function Activity({ can, role }) {
+  const [tab, setTab] = useState('activity');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const events = useAsync(async () => ({
-    filter,
-    rows: filter === 'counts' ? [] : await loadEvents(filter),
-  }), filter);
+  const [showReversed, setShowReversed] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const events = useAsync(async () => (tab === 'counts' ? [] : await loadEvents()), tab === 'counts' ? 'counts' : 'activity');
   const [voiding, setVoiding] = useState(null);
-  const [batchLines, setBatchLines] = useState(null); // open lines saved together with `voiding`
+  const [batchLines, setBatchLines] = useState(null);
   const [wholeBatch, setWholeBatch] = useState(false);
   const [progress, setProgress] = useState(null);
   const [reasonType, setReasonType] = useState('Accidental entry');
@@ -140,14 +156,10 @@ function Activity({ can, hiddenKey }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
-  const removedKey = hiddenKey ? `${hiddenKey}.removed` : null;
-  const [hidden, setHidden] = useState(() => readRecentPreferences(hiddenKey));
-  const [removed, setRemoved] = useState(() => readRecentPreferences(removedKey));
-  const [showRemoved, setShowRemoved] = useState(false);
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState([]);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [limit, setLimit] = useState(ACTIVITY_PAGE_SIZE);
   const { sort, onSort } = useSort();
+  const isAdmin = can('admin.manage');
+  const canVoid = can('events.void');
 
   useEffect(() => {
     if (!message) return;
@@ -202,79 +214,66 @@ function Activity({ can, hiddenKey }) {
   };
   const many = wholeBatch && batchLines?.length > 1;
 
-  const loaded = events.data?.filter === filter;
-  const recent = loaded ? events.data.rows : [];
-  const term = search.trim().toLowerCase();
-  const hiddenIds = new Set(hidden.map((entry) => entry.id));
-  const removedIds = new Set(removed.map((entry) => entry.id));
-  const history = filter === 'history';
-  const rows = sortRows(recent.filter((e) => Boolean(e.void || hiddenIds.has(e.id)) === history
-    && (!history || removedIds.has(e.id) === showRemoved)
-    && [e.item?.name, e.location?.name, e.from_location?.name, e.actor?.badge]
-      .some((value) => String(value ?? '').toLowerCase().includes(term))), EVENT_SORT, sort);
-  // Default order: an entry of 4+ lines (a big restock) is one row that opens to its lines.
-  // In selection mode every selectable line must be visible, even for a collapsed batch.
-  const groups = history || sort || selecting ? rows.map((e) => ({ key: `event-${e.id}`, lines: [e] })) : groupEntries(rows);
+  const loaded = tab !== 'counts' && Array.isArray(events.data);
+  const recent = loaded ? events.data : [];
+  const term = search.trim();
+  const rows = visibleActivity(recent, { showReversed, filter, search: term });
+  const groups = groupActivity(rows, sort, EVENT_SORT);
   const shownGroups = groups.slice(0, limit);
-  const shown = shownGroups.flatMap((g) => g.lines);
-  const resetList = () => { setSelected([]); setSelecting(false); setLimit(PAGE_SIZE); };
-  const updateHidden = (next) => {
-    setHidden(next);
-    if (hiddenKey) writeLocal(hiddenKey, next);
+  const resetList = () => { setLimit(ACTIVITY_PAGE_SIZE); };
+  const chipLabel = TYPE_CHIPS.find(([key]) => key === filter)?.[1] || 'All';
+
+  const lineActions = (e, { grouped = false } = {}) => {
+    const actions = entryActions({ canVoid, isAdmin, reversed: Boolean(e.void), batchId: e.batch_id });
+    if (!actions.reverse && !(actions.deleteForGood && !grouped)) return null;
+    return (
+      <div className="event-actions">
+        {actions.reverse && <button type="button" className="btn btn-sm" onClick={() => openReversal(e)}>Reverse</button>}
+        {actions.deleteForGood && !grouped && (
+          <MoreMenu>
+            <DeleteForGood batchId={e.batch_id} what={entryWhat(e)} onDone={afterDelete} onError={setError} />
+          </MoreMenu>
+        )}
+      </div>
+    );
   };
-  const updateRemoved = (next) => {
-    setRemoved(next);
-    if (removedKey) writeLocal(removedKey, next);
+
+  const renderEvent = (e, { grouped = false } = {}) => {
+    const note = visibleNote(e);
+    return (
+      <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
+        <EventIcon type={e.event_type} />
+        <div className="event-main">
+          <div className="row-title">
+            <strong>{e.item?.name}</strong>
+            <span className="event-qty">× {e.quantity}</span>
+            <Badge>{activityLabel(e)}</Badge>
+            {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
+            {e.void && <Badge>Reversed</Badge>}
+          </div>
+          <div className="muted small event-meta">
+            {placeText(e)}
+            {' · '}{formatDateTime(e.occurred_at)}
+            {' · '}{actorText(e)}
+          </div>
+          {note && <div className="small event-note">{note}</div>}
+          {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
+        </div>
+        {lineActions(e, { grouped })}
+      </li>
+    );
   };
-  const removeFromHistory = (entries) => {
-    updateRemoved([...removed, ...entries.map((entry) => ({ id: entry.id, at: Date.parse(entry.occurred_at) }))]);
-  };
-  const hideSelected = () => {
-    const selectedIds = new Set(selected);
-    const additions = shown.filter((entry) => selectedIds.has(entry.id))
-      .map((entry) => ({ id: entry.id, at: Date.parse(entry.occurred_at) }));
-    updateHidden([...hidden, ...additions]);
-    resetList();
-    setMessage(`${additions.length} entr${additions.length === 1 ? 'y' : 'ies'} moved to History in this browser.`);
-  };
-  const renderEvent = (e) => (
-            <li key={e.id} className={e.void ? 'event voided' : e.flagged ? 'event flagged' : 'event'}>
-              <EventIcon type={e.event_type} />
-              <div className="event-main">
-                {selecting && <label className="check small">
-                  <input type="checkbox" checked={selected.includes(e.id)}
-                    onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, e.id] : ids.filter((id) => id !== e.id))} />
-                  Select {e.item?.name} · {e.location?.name} · {formatDateTime(e.occurred_at)}
-                </label>}
-                <div className="row-title">
-                  <strong>{e.item?.name}</strong>
-                  <span className="event-qty">× {e.quantity}</span>
-                  <Badge>{typeLabel(e)}</Badge>
-                  {e.flagged && <Badge kind="warn">{e.flag_reason || 'Flagged'}</Badge>}
-                  {e.void && <Badge>Reversed</Badge>}
-                </div>
-                <div className="muted small">
-                  {e.event_type === 'transfer' ? <>{e.from_location?.name} → {e.location?.name}</> : e.location?.name}
-                  {' · '}{formatDateTime(e.occurred_at)}
-                  {' · '}{e.actor ? `${e.actor.display_name}${(e.event_type === 'usage' || /^Added/.test(e.note || '')) && e.actor.badge ? ` (${e.actor.badge})` : ''}` : 'Unknown'}
-                </div>
-                {e.note && <div className="small">Note: {e.note}</div>}
-                {e.device_label && <div className="muted tiny" title={e.device_label}>Device {e.device_label.split(' · ')[0]}</div>}
-                {e.void && <div className="small">Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name}: {e.void.note}</div>}
-              </div>
-              {!selecting && (can('events.void') || can('admin.manage')) && <div className="stack-xs event-actions">
-                {can('events.void') && !e.void && <button type="button" className="btn" onClick={() => openReversal(e)}>Reverse</button>}
-                {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
-              </div>}
-            </li>
-  );
+
   const renderGroup = (g) => {
     const first = g.lines[0];
     const units = g.lines.reduce((t, l) => t + Number(l.quantity || 0), 0);
     const flagged = g.lines.filter((l) => l.flagged).length;
-    const label = { add: 'Added', delivery: 'Delivery', 'crew entry': 'Crew entry', restock: 'Restock' }[WHAT(first)];
+    const reversed = g.lines.every((l) => l.void);
+    const openLine = g.lines.find((l) => !l.void) || first;
+    const actions = entryActions({ canVoid, isAdmin, reversed, batchId: first.batch_id });
+    const label = activityLabel(first);
     return (
-      <li key={g.key} className={flagged ? 'event event-group flagged' : 'event event-group'}>
+      <li key={g.key} className={reversed ? 'event event-group voided' : flagged ? 'event event-group flagged' : 'event event-group'}>
         <EventIcon type={first.event_type} />
         <details className="event-main">
           <summary>
@@ -282,120 +281,101 @@ function Activity({ can, hiddenKey }) {
               <strong>{label}: {g.lines.length} lines</strong>
               <span className="event-qty">{units.toLocaleString()} units</span>
               {flagged > 0 && <Badge kind="warn">{flagged} flagged</Badge>}
+              {reversed && <Badge>Reversed</Badge>}
             </span>
-            <span className="muted small">
-              {first.event_type === 'transfer' ? <>{first.from_location?.name} → {first.location?.name}</> : first.location?.name}
+            <span className="muted small event-meta">
+              {placeText(first)}
               {' · '}{formatDateTime(first.occurred_at)}
               {' · '}{first.actor ? first.actor.display_name : 'Unknown'}
             </span>
-            <span className="muted tiny">Show the {g.lines.length} lines</span>
           </summary>
-          <ul className="plain-list event-list event-group-lines">{g.lines.map(renderEvent)}</ul>
+          <ul className="plain-list event-list event-group-lines">{g.lines.map((line) => renderEvent(line, { grouped: true }))}</ul>
         </details>
-        {!selecting && can('admin.manage') && <div className="stack-xs event-actions">
-          <DeleteForGood batchId={first.batch_id} what={WHAT(first)} onDone={afterDelete} onError={setError} />
-        </div>}
+        {(actions.reverse || actions.deleteForGood) && (
+          <div className="event-actions">
+            {actions.reverse && <button type="button" className="btn btn-sm" onClick={() => openReversal(openLine)}>Reverse</button>}
+            {actions.deleteForGood && (
+              <MoreMenu>
+                <DeleteForGood batchId={first.batch_id} what={entryWhat(first)} onDone={afterDelete} onError={setError} />
+              </MoreMenu>
+            )}
+          </div>
+        )}
       </li>
     );
   };
+
   return (
-    <div className="stack-lg activity-page">
-      <PageHeader eyebrow="Supervisor" title="Supply activity" sub={`Latest 500 lines, including the rest of the last entry, from the last ${DAYS} days.`}>
-        {filter !== 'counts' && <PrintReport title="Supply activity" disabled={!rows.length} reports={() => [{
-          name: history && showRemoved ? 'Removed from history' : FILTERS.find(([key]) => key === filter)[1],
-          note: ['Latest 500 lines plus the last complete entry · Past ' + DAYS + ' days', search.trim()].filter(Boolean).join(' · '),
+    <div className="stack activity-page">
+      <PageHeader eyebrow={ROLE_LABELS[role] || 'Supervisor'} title="Activity" sub="Last 14 days">
+        {tab !== 'counts' && <PrintReport title="Activity" disabled={!rows.length} reports={() => [{
+          name: chipLabel,
+          note: ['Past ' + DAYS + ' days', showReversed ? 'Including reversed' : '', search.trim()].filter(Boolean).join(' · '),
           columns: ['When', 'Activity', 'Station', 'Supply', 'Qty', 'By', 'Notes'],
-          rows: rows.map(e => [formatDateTime(e.occurred_at), typeLabel(e),
+          rows: rows.map((e) => [formatDateTime(e.occurred_at), activityLabel(e),
             [e.from_location?.name, e.location?.name].filter(Boolean).join(' → '), e.item?.name, e.quantity,
             [e.actor?.display_name, e.actor?.badge].filter(Boolean).join(' · '),
-            [e.flagged && (e.flag_reason || 'Flagged'), e.note, e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
+            [e.flagged && (e.flag_reason || 'Flagged'), visibleNote(e) || e.note, e.void && ('Reversed ' + formatDateTime(e.void.recorded_at) + ' · ' + (e.void.actor?.display_name || '') + ' · ' + (e.void.note || ''))].filter(Boolean).join('\n')]),
         }]} />}
-        <RefreshButton source={events} />
+        {tab !== 'counts' && <RefreshButton source={events} />}
       </PageHeader>
-      <div className="segmented" role="radiogroup" aria-label="Show">
-        {FILTERS.map(([v, l]) => (
-          <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'seg on' : 'seg'}
+      <div className="segmented activity-tabs" role="radiogroup" aria-label="Show">
+        {TABS.map(([v, l]) => (
+          <button key={v} type="button" role="radio" aria-checked={tab === v} className={tab === v ? 'seg on' : 'seg'}
             onClick={() => {
-              if (filter !== v) {
+              if (tab !== v) {
                 setMessage(null);
                 resetList();
-                setShowRemoved(false);
               }
-              setFilter(v);
+              setTab(v);
             }}>{l}</button>
         ))}
       </div>
-      {filter === 'counts' ? <CountsList can={can} /> : <>
-      <div className="search-row">
-        <Search size={20} aria-hidden className="search-icon" />
-        <input type="search" className="search" aria-label="Filter loaded activity" value={search}
-          onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Filter by item, station, or badge" />
+      {tab === 'counts' ? <CountsList can={can} /> : <>
+      <ChipBar label="Activity type">
+        {TYPE_CHIPS.map(([v, l]) => (
+          <button key={v} type="button" className={filter === v ? 'chip on' : 'chip'} aria-pressed={filter === v}
+            onClick={() => { setFilter(v); resetList(); }}>{l}</button>
+        ))}
+      </ChipBar>
+      <div className="activity-toolbar">
+        <label className="check small">
+          <input type="checkbox" checked={showReversed} onChange={(e) => { setShowReversed(e.target.checked); resetList(); }} />
+          Show reversed
+        </label>
+        <button type="button" className="btn btn-sm" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+          {toolsOpen ? 'Hide search' : 'Search & sort'}
+        </button>
+        <details className="activity-help">
+          <summary>Reverse or delete?</summary>
+          <p className="muted small">{ACTION_HELP}</p>
+        </details>
       </div>
-      {history && <>
-        <p className="muted small">Reversed and hidden entries appear here. <strong>Remove from History only tidies this list on this device.</strong> It does not change stock, Needs, or the station page. To take back an entry everywhere, use Reverse entry; to take back a whole count, use the Counts tab; to drop a request, press Remove request in Needs.</p>
-        <div className="row-wrap">
-          {!showRemoved && shown.length > 0 && <button type="button" className="btn btn-sm" onClick={() => removeFromHistory(shown)}>
-            Clear visible history ({shown.length})
-          </button>}
-          <button type="button" className="btn btn-sm" aria-pressed={showRemoved}
-            onClick={() => { setShowRemoved(!showRemoved); setLimit(PAGE_SIZE); }}>
-            {showRemoved ? 'Back to History' : 'Show removed'}
-          </button>
-        </div>
-      </>}
-      {!history && loaded && shown.length > 0 && (
-        <div className="row-wrap">
-          <button type="button" className="btn btn-sm" onClick={() => { setSelecting(!selecting); setSelected([]); }}>
-            {selecting ? 'Cancel selection' : 'Select entries to hide'}
-          </button>
-          {selecting && <>
-            <button type="button" className="btn btn-sm" onClick={() => setSelected(shown.map((entry) => entry.id))}>Select visible</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={!selected.length} onClick={hideSelected}>Hide selected ({selected.length})</button>
-          </>}
-        </div>
+      {filter === 'oxygen' && (
+        <p className="small"><Link to="/oxygen/mog?tab=history">See MOG fills (with PSI)</Link></p>
       )}
-      {loaded && rows.length > 1 && <SortBar sort={sort} onSort={onSort}
-        options={[['time', 'Date'], ['item', 'Item'], ['station', 'Station'], ['badge', 'Badge'], ['qty', 'Quantity']]} />}
+      {toolsOpen && <>
+        <div className="search-row">
+          <Search size={20} aria-hidden className="search-icon" />
+          <input type="search" className="search" aria-label="Filter loaded activity" value={search}
+            onChange={(e) => { setSearch(e.target.value); resetList(); }} placeholder="Item, station, badge, note, or bottle" />
+        </div>
+        {loaded && rows.length > 1 && <SortBar sort={sort} onSort={onSort}
+          options={[['time', 'Date'], ['item', 'Item'], ['station', 'Station'], ['badge', 'Badge'], ['qty', 'Quantity']]} />}
+      </>}
       {message && <Notice kind="ok">{message}</Notice>}
       {error && !voiding && <Notice kind="error">{error}</Notice>}
       {events.error && <Notice kind="error">{events.error}</Notice>}
       {!loaded && !events.error && <Loading />}
       {loaded && rows.length === 0 && (
-        <EmptyState title={term ? 'No matching activity' : history ? (showRemoved ? 'No removed entries' : 'History is clear') : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
-          {term ? 'Try another item, station, or badge.' : history ? (showRemoved ? 'Entries removed from History appear here.' : 'New reversals and hidden entries will appear here.') : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew usage, restocks, and deliveries appear after they are recorded.'}
+        <EmptyState title={term ? 'No matching activity' : filter === 'flagged' ? 'Nothing flagged' : 'No recent activity'}>
+          {term ? 'Try another item, station, badge, note, or bottle.' : filter === 'flagged' ? 'Unusually high usage entries appear here.' : 'Crew use, restocks, deliveries, and oxygen moves appear after they are recorded.'}
         </EmptyState>
       )}
       <ul className="plain-list event-list">
-        {shownGroups.map((g) => [g, g.lines[0]]).map(([g, e]) => history ? (
-          <li key={e.id} className="history-row">
-            <details>
-              <summary>
-                <strong>{e.item?.name} × {e.quantity}</strong>
-                <span className="history-meta">{e.location?.name} · {formatDateTime(e.occurred_at)}</span>
-                <Badge>{e.void ? 'Reversed' : 'Hidden'}</Badge>
-              </summary>
-              <div className="history-detail stack-sm small">
-                <span>{typeLabel(e)}{e.from_location?.name ? ` from ${e.from_location.name}` : ''}{e.actor?.display_name ? ` · ${e.actor.display_name}` : ''}</span>
-                {e.note && <span>Note: {e.note}</span>}
-                {e.void && <span>Reversed {formatDateTime(e.void.recorded_at)} by {e.void.actor?.display_name || 'Unknown'}: {e.void.note}</span>}
-                <div className="row-wrap">
-                  {can('events.void') && !e.void && (
-                    <button type="button" className="btn btn-sm" onClick={() => openReversal(e)}>Reverse entry</button>
-                  )}
-                  {can('admin.manage') && <DeleteForGood batchId={e.batch_id} what={WHAT(e)} onDone={afterDelete} onError={setError} />}
-                  {showRemoved ? (
-                    <button type="button" className="btn btn-sm" onClick={() => updateRemoved(removed.filter((entry) => entry.id !== e.id))}>Restore to History</button>
-                  ) : <>
-                    {!e.void && <button type="button" className="btn btn-sm" onClick={() => updateHidden(hidden.filter((entry) => entry.id !== e.id))}>Show in Activity</button>}
-                    <button type="button" className="btn btn-sm" onClick={() => removeFromHistory([e])}>Remove from History</button>
-                  </>}
-                </div>
-              </div>
-            </details>
-          </li>
-        ) : g.lines.length > 1 ? renderGroup(g) : renderEvent(e))}
+        {shownGroups.map((g) => g.lines.length > 1 ? renderGroup(g) : renderEvent(g.lines[0]))}
       </ul>
-      {shownGroups.length < groups.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + PAGE_SIZE)}>
+      {shownGroups.length < groups.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + ACTIVITY_PAGE_SIZE)}>
         Show more ({shownGroups.length} of {groups.length})
       </button>}
       </>}
@@ -409,12 +389,12 @@ function Activity({ can, hiddenKey }) {
           <div className="stack">
             <p>
               <strong>{voiding.item?.name} × {voiding.quantity}</strong> at {voiding.location?.name}, {formatDateTime(voiding.occurred_at)}.
-              Reversing this entry cancels its effect on inventory and keeps a record in Activity.
+              Reversing puts stock back and keeps a reversed record in Activity. Turn on Show reversed to see it.
             </p>
             {batchLines?.length > 1 && (
               <label className="check">
                 <input type="checkbox" checked={wholeBatch} disabled={busy} onChange={(e) => setWholeBatch(e.target.checked)} />
-                <span>Reverse all {batchLines.length} lines saved together with this one (the whole {voiding.event_type === 'delivery_received' ? 'delivery' : voiding.event_type === 'usage' ? 'crew entry' : 'restock'})</span>
+                <span>{reverseWholeLabel(voiding, batchLines.length)}</span>
               </label>
             )}
             <label className="field">
@@ -443,7 +423,6 @@ function EventIcon({ type }) {
 // Recent counts at every station. "Undo count" takes a whole count back: its numbers stop
 // counting, Last counted goes back to the count before it, and the needs it created close.
 function CountsList({ can }) {
-  // The note typed at the bottom of a count is kept on the count itself (batches.note).
   const counts = useAsync(async () => {
     const list = await rpc('recent_counts', { p_days: DAYS });
     const ids = list.map((c) => c.batch_id);
@@ -458,10 +437,14 @@ function CountsList({ can }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [limit, setLimit] = useState(ACTIVITY_PAGE_SIZE);
   const { sort, onSort } = useSort();
   const rows = sortRows(counts.data || [], {
     time: (c) => c.counted_at, station: (c) => c.location_name, by: (c) => c.counted_by_name,
   }, sort);
+  const shown = rows.slice(0, limit);
+  const isAdmin = can('admin.manage');
 
   const undo = async () => {
     setBusy(true);
@@ -479,44 +462,62 @@ function CountsList({ can }) {
   };
 
   return (
-    <div className="stack">
-      <p className="muted small">Counts from the last {DAYS} days. Undo a count entered by mistake or as an example: on-hand, Last counted and the needs it created all go back to how they were. The undo is kept on record.</p>
+    <div className="stack-sm">
+      <div className="activity-toolbar">
+        <RefreshButton source={counts} />
+        {rows.length > 0 && <PrintReport title="Activity" label="Print counts" reports={() => [{
+          name: 'Counts · Past ' + DAYS + ' days', columns: ['Station','When','Counted by','Items','Needs','Open','Notes'],
+          rows: rows.map(c => [c.location_name, formatDateTime(c.counted_at), c.counted_by_name, c.count_lines,
+            c.need_lines, c.open_needs, [c.undone && 'Undone', c.note].filter(Boolean).join(' · ')]),
+        }]} />}
+        <button type="button" className="btn btn-sm" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+          {toolsOpen ? 'Hide sort' : 'Sort'}
+        </button>
+        <details className="activity-help">
+          <summary>Undo or delete?</summary>
+          <p className="muted small">{COUNT_HELP}</p>
+        </details>
+      </div>
+      {toolsOpen && rows.length > 1 && <SortBar sort={sort} onSort={onSort} options={[['time', 'Date'], ['station', 'Station'], ['by', 'Counted by']]} />}
+      {countsCapHit(counts.data) && <Notice>Showing the latest 200 counts.</Notice>}
       {message && <Notice kind="ok">{message}</Notice>}
       {error && !undoing && <Notice kind="error">{error}</Notice>}
       {counts.error && <Notice kind="error">{counts.error}</Notice>}
-      {rows.length > 0 && <div><PrintReport title="Supply activity" label="Print counts" reports={() => [{
-        name: 'Counts · Past ' + DAYS + ' days', columns: ['Station','When','Counted by','Items','Needs','Open','Notes'],
-        rows: rows.map(c => [c.location_name, formatDateTime(c.counted_at), c.counted_by_name, c.count_lines,
-          c.need_lines, c.open_needs, [c.undone && 'Undone', c.note].filter(Boolean).join(' · ')]),
-      }]} /></div>}
       {counts.loading && !counts.data && <Loading />}
       {counts.data?.length === 0 && <EmptyState title="No counts yet">Counts appear here after a station or Freehold is counted.</EmptyState>}
-      {rows.length > 1 && <SortBar sort={sort} onSort={onSort} options={[['time', 'Date'], ['station', 'Station'], ['by', 'Counted by']]} />}
       <ul className="plain-list event-list">
-        {rows.map((c) => (
+        {shown.map((c) => (
           <li key={c.batch_id} className={c.undone ? 'event voided' : 'event'}>
             <div className="event-main">
               <div className="row-title">
                 <strong>{c.location_name}</strong>
                 {c.undone && <Badge>Undone</Badge>}
               </div>
-              <div className="muted small">
+              <div className="muted small event-meta">
                 {formatDateTime(c.counted_at)} · {c.counted_by_name || 'Unknown'}
-                {' · '}{c.count_lines} item{c.count_lines === 1 ? '' : 's'} counted
-                {c.need_lines > 0 && <>, {c.need_lines} need{c.need_lines === 1 ? '' : 's'} entered ({c.open_needs} still open)</>}
+                {' · '}{c.count_lines} item{c.count_lines === 1 ? '' : 's'}
+                {c.need_lines > 0 && <> · {c.open_needs} open</>}
               </div>
-              {c.note && <div className="small">Note: {c.note}</div>}
+              {c.note && <div className="small event-note">{c.note}</div>}
             </div>
-            <div className="stack-xs event-actions">
+            <div className="event-actions">
               {can('events.void') && !c.undone && (c.count_lines > 0 || c.open_needs > 0) && (
-                <button type="button" className="btn" onClick={() => { setError(null); setReason('Example or training'); setUndoing(c); }}>Undo count</button>
+                <button type="button" className="btn btn-sm" onClick={() => { setError(null); setReason('Example or training'); setUndoing(c); }}>Undo count</button>
               )}
-              {can('admin.manage') && <DeleteForGood batchId={c.batch_id} what="count" onError={(t) => { setMessage(null); setError(t); }}
-                onDone={(t) => { setError(null); setMessage(t); counts.reload(); }} />}
+              {isAdmin && (
+                <MoreMenu>
+                  <DeleteForGood batchId={c.batch_id} what="count" label="Delete count for good"
+                    onError={(t) => { setMessage(null); setError(t); }}
+                    onDone={(t) => { setError(null); setMessage(t); counts.reload(); }} />
+                </MoreMenu>
+              )}
             </div>
           </li>
         ))}
       </ul>
+      {shown.length < rows.length && <button type="button" className="btn" onClick={() => setLimit((count) => count + ACTIVITY_PAGE_SIZE)}>
+        Show more ({shown.length} of {rows.length})
+      </button>}
       <Modal open={Boolean(undoing)} onClose={() => { if (!busy) setUndoing(null); }} title="Undo this count?"
         actions={<>
           <button type="button" className="btn" disabled={busy} onClick={() => setUndoing(null)}>Cancel</button>

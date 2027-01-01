@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, Activity page cleanup, branch `grok/activity-cleanup`**
+- What changed and why: Supervisors found Activity confusing. History was not older activity, Reverse hid the row, Delete for good appeared on every line, oxygen moves looked like restocks, and the phone header used half the screen. The page now has Activity and Counts, type chips, Show reversed, folded entries of 2+ lines, clear labels, one Delete for good per entry in a menu, and compact rows. Old hide-on-this-device keys are cleared so those rows are not stuck hidden. MOG History can open from `/oxygen/mog?tab=history`.
+- Files: `src/pages/supervisor/Review.jsx`, `src/lib/activity.js`, `src/pages/supervisor/MogFill.jsx`, `src/index.css`, `tests/unit/activity.test.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
+- Checks run and results: `npm ci` ok. `npm run lint` passed. `npm test` 450 passed. `npm run build` passed. Signed-out `/review` still goes to sign-in. Phone fixture at 390px: page height about 4394px before and 1795px after; first entry at 678px before and 418px after; no horizontal overflow.
+- Not checked: signed-in clicking on a preview (no demo login here). Reverse, Delete for good, Undo count, and Print were not clicked against a live or demo database. Live, demo and Docker databases untouched. Netlify and Supabase settings untouched.
+- Database change needed: none.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
+
 **[Grok] Jan 1, 2027, tab title Stay at Par, branch `grok/tab-title`**
 - What changed and why: The browser tab and the install name still said Restock. They now say Stay at Par, matching the name already on the sign-in page and top bar. The app has no per-page titles, so none were added. The hidden feedback page title was updated the same way. The admin demo build still rewrites the tab title to Stay at Par | Admin Demo.
 - Files: `index.html`, `public/manifest.webmanifest`, `public/feedback-form.html`, `scripts/build-admin-demo.ps1`, `AGENTS.md`, `GROK-HANDOFF.md`.

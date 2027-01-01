@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 1, 2027, Activity page cleanup.** Pull request from `grok/activity-cleanup` into `rebuild-v2`. Activity is two tabs (Activity | Counts), type chips, Show reversed, folded 2+ line entries, clearer labels, and compact phone rows. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+
 **Grok, Jan 1, 2027, tab title Stay at Par.** Pull request from `grok/tab-title` into `rebuild-v2`. The browser tab, PWA name, and hidden feedback page title now say Stay at Par instead of Restock. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
 
 **Grok, Jan 1, 2027, bottle move undo and Add bottles size.** Pull request from `grok/bottle-undo-add-size` into `rebuild-v2`. Delete for good on a bottle move already puts the bottle back to the state that move replaced (demo: D0001 marked full at Station 22, moved to 31, delete returns it to Station 22). Marks have no Activity row, so they cannot be deleted for good. Add bottles now takes D/M/E from a typed letter. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
@@ -475,6 +477,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Activity page cleaned up. Two tabs, type chips, Show reversed, 2+ line entries folded, oxygen and MOG labels, search of notes and bottle numbers, admin Delete for good once per entry in a menu. Compact phone layout. Front end only. 450 tests, lint and build passed.
 
 - Jan 1, 2027: Browser tab title, PWA name and short name, and the hidden feedback page title now say Stay at Par instead of Restock. The admin demo build still sets its own tab title. Front end only. 441 tests, lint and build passed.
 
