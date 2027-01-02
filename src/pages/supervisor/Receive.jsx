@@ -66,7 +66,7 @@ export default function Receive() {
   const quantityText = mode === 'loose'
     ? `${qtyLabel(calc.total, packItem ? itemUnit : 'each')} loose`
     : calc.text;
-  const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + (l.pieces && packSize(l.item) ? l.pieces / packSize(l.item) : l.total), 0);
+  const pendingPieces = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + (l.pieces ?? l.total * (packSize(l.item) || 1)), 0);
   const matches = rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search));
   const grouped = supplyGroups(matches, 'Other supplies');
 
@@ -80,14 +80,24 @@ export default function Receive() {
   const addLine = () => {
     if (!calc.valid || !item) return;
     const saved = packSize(item);
-    const each = Number(form.piecesPerBox) || saved;
-    const pieces = saved && each ? calc.total * each : null;
-    const station = saved && pieces != null && pieces % saved === 0 ? pieces / saved : calc.total;
+    const typed = form.piecesPerBox === '' || form.piecesPerBox == null ? saved : Number(form.piecesPerBox);
+    if (saved && (!Number.isInteger(typed) || typed < 1 || typed > 100000)) {
+      setError('Pieces per box must be a whole number from 1 to 100000.');
+      return;
+    }
+    const override = Boolean(saved && typed !== saved);
+    const pieces = saved ? calc.total * typed : null;
+    if (pieces != null && pieces > 1000000) {
+      setError('That delivery is more than 1,000,000 pieces.');
+      return;
+    }
+    const station = override && pieces % saved === 0 ? pieces / saved : calc.total;
     setLines((ls) => [...ls, {
-      key: newSubmissionId(), item, total: station, pieces,
-      text: pieces && saved && each !== saved ? `${calc.total} × ${each} pieces = ${pieces} pieces` : quantityText,
+      key: newSubmissionId(), item, total: station, pieces: override ? pieces : null,
+      text: override ? `${calc.total} × ${typed} pieces = ${pieces} pieces` : quantityText,
       expiry: form.expiry,
     }]);
+    setError(null);
     setItem(null);
     setForm(BLANK);
     setSearch('');
@@ -125,9 +135,13 @@ export default function Receive() {
     setError(null);
     try {
       const r = await rpc('receive_delivery', {
-        p_lines: lines.map((l) => (l.pieces
-          ? { item_id: l.item.item_id, pieces: l.pieces, note: l.text, expiry: l.expiry || null }
-          : { item_id: l.item.item_id, qty: l.total, note: l.text, expiry: l.expiry || null })),
+        p_lines: lines.map((l) => {
+          const pack = packSize(l.item);
+          const needsPieces = Boolean(l.pieces && pack && l.pieces % pack !== 0);
+          return needsPieces
+            ? { item_id: l.item.item_id, pieces: l.pieces, note: l.text, expiry: l.expiry || null }
+            : { item_id: l.item.item_id, qty: l.total, note: l.text, expiry: l.expiry || null };
+        }),
         p_note: note.trim() || null,
         p_client_submission_id: sid,
         p_location_id: id,
@@ -244,7 +258,7 @@ export default function Receive() {
                 {list.map((r) => <li key={r.item_id} className="need-row">
                   <div><strong>{r.item_name}</strong>
                     {r.pack_note && <div className="muted small">{r.pack_note}</div>}
-                    {pending(r.item_id) > 0 && <div className="muted small">{qtyLabel(pending(r.item_id), r.unit)} on this delivery</div>}
+                    {pendingPieces(r.item_id) > 0 && <div className="muted small">{stockLabel(pendingPieces(r.item_id), r)} on this delivery</div>}
                   </div>
                   <div className="row-wrap">
                     <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'loose')} aria-label={`Add loose ${r.item_name}`}>Loose</button>
@@ -260,7 +274,7 @@ export default function Receive() {
           <div className="card-head">
             <div>
               <h2>{item.item_name}</h2>
-              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}{structuredPack(item) ? `${structuredPack(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pending(item.item_id) * (packSize(item) || 1), item)}</span>
+              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}{structuredPack(item) ? `${structuredPack(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pendingPieces(item.item_id), item)}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>

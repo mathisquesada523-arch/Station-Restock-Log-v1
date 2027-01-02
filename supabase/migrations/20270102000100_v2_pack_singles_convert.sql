@@ -8,6 +8,39 @@
 -- Those two fields are not divided: _par_table rounds the formula up before multiplying by pack size,
 -- so dividing them would change the piece count. The conversion result says they were left as entered.
 
+create or replace function public.stock_events_immutable()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' and current_setting('restock.admin_delete', true) = 'on' then
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and current_setting('restock.pack_convert', true) = 'on'
+     and new.pack_size_at_event is distinct from old.pack_size_at_event
+     and new.id is not distinct from old.id
+     and new.organization_id is not distinct from old.organization_id
+     and new.event_type is not distinct from old.event_type
+     and new.item_id is not distinct from old.item_id
+     and new.location_id is not distinct from old.location_id
+     and new.from_location_id is not distinct from old.from_location_id
+     and new.quantity is not distinct from old.quantity
+     and new.occurred_at is not distinct from old.occurred_at
+     and new.recorded_at is not distinct from old.recorded_at
+     and new.actor_user_id is not distinct from old.actor_user_id
+     and new.batch_id is not distinct from old.batch_id
+     and new.need_id is not distinct from old.need_id
+     and new.corrects_event_id is not distinct from old.corrects_event_id
+     and new.is_void is not distinct from old.is_void
+     and new.expiry_date is not distinct from old.expiry_date
+     and new.flagged is not distinct from old.flagged
+     and new.flag_reason is not distinct from old.flag_reason
+     and new.note is not distinct from old.note
+     and new.device_label is not distinct from old.device_label then
+    return new;
+  end if;
+  raise exception 'Stock history cannot be edited or deleted. Record a correction instead.'
+    using errcode = 'P0001';
+end $$;
+
 alter table public.items
   add column if not exists case_size int;
 
@@ -65,15 +98,18 @@ begin
 
   -- Singles path: stored numbers are already pieces, so the scale factor is 1.
   -- Boxes path: stored numbers are in the old station unit (or old pack size).
-  if p_current_numbers_are_pieces then
-    v_old := 1;
-  else
-    v_old := coalesce(public._pack_size(v_item), 1);
-  end if;
   if p_units_per_box is null and p_pieces_per_unit is null then
     v_new := 1;
   else
     v_new := greatest(coalesce(p_units_per_box, 1), 1)::bigint * greatest(coalesce(p_pieces_per_unit, 1), 1)::bigint;
+  end if;
+  if p_current_numbers_are_pieces then
+    if coalesce(public._pack_size(v_item), 1) > 1 or v_new <= 1 then
+      raise exception 'Single-piece conversion is only for items that are not packed yet, and only when adding a pack size.';
+    end if;
+    v_old := 1;
+  else
+    v_old := coalesce(public._pack_size(v_item), 1);
   end if;
   if v_new > 100000 then raise exception 'Pieces in one station unit must be 100000 or less.'; end if;
 
@@ -145,6 +181,16 @@ begin
   update public.items
     set unit = v_unit, units_per_box = p_units_per_box, pieces_per_unit = p_pieces_per_unit
     where id = p_item_id;
+
+  -- Old rows were saved before pack size existed. Mark them as pieces so Activity
+  -- and last restock read 200 pads as 2 boxes, not 200 boxes.
+  if p_current_numbers_are_pieces then
+    perform set_config('restock.pack_convert', 'on', true);
+    update public.stock_events
+      set pack_size_at_event = v_new::int
+      where item_id = p_item_id and pack_size_at_event is null;
+    perform set_config('restock.pack_convert', 'off', true);
+  end if;
 
   if not p_current_numbers_are_pieces then
     for v_loc in select id from public.locations where organization_id = v_org loop

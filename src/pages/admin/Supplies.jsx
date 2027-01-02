@@ -20,6 +20,7 @@ async function loadCatalog() {
   const [categories, items, templates, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
     loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size, units_per_box, pieces_per_unit, case_size')
+      .catch(() => loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size, units_per_box, pieces_per_unit'))
       .catch(() => loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size')),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
     query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
@@ -148,10 +149,25 @@ export default function Supplies() {
         await rpc('admin_save_supply', args);
         return;
       }
-      await rpc('admin_save_packed_supply', {
-        ...args,
-        p_current_numbers_are_pieces: it.countBasis === 'pieces',
-      });
+      try {
+        await rpc('admin_save_packed_supply', {
+          ...args,
+          p_current_numbers_are_pieces: it.countBasis === 'pieces',
+        });
+      } catch (err) {
+        if (!/admin_save_packed_supply|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+        if (it.countBasis === 'pieces') {
+          throw new Error('Saving counts that are already single pieces needs the new database update.', { cause: err });
+        }
+        await rpc('admin_save_supply', {
+          ...args,
+          p_item: payload(num(saved?.units_per_box), num(saved?.pieces_per_unit), unit),
+        });
+        if (packChanged) {
+          await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: units, p_pieces_per_unit: pieces });
+        }
+        await rpc('admin_save_supply', args);
+      }
     }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
