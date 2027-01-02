@@ -63,12 +63,12 @@ export function countedPerCase(note, countedUnit) {
 
 // Convert a pasted invoice quantity into the supply's counted unit.
 // Returns { factor, manual, reason }. factor is what to multiply the invoice quantity by.
-export function invoiceFactor({ invoiceUnit, countedUnit, packNote, line }) {
+export function invoiceFactor({ invoiceUnit, countedUnit, packNote, line, caseSize }) {
   const counted = String(countedUnit || 'each').trim().toLowerCase();
   const lineSize = perBoxFrom(line) ?? perBoxFrom(packNote);
   if (counted === 'each') {
     if (invoiceUnit === 'each') return { factor: 1, manual: false };
-    const factor = lineSize ?? packSizeFrom(packNote, invoiceUnit) ?? 1;
+    const factor = (invoiceUnit === 'case' && caseSize) ? caseSize : (lineSize ?? packSizeFrom(packNote, invoiceUnit) ?? 1);
     return { factor, manual: false };
   }
   if (!invoiceUnit) {
@@ -78,7 +78,7 @@ export function invoiceFactor({ invoiceUnit, countedUnit, packNote, line }) {
     return { factor: 1, manual: false };
   }
   if (invoiceUnit === 'case') {
-    const perCase = countedPerCase(packNote, counted);
+    const perCase = caseSize || countedPerCase(packNote, counted);
     if (perCase) return { factor: perCase, manual: false };
     return { factor: null, manual: true, reason: `Pack note does not say how many ${counted === 'box' ? 'boxes' : counted + 's'} are in a case. Enter the count by hand.` };
   }
@@ -94,6 +94,7 @@ export function applyInvoiceItem(row, item) {
     countedUnit: item.unit || 'each',
     packNote: item.pack_note,
     line: row.raw,
+    caseSize: item.case_size || null,
   });
   return {
     ...row,
@@ -165,6 +166,7 @@ export function parseInvoice(text, items) {
       countedUnit,
       packNote: match?.item.pack_note,
       line: raw,
+      caseSize: match?.item.case_size || null,
     });
     const perBox = converted.manual ? '' : String(converted.factor);
     return {

@@ -12,8 +12,8 @@ function whole(n, { min = 1 } = {}) {
 }
 
 // Returns { total, valid, error, text } for one delivery line.
-export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit = 'each' }) {
-  if (!countedAsEach(unit)) {
+export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit = 'each', byCase = false }) {
+  if (!countedAsEach(unit) || byCase) {
     const c = whole(cases);
     const b = whole(boxesPerCase);
     const extra = loose === '' || loose == null ? 0 : whole(loose, { min: 0 });

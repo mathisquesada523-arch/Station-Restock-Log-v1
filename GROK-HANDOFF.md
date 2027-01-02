@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 2, 2027, pack singles conversion, branch `grok/pack-singles-convert`**
+- What changed and why: Some bulk items already store single pieces while labeled each or box. Adding a pack size must not multiply those counts. The Supplies form asks whether current counts are pieces or boxes. Pack settings are Stations count in, Pieces in one box, and Usually comes in a case of. Unit and pack fields save in one database call. Receive prefills the case size, and Each items use cases times per case plus loose. A different pieces-per-box stores exact pieces.
+- Files: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, Supplies, Receive, invoice paste, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 502 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking.
+- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, NOT APPLIED. Applied migration `20270101000300` was not edited.
+- Next step: owner reviews the pull request. Do not merge until he says yes. Apply the new migration to demo first, live only after the owner's yes.
+
 **[Grok] Jan 1, 2027, pack pieces migration on live**
 - What changed and why: With the owner's yes, `supabase/migrations/20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after.
 - Files: notes only. The applied migration file was left unchanged.

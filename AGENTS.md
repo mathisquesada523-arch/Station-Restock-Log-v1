@@ -4,6 +4,8 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 2, 2027, pack conversion for counts already in pieces.** Branch `grok/pack-singles-convert`, pull request into `rebuild-v2`. Migration `20270101000300_v2_pack_pieces.sql` is applied to demo and live; leave that file unchanged. New migration `20270102000100_v2_pack_singles_convert.sql` is NOT APPLIED. It lets an admin say current counts are single pieces so conversion does not multiply them, saves unit and pack fields in one call, and lets Receive store exact pieces. Do not merge until the owner tests the preview. Apply the new migration to demo first, live only after the owner's yes.
+
 **Grok, Jan 1, 2027, pack pieces migration on live.** With the owner's yes, `20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after. Leave the applied migration file unchanged.
 
 **Grok, Jan 2, 2027, portrait blank count and bolder categories.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/11 from `grok/print-portrait-categories` into `rebuild-v2`. Blank for count now forces portrait letter for every station, wraps long supply names, and prints category titles bold and larger. The same category heading style is used on the other grouped printouts. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.

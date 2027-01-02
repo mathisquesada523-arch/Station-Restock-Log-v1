@@ -8,7 +8,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
-import { UNIT_CHOICES, bulkCountedAsEach } from '../../lib/units.js';
+import { UNIT_CHOICES, bulkCountedAsEach, unitWord } from '../../lib/units.js';
 import { askConfirm } from '../../lib/ask.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
@@ -19,7 +19,7 @@ async function loadCatalog() {
   const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
   const [categories, items, templates, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
-    loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size, units_per_box, pieces_per_unit')
+    loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size, units_per_box, pieces_per_unit, case_size')
       .catch(() => loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size')),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
     query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
@@ -42,7 +42,7 @@ const ITEM_SORT = {
   status: (i) => (i.active ? 0 : 1),
 };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', units_per_box: '', pieces_per_unit: '', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '', tank_size: '', empty_of: '', tank_role: '' };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', pieces_in_box: '', case_size: '', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '', tank_size: '', empty_of: '', tank_role: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -112,47 +112,46 @@ export default function Supplies() {
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
     if (items.some(i => i.id === it.id && i.active) && !it.active && !(await confirmHide(it.name))) return;
     const num = (v) => (v === '' || v == null ? null : Number(v));
-    const units = num(it.units_per_box);
-    const pieces = num(it.pieces_per_unit);
+    const units = num(it.pieces_in_box);
+    const pieces = null;
+    const caseSize = num(it.case_size);
     const unit = it.unit.trim().toLowerCase() || 'each';
     const saved = items.find((i) => i.id === it.id);
-    const packChanged = Boolean(it.id) && (num(saved?.units_per_box) !== units || num(saved?.pieces_per_unit) !== pieces);
+    const savedSize = (saved?.units_per_box || saved?.pieces_per_unit) ? (saved.units_per_box || 1) * (saved.pieces_per_unit || 1) : null;
+    const packChanged = Boolean(it.id) && savedSize !== units;
     const payload = (packUnits, packPieces, nextUnit = unit) => ({
       id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
       unit: nextUnit, tracks_expiry: it.tracks_expiry,
       active: it.active, hub_only: it.hub_only,
       units_per_box: packUnits,
       pieces_per_unit: packPieces,
+      case_size: caseSize,
       tank_size: it.tank_role ? it.tank_size || null : null,
       empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
     });
+    const addingPack = Boolean(it.id) && num(saved?.units_per_box) == null && num(saved?.pieces_per_unit) == null && (units != null || pieces != null);
+    if (addingPack && it.countBasis !== 'pieces' && it.countBasis !== 'boxes') {
+      setError('Choose whether the current counts are single pieces or already boxes.');
+      return;
+    }
     const done = await run(async () => {
-      const save = (packUnits, packPieces, nextUnit) => rpc('admin_save_supply', {
-        p_item: payload(packUnits, packPieces, nextUnit),
+      const args = {
+        p_item: payload(units, pieces),
         p_source: it.supply_location_id || null,
         p_aliases: aliasList,
+      };
+      if (!packChanged && unit === (saved?.unit || 'each')) {
+        await rpc('admin_save_supply', args);
+        return;
+      }
+      if (!it.id) {
+        await rpc('admin_save_supply', args);
+        return;
+      }
+      await rpc('admin_save_packed_supply', {
+        ...args,
+        p_current_numbers_are_pieces: it.countBasis === 'pieces',
       });
-      if (!packChanged) {
-        await save(units, pieces);
-        return;
-      }
-      // Save the unit first so each → box can take pack fields. Clear pack fields before box → each.
-      if (unit === 'each') {
-        try {
-          await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: null, p_pieces_per_unit: null });
-        } catch (err) {
-          if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
-        }
-        await save(null, null);
-        return;
-      }
-      await save(num(saved?.units_per_box), num(saved?.pieces_per_unit));
-      try {
-        await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: units, p_pieces_per_unit: pieces });
-      } catch (err) {
-        if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
-        await save(units, pieces);
-      }
     }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
@@ -204,9 +203,30 @@ export default function Supplies() {
     }), `Order saved for ${orderEdit.category}.`);
     if (done) setOrderEdit(null);
   };
+  const countExample = (edit, basis) => {
+    const sample = edit.exampleCount;
+    if (!sample) return '';
+    const size = Number(edit.pieces_in_box) || 1;
+    const unit = unitWord(edit.unit, 2) || 'boxes';
+    if (basis === 'pieces') {
+      const boxes = size > 0 && sample.qty % size === 0 ? sample.qty / size : null;
+      return ` ${sample.name}: ${sample.qty} stays ${sample.qty} pieces${boxes != null ? ` (${boxes} ${boxes === 1 ? unitWord(edit.unit, 1) : unit})` : ''}.`;
+    }
+    return ` ${sample.name}: ${sample.qty} becomes ${sample.qty * size} pieces (${sample.qty} ${sample.qty === 1 ? unitWord(edit.unit, 1) : unit}).`;
+  };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', units_per_box: it.units_per_box ?? '', pieces_per_unit: it.pieces_per_unit ?? '', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
-    : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', pieces_in_box: (it.units_per_box || it.pieces_per_unit) ? String((it.units_per_box || 1) * (it.pieces_per_unit || 1)) : '', case_size: it.case_size ?? '', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
+    : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' });
+    if (it?.id) {
+      const station = (catalog.data?.locations || []).find((l) => l.type !== 'hub');
+      if (station) {
+        rpc('stock_levels', { p_location: station.id }).then((rows) => {
+          const row = (rows || []).find((r) => r.item_id === it.id);
+          if (row) setItemEdit((cur) => (cur?.id === it.id ? { ...cur, exampleCount: { name: station.name, qty: row.on_hand } } : cur));
+        }).catch(() => {});
+      }
+    }
+  };
 
   if (catalog.loading && !catalog.data) return <Loading />;
 
@@ -409,19 +429,35 @@ export default function Supplies() {
             <label className="field"><span>Name</span>
               <input value={itemEdit.name} maxLength={120} autoFocus onChange={(e) => setItemEdit({ ...itemEdit, name: e.target.value })} />
             </label>
-            <label className="field counted-in-field"><span>Counted in</span>
+            <label className="field counted-in-field"><span>Stations count in</span>
               <input list="unit-choices" value={itemEdit.unit} maxLength={20} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })} />
               <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
               <span className="muted small">Stations count, log and restock in this unit. For bulk items pick box or roll.</span>
             </label>
-            <label className="field"><span>Units per box <span className="muted small">(optional)</span></span>
-              <input inputMode="numeric" value={itemEdit.units_per_box ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, units_per_box: e.target.value.replace(/[^\d]/g, '') })} />
-              <span className="muted small">Same as the Freehold calculator. Leave blank to keep today’s counting.</span>
+            {String(itemEdit.unit || 'each').trim().toLowerCase() !== 'each' && (
+              <label className="field"><span>Pieces in one {String(itemEdit.unit || 'box').trim().toLowerCase() || 'box'} <span className="muted small">(optional)</span></span>
+                <input inputMode="numeric" value={itemEdit.pieces_in_box ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, pieces_in_box: e.target.value.replace(/[^\d]/g, '') })} />
+                <span className="muted small">Only when crews log single pieces. Leave blank to keep today’s counting.</span>
+              </label>
+            )}
+            <label className="field"><span>Usually comes in a case of <span className="muted small">(optional)</span></span>
+              <input inputMode="numeric" value={itemEdit.case_size ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, case_size: e.target.value.replace(/[^\d]/g, '') })} />
+              <span className="muted small">Station units in one case, such as 12 boxes or 50 each. Receive uses this as a starting number. It does not change stock.</span>
             </label>
-            <label className="field"><span>Items per unit <span className="muted small">(optional)</span></span>
-              <input inputMode="numeric" value={itemEdit.pieces_per_unit ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, pieces_per_unit: e.target.value.replace(/[^\d]/g, '') })} />
-              <span className="muted small">Pieces in one inner unit. Leave blank or 1 when the box holds pieces directly. Crews can then log single pieces.</span>
-            </label>
+            {itemEdit.id && !items.find((i) => i.id === itemEdit.id)?.units_per_box && !items.find((i) => i.id === itemEdit.id)?.pieces_per_unit
+              && itemEdit.pieces_in_box && (
+              <fieldset className="stack-sm">
+                <legend>What do the current counts mean?</legend>
+                <label className="check">
+                  <input type="radio" name="count-basis" checked={itemEdit.countBasis === 'pieces'} onChange={() => setItemEdit({ ...itemEdit, countBasis: 'pieces' })} />
+                  <span>Current counts are in single pieces (for example 200 pads).{countExample(itemEdit, 'pieces')}</span>
+                </label>
+                <label className="check">
+                  <input type="radio" name="count-basis" checked={itemEdit.countBasis === 'boxes'} onChange={() => setItemEdit({ ...itemEdit, countBasis: 'boxes' })} />
+                  <span>Current counts are already in boxes.{countExample(itemEdit, 'boxes')}</span>
+                </label>
+              </fieldset>
+            )}
             <label className="field"><span>Category</span>
               <select value={itemEdit.category_id} onChange={(e) => setItemEdit({ ...itemEdit, category_id: e.target.value })}>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

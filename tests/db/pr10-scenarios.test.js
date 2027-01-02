@@ -23,6 +23,8 @@ describe('PR #10 DB scenarios', () => {
   test('1. Migration is idempotent (re-running 20270101000300_v2_pack_pieces.sql succeeds)', async () => {
     const sql = fs.readFileSync(new URL('../../supabase/migrations/20270101000300_v2_pack_pieces.sql', import.meta.url), 'utf8');
     await expect(db.exec(sql)).resolves.not.toThrow();
+    const next = fs.readFileSync(new URL('../../supabase/migrations/20270102000100_v2_pack_singles_convert.sql', import.meta.url), 'utf8');
+    await expect(db.exec(next)).resolves.not.toThrow();
   });
 
   test('2. Unpacked item end-to-end behaves identically to before', async () => {

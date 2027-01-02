@@ -14,7 +14,7 @@ import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components
 // Receive a delivery at the hub. Items counted one by one use boxes x units x pieces.
 // Items counted in a box, roll, or other pack unit stay in that unit.
 const UNIT_LABEL = { box: 'boxes', case: 'cases', pack: 'packs', bag: 'bags', each: 'each' };
-const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', extra: '0', expiry: '' };
+const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', extra: '0', expiry: '', piecesPerBox: '' };
 
 export default function Receive() {
   const { id } = useParams();
@@ -37,6 +37,7 @@ export default function Receive() {
         pack_note: r.pack_note || extra.get(r.item_id)?.pack_note || '',
         units_per_box: packs[r.item_id]?.units_per_box,
         pieces_per_unit: packs[r.item_id]?.pieces_per_unit,
+        case_size: packs[r.item_id]?.case_size,
       }));
   }, [stock.data, aliasRows.data, isHub, supply, id, units, packs]);
   const hubName = stock.data?.[0]?.location_name || 'Hub';
@@ -60,27 +61,33 @@ export default function Receive() {
   const itemUnit = item?.unit || 'each';
   const packItem = item && !countedAsEach(itemUnit);
   const calc = deliveryTotal(mode === 'boxes'
-    ? { ...form, loose: form.extra, unit: itemUnit }
+    ? { ...form, loose: form.extra, unit: itemUnit, byCase: true }
     : { cases: form.loose, boxesPerCase: '1', eachPerBox: '1', loose: 0, unit: packItem ? itemUnit : 'each' });
   const quantityText = mode === 'loose'
     ? `${qtyLabel(calc.total, packItem ? itemUnit : 'each')} loose`
-    : packItem
-      ? calc.text
-      : `${form.cases} boxes × ${form.boxesPerCase} units/box × ${form.eachPerBox} items/unit = ${calc.total}`;
-  const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + l.total, 0);
+    : calc.text;
+  const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + (l.pieces && packSize(l.item) ? l.pieces / packSize(l.item) : l.total), 0);
   const matches = rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search));
   const grouped = supplyGroups(matches, 'Other supplies');
 
   const selectItem = (row, entryMode) => {
     setItem(row);
     setMode(entryMode);
-    setForm(BLANK);
+    setForm({ ...BLANK, boxesPerCase: row.case_size ? String(row.case_size) : '1', piecesPerBox: packSize(row) ? String(packSize(row)) : '' });
     setDone(null);
   };
 
   const addLine = () => {
     if (!calc.valid || !item) return;
-    setLines((ls) => [...ls, { key: newSubmissionId(), item, total: calc.total, text: quantityText, expiry: form.expiry }]);
+    const saved = packSize(item);
+    const each = Number(form.piecesPerBox) || saved;
+    const pieces = saved && each ? calc.total * each : null;
+    const station = saved && pieces != null && pieces % saved === 0 ? pieces / saved : calc.total;
+    setLines((ls) => [...ls, {
+      key: newSubmissionId(), item, total: station, pieces,
+      text: pieces && saved && each !== saved ? `${calc.total} × ${each} pieces = ${pieces} pieces` : quantityText,
+      expiry: form.expiry,
+    }]);
     setItem(null);
     setForm(BLANK);
     setSearch('');
@@ -118,7 +125,9 @@ export default function Receive() {
     setError(null);
     try {
       const r = await rpc('receive_delivery', {
-        p_lines: lines.map((l) => ({ item_id: l.item.item_id, qty: l.total, note: l.text, expiry: l.expiry || null })),
+        p_lines: lines.map((l) => (l.pieces
+          ? { item_id: l.item.item_id, pieces: l.pieces, note: l.text, expiry: l.expiry || null }
+          : { item_id: l.item.item_id, qty: l.total, note: l.text, expiry: l.expiry || null })),
         p_note: note.trim() || null,
         p_client_submission_id: sid,
         p_location_id: id,
@@ -257,7 +266,7 @@ export default function Receive() {
           </div>
           {mode === 'loose' ? <label className="field"><span>{packItem ? `Loose ${unitPlural(itemUnit)}` : 'Loose individual items'}</span>
             <input inputMode="numeric" value={form.loose} onChange={(e) => setForm({ ...form, loose: e.target.value })} />
-          </label> : packItem ? <div className="math-grid">
+          </label> : <div className="math-grid">
             <label className="field small"><span>Cases</span>
               <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value })} />
             </label>
@@ -268,18 +277,11 @@ export default function Receive() {
             <label className="field small"><span>Loose {unitPlural(itemUnit)}</span>
               <input inputMode="numeric" value={form.extra} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, extra: e.target.value })} />
             </label>
-          </div> : <div className="math-grid">
-            <label className="field small"><span>Boxes</span>
-              <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value })} />
-            </label>
-            <span className="math-op" aria-hidden>×</span>
-            <label className="field small"><span>Units per box</span>
-              <input inputMode="numeric" value={form.boxesPerCase} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, boxesPerCase: e.target.value })} />
-            </label>
-            <span className="math-op" aria-hidden>×</span>
-            <label className="field small"><span>Items per unit</span>
-              <input inputMode="numeric" value={form.eachPerBox} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, eachPerBox: e.target.value })} />
-            </label>
+            {packSize(item) && (
+              <label className="field small"><span>Pieces per box <span className="muted small">(this delivery)</span></span>
+                <input inputMode="numeric" value={form.piecesPerBox} placeholder={String(packSize(item))} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, piecesPerBox: e.target.value })} />
+              </label>
+            )}
           </div>}
           {item.tracks_expiry && (
             <label className="field small"><span>Expiry date <span className="muted small">(optional)</span></span>
@@ -303,7 +305,7 @@ export default function Receive() {
               <li key={l.key} className="need-row">
                 <span><strong>{l.item.item_name}</strong><div className="muted small">{l.text}{l.expiry ? ` · exp ${l.expiry}` : ''}</div></span>
                 <span className="row-wrap">
-                  <strong>+{qtyLabel(l.total, l.item.unit)}</strong>
+                  <strong>+{l.pieces ? `${l.pieces} pieces` : qtyLabel(l.total, l.item.unit)}</strong>
                   <button type="button" className="icon-btn" aria-label={`Remove ${l.item.item_name}`} onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setSubmissionId(null); }}><X size={18} aria-hidden /></button>
                 </span>
               </li>
@@ -325,11 +327,12 @@ export default function Receive() {
           <ul className="plain-list">
             {lines.map((l, n) => {
               const pack = packSize(l.item) || 1;
-              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + x.total * pack, 0);
+              const added = (x) => x.pieces || x.total * pack;
+              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + added(x), 0);
               return (
                 <li key={l.key} className="need-row">
                   <span>{l.item.item_name}<div className="muted small">{l.text}</div></span>
-                  <span className="small">{stockLabel(before, l.item)} → <strong>{stockLabel(before + l.total * pack, l.item)}</strong></span>
+                  <span className="small">{stockLabel(before, l.item)} → <strong>{stockLabel(before + added(l), l.item)}</strong></span>
                 </li>
               );
             })}
