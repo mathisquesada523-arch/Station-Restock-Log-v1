@@ -2,31 +2,43 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { packSize, stockLabel, structuredPack } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
-import { invoiceRowTotal, parseInvoice } from '../../lib/invoice.js';
+import { applyInvoiceItem, invoiceRowTotal, parseInvoice } from '../../lib/invoice.js';
+import { countedAsEach, qtyLabel, unitPlural } from '../../lib/units.js';
 import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components/ui.jsx';
 
-// Receive a delivery at the hub: cases x boxes per case x each per box, added to the hub count.
+// Receive a delivery at the hub. Items counted one by one use boxes x units x pieces.
+// Items counted in a box, roll, or other pack unit stay in that unit.
 const UNIT_LABEL = { box: 'boxes', case: 'cases', pack: 'packs', bag: 'bags', each: 'each' };
-const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', expiry: '' };
+const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', extra: '0', expiry: '' };
 
 export default function Receive() {
   const { id } = useParams();
   const stock = useAsync(() => rpc('stock_levels', { p_location: id }), `receive-${id}`);
   // Other names/codes (Dec 15 database update); without them invoice lines match by name only.
-  const aliasRows = useAsync(() => query((sb) => sb.from('items').select('id, aliases')).catch(() => []), 'receive-aliases');
+  const aliasRows = useAsync(() => query((sb) => sb.from('items').select('id, aliases, unit, pack_note')).catch(() => []), 'receive-aliases');
+  const units = useItemUnits(query);
+  const packs = useItemPacks(query);
   const supply = useSupply(query);
   const isHub = stock.data?.[0]?.location_type === 'hub';
   const rows = useMemo(() => {
-    const aliases = new Map((aliasRows.data || []).map((a) => [a.id, a.aliases || []]));
+    const extra = new Map((aliasRows.data || []).map((a) => [a.id, a]));
     // A station that supplies items (Station 32 for oxygen) receives only those items.
     return (stock.data || [])
       .filter((r) => isHub || (supply.byItem[r.item_id]?.supply === id && !supply.byItem[r.item_id]?.emptyOf))
-      .map((r) => ({ ...r, aliases: aliases.get(r.item_id) || [] }));
-  }, [stock.data, aliasRows.data, isHub, supply, id]);
+      .map((r) => ({
+        ...r,
+        aliases: extra.get(r.item_id)?.aliases || [],
+        unit: extra.get(r.item_id)?.unit || units[r.item_id] || 'each',
+        pack_note: r.pack_note || extra.get(r.item_id)?.pack_note || '',
+        units_per_box: packs[r.item_id]?.units_per_box,
+        pieces_per_unit: packs[r.item_id]?.pieces_per_unit,
+      }));
+  }, [stock.data, aliasRows.data, isHub, supply, id, units, packs]);
   const hubName = stock.data?.[0]?.location_name || 'Hub';
 
   const [search, setSearch] = useState('');
@@ -45,9 +57,16 @@ export default function Receive() {
   const [pasteText, setPasteText] = useState('');
   const [parsed, setParsed] = useState(null); // rows from parseInvoice, edited in place
 
-  const calc = deliveryTotal(mode === 'boxes' ? form : { cases: form.loose, boxesPerCase: '1', eachPerBox: '1' });
-  const quantityText = mode === 'loose' ? `${calc.total} loose items`
-    : `${form.cases} boxes × ${form.boxesPerCase} units/box × ${form.eachPerBox} items/unit = ${calc.total}`;
+  const itemUnit = item?.unit || 'each';
+  const packItem = item && !countedAsEach(itemUnit);
+  const calc = deliveryTotal(mode === 'boxes'
+    ? { ...form, loose: form.extra, unit: itemUnit }
+    : { cases: form.loose, boxesPerCase: '1', eachPerBox: '1', loose: 0, unit: packItem ? itemUnit : 'each' });
+  const quantityText = mode === 'loose'
+    ? `${qtyLabel(calc.total, packItem ? itemUnit : 'each')} loose`
+    : packItem
+      ? calc.text
+      : `${form.cases} boxes × ${form.boxesPerCase} units/box × ${form.eachPerBox} items/unit = ${calc.total}`;
   const pending = (itemId) => lines.filter((l) => l.item.item_id === itemId).reduce((s, l) => s + l.total, 0);
   const matches = rows.filter((r) => matchesSearch({ name: r.item_name, category: r.category, pack_note: r.pack_note }, search));
   const grouped = supplyGroups(matches, 'Other supplies');
@@ -72,7 +91,15 @@ export default function Receive() {
   const parsedCalc = (parsed || []).map(invoiceRowTotal);
   const parsedReady = parsedCalc.filter((c) => c.total).length;
   const parsedBad = parsedCalc.some((c) => c.error);
-  const editParsed = (key, patch) => setParsed((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const editParsed = (key, patch) => setParsed((ps) => ps.map((p) => {
+    if (p.key !== key) return p;
+    const next = { ...p, ...patch };
+    if (Object.prototype.hasOwnProperty.call(patch, 'itemId')) {
+      return applyInvoiceItem(next, patch.itemId ? byId.get(patch.itemId) : null);
+    }
+    if (patch.perBox !== undefined || patch.qty !== undefined) return { ...next, needsManual: false };
+    return next;
+  }));
   const addParsed = () => {
     const add = parsed.map((p, n) => ({ p, c: parsedCalc[n] })).filter(({ c }) => c.total)
       .map(({ p, c }) => ({ key: newSubmissionId(), item: byId.get(p.itemId), total: c.total, text: c.text, expiry: '' }));
@@ -122,7 +149,7 @@ export default function Receive() {
 
       {done && (
         <Notice kind="ok" title="Delivery saved">
-          {done.duplicate ? 'This delivery was already saved.' : `${done.count} line${done.count === 1 ? '' : 's'}, ${done.total} each in total, added to ${hubName}.`}
+          {done.duplicate ? 'This delivery was already saved.' : `${done.count} line${done.count === 1 ? '' : 's'} added to ${hubName}.`}
         </Notice>
       )}
 
@@ -151,7 +178,7 @@ export default function Receive() {
         <section className="card stack">
           <div className="card-head card-head-close">
             <div><h2>Check the matches</h2>
-              <span className="muted small">Fix any wrong item or number. Lines set to Skip are left out. Total = quantity × items per box.</span></div>
+              <span className="muted small">Fix any wrong item or number. Lines set to Skip are left out. Totals land in each supply's counted unit. A flagged line needs a hand-entered count.</span></div>
             <button type="button" className="icon-btn" aria-label="Close paste" onClick={() => { setPasteOpen(false); setParsed(null); }}><X size={20} aria-hidden /></button>
           </div>
           <ul className="plain-list invoice-rows">
@@ -160,7 +187,7 @@ export default function Receive() {
               return <li key={p.key} className="stack-xs invoice-row">
                 <div className="muted small invoice-raw">{p.raw}</div>
                 <div className="row-wrap">
-                  <select className="select-sm invoice-select" value={p.itemId || ''} aria-label={`Item for line ${n + 1}`} onChange={(e) => editParsed(p.key, { itemId: e.target.value || null, exact: true })}>
+                  <select className="select-sm invoice-select" value={p.itemId || ''} aria-label={`Item for line ${n + 1}`} onChange={(e) => editParsed(p.key, { itemId: e.target.value || null })}>
                     <option value="">Skip this line</option>
                     {rows.map((r) => <option key={r.item_id} value={r.item_id}>{r.item_name}</option>)}
                   </select>
@@ -171,11 +198,12 @@ export default function Receive() {
                     <input inputMode="numeric" value={p.qty} onFocus={(e) => e.target.select()} onChange={(e) => editParsed(p.key, { qty: e.target.value })} />
                   </label>
                   <span className="math-op" aria-hidden>×</span>
-                  <label className="field small"><span>Items per box</span>
+                  <label className="field small"><span>{countedAsEach(p.countedUnit) ? 'Items per box' : `${unitPlural(p.countedUnit).replace(/^./, (ch) => ch.toUpperCase())} per invoice unit`}</span>
                     <input inputMode="numeric" value={p.perBox} onFocus={(e) => e.target.select()} onChange={(e) => editParsed(p.key, { perBox: e.target.value })} />
                   </label>
-                  <span className={`invoice-total${c.error ? ' bad' : ''}`}>{c.error || <>= <strong>{c.total}</strong></>}</span>
+                  <span className={`invoice-total${c.error ? ' bad' : ''}`}>{c.error || <>= <strong>{qtyLabel(c.total, p.countedUnit)}</strong></>}</span>
                 </div>}
+                {p.itemId && p.needsManual && !p.perBox && <p className="muted small">{p.manualReason}</p>}
               </li>;
             })}
           </ul>
@@ -207,7 +235,7 @@ export default function Receive() {
                 {list.map((r) => <li key={r.item_id} className="need-row">
                   <div><strong>{r.item_name}</strong>
                     {r.pack_note && <div className="muted small">{r.pack_note}</div>}
-                    {pending(r.item_id) > 0 && <div className="muted small">{pending(r.item_id)} on this delivery</div>}
+                    {pending(r.item_id) > 0 && <div className="muted small">{qtyLabel(pending(r.item_id), r.unit)} on this delivery</div>}
                   </div>
                   <div className="row-wrap">
                     <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'loose')} aria-label={`Add loose ${r.item_name}`}>Loose</button>
@@ -223,13 +251,24 @@ export default function Receive() {
           <div className="card-head">
             <div>
               <h2>{item.item_name}</h2>
-              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}Hub has {item.on_hand + pending(item.item_id)}</span>
+              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}{structuredPack(item) ? `${structuredPack(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pending(item.item_id) * (packSize(item) || 1), item)}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>
-          {mode === 'loose' ? <label className="field"><span>Loose individual items</span>
+          {mode === 'loose' ? <label className="field"><span>{packItem ? `Loose ${unitPlural(itemUnit)}` : 'Loose individual items'}</span>
             <input inputMode="numeric" value={form.loose} onChange={(e) => setForm({ ...form, loose: e.target.value })} />
-          </label> : <div className="math-grid">
+          </label> : packItem ? <div className="math-grid">
+            <label className="field small"><span>Cases</span>
+              <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value })} />
+            </label>
+            <span className="math-op" aria-hidden>×</span>
+            <label className="field small"><span>{unitPlural(itemUnit).replace(/^./, (ch) => ch.toUpperCase())} per case</span>
+              <input inputMode="numeric" value={form.boxesPerCase} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, boxesPerCase: e.target.value })} />
+            </label>
+            <label className="field small"><span>Loose {unitPlural(itemUnit)}</span>
+              <input inputMode="numeric" value={form.extra} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, extra: e.target.value })} />
+            </label>
+          </div> : <div className="math-grid">
             <label className="field small"><span>Boxes</span>
               <input inputMode="numeric" value={form.cases} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, cases: e.target.value })} />
             </label>
@@ -248,10 +287,10 @@ export default function Receive() {
             </label>
           )}
           <div className={`math-result${calc.valid ? '' : ' bad'}`} aria-live="polite">
-            {calc.valid ? <>Total to receive: <strong>{calc.total}</strong></> : calc.error}
+            {calc.valid ? <>Result: <strong>{qtyLabel(calc.total, packItem ? itemUnit : 'each')}</strong></> : calc.error}
           </div>
           <button type="button" className="btn btn-primary btn-xl" disabled={!calc.valid} onClick={addLine}>
-            <PackagePlus size={20} aria-hidden /> Add {calc.valid ? calc.total : ''} to delivery
+            <PackagePlus size={20} aria-hidden /> Add {calc.valid ? qtyLabel(calc.total, packItem ? itemUnit : 'each') : ''} to delivery
           </button>
         </section>
       )}
@@ -264,7 +303,7 @@ export default function Receive() {
               <li key={l.key} className="need-row">
                 <span><strong>{l.item.item_name}</strong><div className="muted small">{l.text}{l.expiry ? ` · exp ${l.expiry}` : ''}</div></span>
                 <span className="row-wrap">
-                  <strong>+{l.total}</strong>
+                  <strong>+{qtyLabel(l.total, l.item.unit)}</strong>
                   <button type="button" className="icon-btn" aria-label={`Remove ${l.item.item_name}`} onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setSubmissionId(null); }}><X size={18} aria-hidden /></button>
                 </span>
               </li>
@@ -285,11 +324,12 @@ export default function Receive() {
         <div className="stack-sm">
           <ul className="plain-list">
             {lines.map((l, n) => {
-              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + x.total, 0);
+              const pack = packSize(l.item) || 1;
+              const before = l.item.on_hand + lines.slice(0, n).filter((x) => x.item.item_id === l.item.item_id).reduce((s, x) => s + x.total * pack, 0);
               return (
                 <li key={l.key} className="need-row">
                   <span>{l.item.item_name}<div className="muted small">{l.text}</div></span>
-                  <span className="small">{before} → <strong>{before + l.total}</strong></span>
+                  <span className="small">{stockLabel(before, l.item)} → <strong>{stockLabel(before + l.total * pack, l.item)}</strong></span>
                 </li>
               );
             })}

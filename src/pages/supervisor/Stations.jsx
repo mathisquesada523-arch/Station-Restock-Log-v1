@@ -2,7 +2,8 @@ import StationPrint from '../../components/StationPrint.jsx';
 import { Link } from 'react-router-dom';
 import { query, rpc } from '../../lib/supabase.js';
 import { deliveryGroups, deliveryStops } from '../../lib/needs.js';
-import { useAsync, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { deliveryTotal } from '../../lib/pack.js';
 import { groupBy } from '../../lib/usage.js';
 import { formatAgo, formatDateTime, hoursSince } from '../../lib/time.js';
 import { Badge, Loading, Notice, PageHeader, Stat, RefreshButton } from '../../components/ui.jsx';
@@ -15,7 +16,10 @@ export default function Stations() {
   }, 'stations');
   const rows = summary.data?.locations || [];
   const stops = deliveryStops(deliveryGroups(summary.data?.needs || [], supply.byItem));
-  const deliveries = new Map(stops.map(s => [s.id, s.needed]));
+  const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const itemOf = (id) => packs[id] || { unit: units[id] };
+  const deliveries = new Map(stops.map(s => [s.id, deliveryTotal(s.items, itemOf)]));
   const byRegion = groupBy(rows, (r) => (r.type === 'hub' ? 'Hub' : r.region_name || 'Other'));
 
   const stale = (at) => hoursSince(at) > 7 * 24;

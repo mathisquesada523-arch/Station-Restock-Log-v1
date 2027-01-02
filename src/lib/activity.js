@@ -20,6 +20,17 @@ export function groupEntries(rows, min = 2) {
 }
 
 // A line limit must not turn a large restock into a misleading partial total.
+// Try the query that reads a newer column, then the older query if that column is missing.
+// The fallback wraps the whole pager. Catching inside each page would return a full page
+// forever when the first page is full.
+export async function recentEntriesOrFallback(fetchWithColumn, fetchWithoutColumn, size = 500) {
+  try {
+    return await recentEntries(fetchWithColumn, size);
+  } catch {
+    return await recentEntries(fetchWithoutColumn, size);
+  }
+}
+
 export async function recentEntries(fetchPage, size = 500) {
   const rows = await fetchPage(null, 0, size);
   const batch = rows.at(-1)?.batch_id;

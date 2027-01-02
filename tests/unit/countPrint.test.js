@@ -14,7 +14,7 @@ describe('station printouts', () => {
       { ...event, id: 4, quantity: 2, location_id: 'b' },
     ], [{ corrects_event_id: 3 }], {});
     expect(lines[0]).toMatchObject({ qty: 4, gap: 6 });
-    expect(stationReports(lines, [station])[2].sheets[0].rows[0][5]).toBe(6);
+    expect(stationReports(lines, [station])[2].sheets[0].rows[0][5]).toBe('6');
   });
 
   it('keeps zero counts, never guesses missing counts or targets, and omits self-supplied deliveries', () => {
@@ -71,8 +71,8 @@ describe('station printouts', () => {
     expect(blank.sheets[0].rows).toHaveLength(4);
     expect(blank.sheets[0].rows.every(r => r[2] === '')).toBe(true);
     expect(blank.sheets[0].rows.find(r => r[0] === '100 MM OPA')[1]).toBe('—');
-    expect(blank.sheets[0].rows.find(r => r[0] === 'Gloves')[1]).toBe(10);
-    expect(blank.sheets[0].rows.find(r => r[0] === '10x10 gauze')).toEqual(['10x10 gauze', 10, '']);
+    expect(blank.sheets[0].rows.find(r => r[0] === 'Gloves')[1]).toBe('10');
+    expect(blank.sheets[0].rows.find(r => r[0] === '10x10 gauze')).toEqual(['10x10 gauze', '10', '']);
     expect(JSON.stringify(blank.sheets[0].rows)).not.toMatch(/box of 10/);
     const pairs = blankCountPairs(blank.sheets[0].groups);
     expect(pairs[0]).toEqual({ type: 'cat', name: 'Airway' });

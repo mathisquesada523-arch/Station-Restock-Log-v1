@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync, useItemPacks } from '../../lib/hooks.js';
+import { boxesFromPieces, packSize, stockLabel } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
@@ -29,7 +30,13 @@ export default function AddItems() {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
+  const packs = useItemPacks(query);
   const [locations, items, asides] = data.data || [[], [], []];
+  const asideItem = (a) => packs[a.item_id] || { unit: 'each' };
+  const asideUnits = (a) => {
+    const item = asideItem(a);
+    return packSize(item) ? boxesFromPieces(a.qty_left, item).boxes : a.qty_left;
+  };
   const name = locations.find((l) => l.id === id)?.name || 'Station';
   const shownItems = useMemo(() => items.filter((i) => i.category !== TANKS
     && matchesSearch({ name: i.name, category: i.category, pack_note: i.pack_note }, search)), [items, search]);
@@ -114,15 +121,15 @@ export default function AddItems() {
                 <div className="item-name static">
                   <span>{a.item_name}</span>
                   <span className="muted small">
-                    {a.qty_left}{a.qty_left !== a.qty ? ` of ${a.qty}` : ''} set aside from {a.from_location_name}
+                    {stockLabel(a.qty_left, asideItem(a))}{a.qty_left !== a.qty ? ` of ${stockLabel(a.qty, asideItem(a))}` : ''} set aside from {a.from_location_name}
                     {a.set_by_name ? ` by ${a.set_by_me ? 'you' : a.set_by_name}` : ''} · {formatDateTime(a.set_at)}
                   </span>
                   <div className="row-wrap">
-                    <button type="button" className="link-btn small" disabled={busy} onClick={() => set(a.id, a.qty_left)}>All {a.qty_left}</button>
+                    <button type="button" className="link-btn small" disabled={busy} onClick={() => set(a.id, asideUnits(a))}>All {stockLabel(a.qty_left, asideItem(a))}</button>
                     <button type="button" className="link-btn small" disabled={busy} onClick={() => removeFromList(a)}>Remove from list</button>
                   </div>
                 </div>
-                <Stepper allowBlank value={qty[a.id] ?? null} max={a.qty_left} label={`add ${a.item_name} from ${a.from_location_name}`}
+                <Stepper allowBlank value={qty[a.id] ?? null} max={asideUnits(a)} label={`add ${a.item_name} from ${a.from_location_name}`}
                   onChange={(v) => set(a.id, v)} />
               </li>
             ))}

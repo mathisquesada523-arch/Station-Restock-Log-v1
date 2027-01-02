@@ -28,4 +28,10 @@ describe('delivery case maths', () => {
     expect(deliveryText(1, 1, 24)).toBe('1 case × 24 each/box = 24');
     expect(deliveryText(6, 1, 1)).toBe('6 cases = 6');
   });
+  test('a box or roll item stays in that unit', () => {
+    expect(deliveryTotal({ cases: 3, boxesPerCase: 12, eachPerBox: 100, loose: 0, unit: 'box' }))
+      .toMatchObject({ total: 36, valid: true });
+    expect(deliveryTotal({ cases: 2, boxesPerCase: 10, loose: 1, unit: 'roll' }).total).toBe(21);
+    expect(deliveryText(3, 12, 1, 36, { unit: 'box' })).toBe('3 cases × 12 boxes/case = 36 boxes');
+  });
 });

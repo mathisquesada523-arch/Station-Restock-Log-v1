@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 1, 2027, pack pieces migration on live**
+- What changed and why: With the owner's yes, `supabase/migrations/20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after.
+- Files: notes only. The applied migration file was left unchanged.
+- Checks run and results: counts, PAR, items, and people matched before and after the live apply.
+- Not checked: signed-in clicking after the live apply.
+- Database change needed: none. The migration is already on demo and live.
+- Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/11. Do not merge until he says yes.
+
 **[Grok] Jan 2, 2027, portrait blank count and bolder categories, branch `grok/print-portrait-categories`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/11**
 - What changed and why: Station 35's Blank for count sheet was reported to print only landscape, even after the print dialog was set to portrait. Other stations printed portrait. The same print component and CSS are used for every station. Seed data has the same station-name shape (`Station 35`) and no Station 35-only template. Chrome printed Station 31 and Station 35 fixtures as portrait letter, 2 pages. A long unbroken supply name overflowed its cell under the old `white-space: nowrap` rule, but the table itself stayed within the page and the PDF stayed portrait. Landscape from Station 35 was not reproduced in code. Best guess: the Station 35 printer or a saved print preference, possibly helped by nowrap overflow. Print CSS now forces 8.5in by 11in portrait on the default page, the blank-count page, and the rig-check page. The blank-count portal also uses that named page. Long names wrap, tables stay within the page, and fill-in fields no longer keep a wide minimum. Category titles on Blank for count and the other grouped printouts are bold 12.5pt with a light band and a thin rule. The 2-column blank sheet still fits 140 supplies on 2 pages.
 - Files: `src/components/print.css`, `src/index.css`, `src/components/PrintReport.jsx`, `tests/layout/blank-count-print.html`, `tests/layout/measure-blank-count-print.mjs`, `tests/unit/blank-count-print.test.js`, `eslint.config.js`, `AGENTS.md`, `GROK-HANDOFF.md`.
@@ -23,6 +31,22 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 - Not checked: a physical printer, including the Station 35 printer. Signed-in clicking on a preview (no demo login here). Live catalog names, which may be longer than the seed list. Live database untouched.
 - Database change needed: none.
 - Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes. If Station 35 still prints landscape after this, check that printer's own portrait/landscape default.
+
+**[Grok] Jan 1, 2027, packed delivery labels, branch `grok/station-box-units`**
+- What changed and why: Station and Needs totals count packed shortages in boxes, not pieces. Load lists and restock round up to whole boxes. Stock labels say pieces, including "just under 1 box". Crew submit and receipt name pieces or boxes. Receive shows units per box and pieces per unit.
+- Files: `src/lib/pack.js`, Needs, Restock, Stations, StationDetail, Receive, UsageLog, count print, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 493 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking.
+- Database change needed: none. Migration `20270101000300_v2_pack_pieces.sql` is applied to demo (about 5:40 PM ET) and to live (about 7:52 PM ET, owner's yes). The file was left unchanged.
+- Next step: owner reviews the pull request. Do not merge until he says yes.
+
+**[Grok] Jan 1, 2027, station box units and piece logging, branch `grok/station-box-units`**
+- What changed and why: Staff screens show the counted unit next to quantities. Freehold Use boxes, Receive Boxes, and invoice paste land in that unit. Station PARs are typed in boxes/rolls; Use boxes stays on Freehold. Option B stores packed bulk stock as whole pieces so crews can log singles and station screens can show "1 box + 40". Pack fields stay off crew screens. Items with empty pack fields behave as today.
+- Files: unit display and calculators, `src/lib/pack.js`, Supplies pack fields, crew piece/box toggle, `supabase/migrations/20270101000300_v2_pack_pieces.sql`, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 471 passed. `npm run build` passed. Fixture screenshots at 390 and 1280. PGlite applied every migration including the new one.
+- Not checked: signed-in clicking on a preview (no demo login). Docker was not available. Live database untouched.
+- Database change needed: `supabase/migrations/20270101000300_v2_pack_pieces.sql` is applied to the demo database (about 5:40 PM ET, Jan 1, 2027) and to live (about 7:52 PM ET, owner's yes, recorded in the live migration history). Counts, PAR, items, and people were unchanged before and after. Leave that file unchanged.
+- Next step: owner reviews the pull request into `rebuild-v2`. Do not merge until he says yes.
 
 **[Grok] Jan 1, 2027, blank count printout and print audit, branch `grok/blank-count-print`, pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/9**
 - What changed and why: Station print had Latest counts, Below PAR, and Restock needed. Crews who count on paper had no blank sheet. Blank for count lists every supply at the station, grouped like the count page, with PAR and an empty count line. Date, Counted by and Time are blank fill-in fields. Pack size is left off. The sheet prints in two columns so 76 and 140 supplies both fit on 2 US Letter pages, with Notes on the last page. Within each category the left column is the first half of the list and the right column is the second half, so a counter can read straight down. A 5-line Notes box pushed the 140-supply sheet to 3 pages, so the Notes box stayed at 3 lines. After that, every other printout was checked. Supplies catalog and the rig full checklist were loose, so they now use the same compact print style. Latest counts, Below PAR, Restock needed, People, PAR, Needs, Oxygen, Activity, Counts, VPM, rig shift summary, and EOM were already clean and were left as they were. FTO reports and the FTO station report have no print view.

@@ -1,19 +1,26 @@
 import { useState } from 'react';
 import { Modal } from './ui.jsx';
 import { countBoxes } from '../lib/countBoxes.js';
-import { unitPlural, unitWord } from '../lib/units.js';
+import { countedAsEach, unitPlural, unitWord } from '../lib/units.js';
 
-// Turns boxes into a number. For an item counted in a unit (rolls, boxes of gloves...), the
-// question is only "how many of that unit per box": nobody counts what is inside a roll.
+// Turns sealed packs into a number in the supply's counted unit.
+// each: boxes × units per box × items per unit + loose pieces.
+// box/roll/pack…: cases × units per case + loose units. Never multiplies down to pieces.
 export default function BoxCount({ name, packNote, unit = 'each', purpose = 'count', max = 100000, onApply, onClose }) {
-  const inUnits = Boolean(unit) && unit !== 'each';
-  const [draft, setDraft] = useState({ boxes: '', unitsPerBox: '', itemsPerUnit: '1' });
-  const { total, error } = countBoxes({ ...draft, loose: '0' });
-  const incomplete = Object.values(draft).some((value) => value === '');
+  const pack = !countedAsEach(unit);
+  const unitName = unitPlural(unit);
+  const UnitName = unitName.replace(/^./, (c) => c.toUpperCase());
+  const [draft, setDraft] = useState(pack
+    ? { boxes: '', unitsPerBox: '', loose: '0' }
+    : { boxes: '', unitsPerBox: '', itemsPerUnit: '1', loose: '0' });
+  const { total, error } = countBoxes({ ...draft, unit });
+  const incomplete = pack
+    ? draft.boxes === '' || draft.unitsPerBox === ''
+    : draft.boxes === '' || draft.unitsPerBox === '' || draft.itemsPerUnit === '';
   const overLimit = total > max;
-  const fields = inUnits
-    ? { boxes: 'Boxes or cases', unitsPerBox: `${unitPlural(unit).replace(/^./, (c) => c.toUpperCase())} in each box or case` }
-    : { boxes: 'Boxes', unitsPerBox: 'Units per box', itemsPerUnit: 'Items per unit' };
+  const fields = pack
+    ? { boxes: 'Cases', unitsPerBox: `${UnitName} per case`, loose: `Loose ${unitName}` }
+    : { boxes: 'Boxes', unitsPerBox: 'Units per box', itemsPerUnit: 'Items per unit', loose: 'Loose items' };
 
   return (
     <Modal open title={name + (purpose === 'target' ? ' stock target' : ' box count')} onClose={onClose}
@@ -23,8 +30,8 @@ export default function BoxCount({ name, packNote, unit = 'each', purpose = 'cou
           onClick={() => onApply(total)}>Use total</button>
       </>}>
       <div className="stack-sm">
-        <p className="muted small">{inUnits
-          ? `${name} is counted in ${unitPlural(unit)}. Example: 1 case of 10 ${unitPlural(unit)} = 10.`
+        <p className="muted small">{pack
+          ? `${name} is counted in ${unitName}. Example: 3 cases of 12 ${unitName} = 36 ${unitName}.`
           : 'If the box holds individual items, leave items per unit at 1.'}</p>
         {packNote && <p className="muted small">Pack note: {packNote}</p>}
         {Object.entries(fields).map(([key, label]) => (
@@ -36,7 +43,7 @@ export default function BoxCount({ name, packNote, unit = 'each', purpose = 'cou
         ))}
         <p aria-live="polite">{incomplete ? '' : total === undefined ? error : overLimit
           ? `With the loose items already entered, enter at most ${max.toLocaleString()}.`
-          : inUnits ? `Total: ${total.toLocaleString()} ${unitWord(unit, total)}` : `Total individual items: ${total.toLocaleString()}`}</p>
+          : `Result: ${total.toLocaleString()}${unitWord(unit, total) ? ` ${unitWord(unit, total)}` : ''}`}</p>
       </div>
     </Modal>
   );

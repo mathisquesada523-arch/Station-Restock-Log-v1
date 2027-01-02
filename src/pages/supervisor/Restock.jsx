@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
-import { useAsync, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
+import { deliveryLabel, packSize, stockLabel } from '../../lib/pack.js';
+import { qtyLabel } from '../../lib/units.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { formatAgo } from '../../lib/time.js';
@@ -39,6 +41,8 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
   }, id);
   const catalog = useAsync(() => rpc('public_items'), 'items');
   const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const itemOf = (id) => packs[id] || { unit: units[id] };
 
   const locations = useMemo(() => summary.data || [], [summary.data]);
   const dest = locations.find((l) => l.location_id === id);
@@ -68,7 +72,11 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
   };
   const allNeeds = needs.data || [];
   const otherSource = allNeeds.filter((n) => !belongs(n) && !supply.byItem[n.item_id]?.emptyOf);
-  const needRows = naturalByGroup(allNeeds.filter(belongs), (n) => n.category, (n) => n.item_name).map((n) => ({ ...n, qty: qty[n.key] ?? n.remaining }));
+  const needRows = naturalByGroup(allNeeds.filter(belongs), (n) => n.category, (n) => n.item_name).map((n) => {
+    const pack = packSize(itemOf(n.item_id));
+    const remainingUnits = pack ? Math.ceil(n.remaining / pack) : n.remaining;
+    return { ...n, remainingUnits, qty: qty[n.key] ?? remainingUnits };
+  });
   const rows = [...needRows, ...extras];
   const lines = transferLines(rows);
   const touch = () => { setSubmissionId(null); setError(null); };
@@ -119,11 +127,11 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
           <Notice kind="warn" title={`${done.source_negative.length} item${done.source_negative.length === 1 ? '' : 's'} at ${done.from} now below zero`}>
             Nothing was blocked. Count {done.source_negative.length === 1 ? 'it' : 'them'} at {done.from} when you can.
             {done.source_negative.length <= 3
-              ? <> ({done.source_negative.map((n) => `${n.name}: ${n.on_hand}`).join(', ')})</>
+              ? <> ({done.source_negative.map((n) => `${n.name}: ${stockLabel(n.on_hand, itemOf(n.item_id))}`).join(', ')})</>
               : <details className="negative-list">
                   <summary>Show the {done.source_negative.length} items</summary>
                   <ul className="plain-list small">
-                    {done.source_negative.map((n) => <li key={n.item_id || n.name}>{n.name}: {n.on_hand}</li>)}
+                    {done.source_negative.map((n) => <li key={n.item_id || n.name}>{n.name}: {stockLabel(n.on_hand, itemOf(n.item_id))}</li>)}
                   </ul>
                 </details>}
           </Notice>
@@ -179,16 +187,16 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
               <li key={n.key} className={n.qty > 0 ? 'item-row on' : 'item-row'}>
                 <div className="item-name static">
                   <span>{n.item_name}</span>
-                  <UnitNote unit={units[n.item_id]} />
+                  <UnitNote unit={itemOf(n.item_id)?.unit} />
                   <span className="muted small">
-                    Needs {n.remaining}
-                    {n.asked > 0 && ` · ${n.par > 0 ? `${n.asked} ` : ''}asked${n.asked_of ? ` (of ${n.asked_of})` : ''} ${formatAgo(n.asked_at)}`}
-                    {n.par > 0 && (n.asked > 0 ? ` + ${n.par} to reach PAR` : ' · to reach PAR')}
-                    {n.qty > n.remaining && <strong> · {n.qty - n.remaining} extra</strong>}
-                    {n.qty > 0 && n.qty < n.remaining && <strong> · {n.remaining - n.qty} stays open</strong>}
+                    Needs {deliveryLabel(n.remaining, itemOf(n.item_id))}
+                    {n.asked > 0 && ` · ${n.par > 0 ? `${deliveryLabel(n.asked, itemOf(n.item_id))} ` : ''}asked${n.asked_of ? ` (of ${deliveryLabel(n.asked_of, itemOf(n.item_id))})` : ''} ${formatAgo(n.asked_at)}`}
+                    {n.par > 0 && (n.asked > 0 ? ` + ${deliveryLabel(n.par, itemOf(n.item_id))} to reach PAR` : ' · to reach PAR')}
+                    {n.qty > n.remainingUnits && <strong> · {qtyLabel(n.qty - n.remainingUnits, itemOf(n.item_id)?.unit)} extra</strong>}
+                    {n.qty > 0 && n.qty < n.remainingUnits && <strong> · {qtyLabel(n.remainingUnits - n.qty, itemOf(n.item_id)?.unit)} stays open</strong>}
                   </span>
                 </div>
-                <Stepper value={n.qty} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.key]: v })); }} />
+                <Stepper value={n.qty} unit={itemOf(n.item_id)?.unit} label={`quantity of ${n.item_name}`} onChange={(v) => { touch(); setQty((q) => ({ ...q, [n.key]: v })); }} />
               </li>
             ))}
           </ul>
@@ -208,7 +216,7 @@ function RestockStation({ id, fromHub, fromId, retry, onRestart }) {
                   <span>{x.name}</span>
                   <button type="button" className="link-btn small" onClick={() => { touch(); setExtras((e) => e.filter((y) => y.key !== x.key)); }}>Remove</button>
                 </div>
-                <Stepper value={x.qty} label={`quantity of ${x.name}`} onChange={(v) => { touch(); setExtras((e) => e.map((y) => (y.key === x.key ? { ...y, qty: v } : y))); }} />
+                <Stepper value={x.qty} unit={units[x.item_id]} label={`quantity of ${x.name}`} onChange={(v) => { touch(); setExtras((e) => e.map((y) => (y.key === x.key ? { ...y, qty: v } : y))); }} />
               </li>
             ))}
           </ul>

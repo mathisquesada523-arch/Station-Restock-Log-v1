@@ -74,3 +74,31 @@ describe('pack notes written the app way ("case of 50, box of 10")', () => {
     expect(parseInvoice('99901 2 BX 25/bx', kit)[0]).toMatchObject({ perBox: '25' });
   });
 });
+
+describe('invoice lines land in the supply counted unit', () => {
+  const gloves = [{ item_id: 'g', item_name: 'XL Nitrile Gloves', aliases: [], pack_note: 'case of 10', unit: 'box' }];
+  const gauze = [{ item_id: 'z', item_name: 'Gauze 4x4', aliases: [], pack_note: 'case of 1200, box of 100', unit: 'box' }];
+  const eachGloves = [{ item_id: 'g', item_name: 'XL Nitrile Gloves', aliases: [], pack_note: 'case of 10', unit: 'each' }];
+  const mystery = [{ item_id: 'g', item_name: 'XL Nitrile Gloves', aliases: [], pack_note: 'blue wrap', unit: 'box' }];
+
+  test('gloves counted in boxes: 3 CS of 10 is 30 boxes', () => {
+    const row = parseInvoice('XL Nitrile Gloves 3 CS', gloves)[0];
+    expect(row).toMatchObject({ itemId: 'g', qty: '3', perBox: '10', needsManual: false });
+    expect(invoiceRowTotal(row)).toMatchObject({ total: 30 });
+  });
+  test('4x4 counted in boxes: 3 CS of 1200/100 is 36 boxes', () => {
+    const row = parseInvoice('Gauze 4x4 3 CS', gauze)[0];
+    expect(row).toMatchObject({ itemId: 'z', qty: '3', perBox: '12', needsManual: false });
+    expect(invoiceRowTotal(row)).toMatchObject({ total: 36 });
+  });
+  test('an item counted as each still converts to pieces', () => {
+    const row = parseInvoice('XL Nitrile Gloves 3 CS', eachGloves)[0];
+    expect(row).toMatchObject({ qty: '3', perBox: '10' });
+    expect(invoiceRowTotal(row)).toMatchObject({ total: 30 });
+  });
+  test('an unreadable pack note is flagged for manual entry', () => {
+    const row = parseInvoice('XL Nitrile Gloves 3 CS', mystery)[0];
+    expect(row.needsManual).toBe(true);
+    expect(invoiceRowTotal(row).error).toMatch(/hand|pack note/i);
+  });
+});

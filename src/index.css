@@ -325,6 +325,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .select-sm { min-height: 40px; padding: 4px 10px; }
 .par-input { width: 6em; min-height: 40px; padding: 4px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .par-input.bad { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
+.qty-unit { margin-left: 4px; color: var(--muted); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.counted-in-field input { font-weight: 650; }
+.bulk-each-list { margin: 0; }
 
 .segmented {
   display: flex; background: var(--surface-3); border-radius: 9px; padding: 3px; gap: 2px; overflow-x: auto;
@@ -397,6 +400,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--surface); flex: none; box-shadow: var(--shadow-sm); overflow: hidden;
 }
+.stepper-with-unit { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .step-btn {
   width: 52px; height: 52px; border: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center; color: var(--text);

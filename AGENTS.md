@@ -4,7 +4,11 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 1, 2027, pack pieces migration on live.** With the owner's yes, `20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after. Leave the applied migration file unchanged.
+
 **Grok, Jan 2, 2027, portrait blank count and bolder categories.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/11 from `grok/print-portrait-categories` into `rebuild-v2`. Blank for count now forces portrait letter for every station, wraps long supply names, and prints category titles bold and larger. The same category heading style is used on the other grouped printouts. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
+
+**Grok, Jan 1, 2027, station box units and piece logging.** Merged in PR #10. Staff screens show box/roll next to quantities. Freehold calculators and invoice paste land in the supply's counted unit. PAR Use boxes is Freehold only. Option B migration `20270101000300_v2_pack_pieces.sql` is applied to the demo database (about 5:40 PM ET) and to live (about 7:52 PM ET, owner's yes, recorded in the live migration history). Counts, PAR, items, and people were unchanged before and after the live apply. Items without pack fields behave as today. Leave the applied migration file unchanged.
 
 **Grok, Jan 1, 2027, blank count printout and print audit.** Merged in PR #9. Station print has Blank for count: every supply at the station, grouped like the count page, with PAR and an empty count line, blank Date / Counted by / Time fields, and a Notes box. The sheet is two columns so about 140 supplies fit on 2 US Letter pages. Within each category the left column is the first half of the list and the right column is the second half, so a counter can read straight down. Pack size is not on that sheet. The same compact print style was applied to the Supplies catalog and the rig full checklist. Other printouts were already clean and were left as they were.
 
@@ -485,6 +489,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 1, 2027: Station box units and Option B piece logging on `grok/station-box-units`. Staff quantities show box/roll. Freehold calculators and invoice paste land in the counted unit. Packed bulk items can store pieces after pack fields are filled. Migration `20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to live at about 7:52 PM ET with the owner's yes. Counts, PAR, items, and people were unchanged before and after.
 
 - Jan 1, 2027: Station print has a Blank for count sheet. It lists every supply at the station in count-page category order, shows PAR, leaves a line to write the count, and ends with a Notes box. Header fields Date, Counted by and Time are blank. Front end only. After merging the layout fixes, 458 tests, lint and build passed.
 
