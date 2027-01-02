@@ -16,12 +16,20 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 2, 2027, packed PAR and stock labels, branch `grok/pack-singles-convert`**
+- What changed and why: After singles conversion, the PAR page showed stored pieces as boxes (Freehold All stations 200 / Freehold target 200 boxes while stock showed 2 boxes). PAR load, edit, save, templates, formula defaults, and Use boxes now stay in station units. The conversion prompt uses the location with the most on-hand. The PAR table updates after save. Freehold stock uses the same pieces labels as stations.
+- Files: PAR page, par helpers, Supplies conversion example, StockView, StationDetail, MyStock, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 514 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking. No demo login in this environment.
+- Database change needed: none in this change. `20270102000100_v2_pack_singles_convert.sql` is APPLIED to demo (Jan 2, about 3:28 AM ET) and NOT on live. Leave that file unchanged.
+- Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/12. Do not merge until he says yes. Apply the migration to live only after the owner's yes.
+
 **[Grok] Jan 2, 2027, PR #12 review fixes, branch `grok/pack-singles-convert`**
 - What changed and why: Independent review of `9c480d7` found six bugs. Pack selects now fall back to units_per_box/pieces_per_unit when case_size is missing. Receive sends qty unless a pieces-per-box override cannot be stored as whole station units. Supplies falls back to the old save path when the new packed-save function is missing, and refuses singles conversion until the new migration is applied. Singles conversion backfills pack_size_at_event so old restocks read as pieces. The singles flag is rejected when clearing pack fields or when the item is already packed. Each-by-case delivery text says each/case and includes loose. Receive validates pieces per box and adds pending stock as whole pieces.
 - Files: hooks, Supplies, Receive, delivery text, migration `20270102000100` (still NOT APPLIED), tests.
 - Checks run and results: `npm run lint` passed. `npm test` 509 passed. `npm run build` passed.
 - Not checked: signed-in preview clicking. No demo login in this environment.
-- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, NOT APPLIED. Applied migration `20270101000300` was not edited.
+- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql` was later applied to demo and is still not on live. Applied migration `20270101000300` was not edited.
 - Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/12. Do not merge until he says yes.
 
 **[Grok] Jan 2, 2027, pack singles conversion, branch `grok/pack-singles-convert`**
@@ -29,8 +37,8 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 - Files: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, Supplies, Receive, invoice paste, tests, notes.
 - Checks run and results: `npm run lint` passed. `npm test` 502 passed. `npm run build` passed.
 - Not checked: signed-in preview clicking.
-- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, NOT APPLIED. Applied migration `20270101000300` was not edited.
-- Next step: owner reviews the pull request. Do not merge until he says yes. Apply the new migration to demo first, live only after the owner's yes.
+- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql` is now APPLIED to demo and still NOT on live. Applied migration `20270101000300` was not edited.
+- Next step: owner reviews the pull request. Do not merge until he says yes. Apply `20270102000100` to live only after the owner's yes.
 
 **[Grok] Jan 1, 2027, pack pieces migration on live**
 - What changed and why: With the owner's yes, `supabase/migrations/20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after.

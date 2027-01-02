@@ -6,13 +6,13 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
-import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../lib/par.js';
+import { combinedStationPar, defaultPar, parChanges, parEditUnits, parStorePieces, parseParInput } from '../../lib/par.js';
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
 import { askConfirm } from '../../lib/ask.js';
 import { countedAsEach, qtyLabel, unitWord } from '../../lib/units.js';
-import { boxesFromPieces, packSize, stockLabel } from '../../lib/pack.js';
+import { packSize, stockLabel } from '../../lib/pack.js';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
 // Named PAR templates: create from scratch (type down the item list) or from a station,
@@ -97,15 +97,19 @@ export default function Par() {
 
   const fallback = (item) => loc?.type === 'hub'
     ? (hubDefaults.data?.location === locId && !hubDefaults.error ? hubDefaults.data.totals[item.id] : null)
-    : defaultPar(item, loc);
+    : parStorePieces(defaultPar(item, loc), item);
   const effective = (i) => saved[i.id] ?? fallback(i);
+  const editDefault = (item) => {
+    const pieces = fallback(item);
+    return pieces == null ? null : parEditUnits(pieces, item);
+  };
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
   const grouped = supplyGroups(shown);
   const savedBoxes = useMemo(() => Object.fromEntries(Object.entries(saved).map(([id, par]) => {
     const item = items.find((i) => i.id === id);
     const pack = packSize(item);
-    return [id, pack ? boxesFromPieces(par, item).boxes : par];
+    return [id, pack ? parEditUnits(par, item) : par];
   })), [saved, items]);
   const { lines, invalid } = editing ? parChanges(savedBoxes, editing) : { lines: [], invalid: [] };
 
@@ -113,7 +117,7 @@ export default function Par() {
   const canSave = ready && (lines.length > 0 || linkChange) && !invalid.length;
   const changedTargets = !review ? [] : lines.map(line => {
     const item = items.find(i => i.id === line.item_id);
-    return { item, before: effective(item), after: line.par ?? fallback(item), reset: line.par === null };
+    return { item, before: effective(item), after: line.par == null ? fallback(item) : parStorePieces(line.par, item), reset: line.par === null };
   });
 
   const pick = (id) => {
@@ -130,7 +134,7 @@ export default function Par() {
     setEditing(Object.fromEntries(items.map((i) => {
       if (saved[i.id] === undefined) return [i.id, ''];
       const pack = packSize(i);
-      return [i.id, String(pack ? boxesFromPieces(saved[i.id], i).boxes : saved[i.id])];
+      return [i.id, String(pack ? parEditUnits(saved[i.id], i) : saved[i.id])];
     })));
   };
 
@@ -157,7 +161,7 @@ export default function Par() {
     if (!template) return;
     const targets = new Map(template.lines.map((line) => [line.item_id, line.par]));
     setEditing(Object.fromEntries(items.map((item) => [
-      item.id, String(targets.get(item.id) ?? saved[item.id] ?? ''),
+      item.id, String(targets.get(item.id) ?? (saved[item.id] === undefined ? '' : parEditUnits(saved[item.id], item))),
     ])));
     const used = items.filter((item) => targets.has(item.id)).length;
     const missing = items.length - used;
@@ -248,7 +252,17 @@ export default function Par() {
       setReview(false);
       setPendingLink(null);
       setEditing(null);
+      overrides.setData((current) => {
+        if (!current || current.location !== locId) return current;
+        const next = new Map(current.rows.map((row) => [row.item_id, row]));
+        for (const line of lines) {
+          if (line.par == null) next.delete(line.item_id);
+          else next.set(line.item_id, { item_id: line.item_id, par: parStorePieces(line.par, items.find((i) => i.id === line.item_id)) });
+        }
+        return { ...current, rows: [...next.values()] };
+      });
       overrides.reload();
+      if (loc?.type === 'hub') hubDefaults.reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -363,7 +377,7 @@ export default function Par() {
             <p className="muted small">{editedTemplateLines.length} item{editedTemplateLines.length === 1 ? '' : 's'} in this template.</p>
             <div className="supply-review stack-sm">
               {templateChanges.map(({ item, before, after }) => (
-                <div key={item.id}>{item.name}: {before ?? 'Unset'} &rarr; {after ?? 'Remove target'}</div>
+                <div key={item.id}>{item.name}: {before == null ? 'Unset' : qtyLabel(before, item.unit)} &rarr; {after == null ? 'Remove target' : qtyLabel(after, item.unit)}</div>
               ))}
             </div>
             {templateDraft.id && followers(templateDraft.id).length > 0 && (
@@ -470,18 +484,18 @@ export default function Par() {
                         return (
                           <tr key={i.id}>
                             <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={i.pack_note} /></td>
-                            <td className="num muted">{def?.toLocaleString() ?? '—'}</td>
+                            <td className="num muted">{def == null ? '—' : stockLabel(def, i)}</td>
                             <td className="num">
                               {editing ? (
                                 <><input className={`par-input${bad ? ' bad' : ''}`} inputMode="numeric" aria-label={`PAR for ${i.name}`}
-                                  placeholder={String(def ?? '')}
+                                  placeholder={String(editDefault(i) ?? '')}
                                   value={editing[i.id] ?? ''}
                                   onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
                                 {!countedAsEach(i.unit) && <span className="qty-unit">{unitWord(i.unit, Number(editing[i.id]) || 1)}</span>}
                                 {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
                               ) : saved[i.id] !== undefined ? (
                                 <strong>{stockLabel(saved[i.id], i)}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>
-                              ) : def != null ? <span>{qtyLabel(def, i.unit)}</span> : <span className="muted">—</span>}
+                              ) : def != null ? <span>{stockLabel(def, i)}</span> : <span className="muted">—</span>}
                             </td>
                           </tr>
                         );
@@ -508,7 +522,7 @@ export default function Par() {
           <p>All {lines.length} changes, including items on other pages or hidden by filters.</p>
           <ul className="supply-review stack-sm">
             {changedTargets.map(({ item, before, after, reset }) => (
-              <li key={item.id}><strong>{item.name}</strong> {before == null ? 'Unset' : qtyLabel(before, item.unit)} &rarr; {after == null ? 'Unset' : qtyLabel(after, item.unit)}{reset ? ' (default)' : ''}</li>
+              <li key={item.id}><strong>{item.name}</strong> {before == null ? 'Unset' : stockLabel(before, item)} &rarr; {after == null ? 'Unset' : stockLabel(after, item)}{reset ? ' (default)' : ''}</li>
             ))}
           </ul>
         </>}

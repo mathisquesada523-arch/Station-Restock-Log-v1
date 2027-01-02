@@ -1,6 +1,10 @@
-// PAR editor logic, kept pure so it can be unit tested. Mirrors public._par_table().
+import { boxesFromPieces, packSize } from './pack.js';
 
-// Default PAR for an item at a station when no override is set.
+// PAR editor logic, kept pure so it can be unit tested. Mirrors public._par_table().
+// Overrides are stored as pieces when pack fields are set. The editor, templates,
+// formula PAR, and Use boxes all work in station units (boxes/rolls).
+
+// Default PAR for an item at a station when no override is set. Station units.
 export function defaultPar(item, location) {
   if (!item || !location || location.type === 'hub') return null;
   const base = Number(item.par_per_ambulance || 0) * Number(location.ambulance_count || 0);
@@ -8,12 +12,31 @@ export function defaultPar(item, location) {
   return Math.ceil(base + buffer);
 }
 
+// Stored override pieces -> station units for the editor.
+export function parEditUnits(pieces, item) {
+  if (pieces == null) return pieces;
+  const pack = packSize(item);
+  if (!pack) return pieces;
+  return boxesFromPieces(pieces, item).boxes;
+}
+
+// Formula or typed station units -> stored pieces.
+export function parStorePieces(units, item) {
+  if (units == null) return units;
+  const pack = packSize(item);
+  return pack ? units * pack : units;
+}
+
 export function combinedStationPar(items, locations, overrides) {
   const values = new Map(overrides.map((row) => [`${row.location_id}:${row.item_id}`, row.par]));
   const stations = locations.filter((location) => location.type !== 'hub');
   return Object.fromEntries(items.map((item) => [
     item.id,
-    stations.reduce((total, station) => total + (values.get(`${station.id}:${item.id}`) ?? defaultPar(item, station)), 0),
+    stations.reduce((total, station) => {
+      const stored = values.get(`${station.id}:${item.id}`);
+      if (stored !== undefined) return total + stored;
+      return total + (parStorePieces(defaultPar(item, station), item) ?? 0);
+    }, 0),
   ]));
 }
 

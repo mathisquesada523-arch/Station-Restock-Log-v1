@@ -8,7 +8,8 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
-import { UNIT_CHOICES, bulkCountedAsEach, unitWord } from '../../lib/units.js';
+import { UNIT_CHOICES, bulkCountedAsEach } from '../../lib/units.js';
+import { bestStockExample, conversionExample } from '../../lib/pack.js';
 import { askConfirm } from '../../lib/ask.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
@@ -219,28 +220,15 @@ export default function Supplies() {
     }), `Order saved for ${orderEdit.category}.`);
     if (done) setOrderEdit(null);
   };
-  const countExample = (edit, basis) => {
-    const sample = edit.exampleCount;
-    if (!sample) return '';
-    const size = Number(edit.pieces_in_box) || 1;
-    const unit = unitWord(edit.unit, 2) || 'boxes';
-    if (basis === 'pieces') {
-      const boxes = size > 0 && sample.qty % size === 0 ? sample.qty / size : null;
-      return ` ${sample.name}: ${sample.qty} stays ${sample.qty} pieces${boxes != null ? ` (${boxes} ${boxes === 1 ? unitWord(edit.unit, 1) : unit})` : ''}.`;
-    }
-    return ` ${sample.name}: ${sample.qty} becomes ${sample.qty * size} pieces (${sample.qty} ${sample.qty === 1 ? unitWord(edit.unit, 1) : unit}).`;
-  };
+  const countExample = (edit, basis) => conversionExample(edit.exampleCount, Number(edit.pieces_in_box) || 1, edit.unit, basis);
   const openItem = (it, catName) => { setError(null); setItemEdit(it
     ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', pieces_in_box: (it.units_per_box || it.pieces_per_unit) ? String((it.units_per_box || 1) * (it.pieces_per_unit || 1)) : '', case_size: it.case_size ?? '', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' });
     if (it?.id) {
-      const station = (catalog.data?.locations || []).find((l) => l.type !== 'hub');
-      if (station) {
-        rpc('stock_levels', { p_location: station.id }).then((rows) => {
-          const row = (rows || []).find((r) => r.item_id === it.id);
-          if (row) setItemEdit((cur) => (cur?.id === it.id ? { ...cur, exampleCount: { name: station.name, qty: row.on_hand } } : cur));
-        }).catch(() => {});
-      }
+      rpc('stock_levels', { p_location: null }).then((rows) => {
+        const sample = bestStockExample(rows, it.id);
+        if (sample) setItemEdit((cur) => (cur?.id === it.id ? { ...cur, exampleCount: sample } : cur));
+      }).catch(() => {});
     }
   };
 

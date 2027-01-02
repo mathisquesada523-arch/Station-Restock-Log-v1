@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { combinedStationPar, defaultPar, parChanges, parseParInput } from '../../src/lib/par.js';
+import { combinedStationPar, defaultPar, parChanges, parEditUnits, parStorePieces, parseParInput } from '../../src/lib/par.js';
+import { stockLabel } from '../../src/lib/pack.js';
 
 describe('PAR editor', () => {
   test('Freehold fallback adds station targets and respects explicit zero', () => {
@@ -35,5 +36,24 @@ describe('PAR editor', () => {
       lines: [{ item_id: 'b', par: 7 }, { item_id: 'c', par: null }],
       invalid: ['d'],
     });
+  });
+  test('packed PAR overrides stay pieces in totals and boxes in the editor', () => {
+    const item = { id: 'gauze', unit: 'box', units_per_box: 100, par_per_ambulance: 1, main_station_buffer: 0 };
+    const locations = [
+      { id: 'main', type: 'main', ambulance_count: 2 },
+      { id: 'hub', type: 'hub', ambulance_count: 0 },
+    ];
+    expect(parEditUnits(200, item)).toBe(2);
+    expect(parStorePieces(2, item)).toBe(200);
+    expect(parStorePieces(defaultPar(item, locations[0]), item)).toBe(200);
+    expect(combinedStationPar([item], locations, [
+      { location_id: 'main', item_id: 'gauze', par: 200 },
+    ])).toEqual({ gauze: 200 });
+    expect(stockLabel(200, item)).toBe('2 boxes');
+    expect(parChanges({ gauze: 2 }, { gauze: '3' })).toEqual({
+      lines: [{ item_id: 'gauze', par: 3 }],
+      invalid: [],
+    });
+    expect(parStorePieces(3, item)).toBe(300);
   });
 });

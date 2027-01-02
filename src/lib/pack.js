@@ -120,4 +120,25 @@ export function packHint(item) {
   return `${pack} pieces in one ${unitWord(item.unit, 1) || 'unit'}`;
 }
 
+// Supplies conversion prompt: use a location that actually has stock.
+export function bestStockExample(rows, itemId) {
+  const mine = (rows || []).filter((row) => row.item_id === itemId);
+  if (!mine.length) return null;
+  const withStock = mine.filter((row) => Number(row.on_hand) > 0);
+  const pool = withStock.length ? withStock : mine;
+  const best = pool.reduce((top, row) => (Number(row.on_hand) > Number(top.on_hand) ? row : top));
+  return { name: best.location_name, qty: Number(best.on_hand) || 0 };
+}
+
+export function conversionExample(sample, size, unit, basis) {
+  if (!sample) return '';
+  const pack = Number(size) || 1;
+  const item = { unit, units_per_box: pack };
+  if (basis === 'pieces') {
+    return ` ${sample.name}: ${sample.qty} stays ${sample.qty} pieces (${stockLabel(sample.qty, item)}).`;
+  }
+  const pieces = sample.qty * pack;
+  return ` ${sample.name}: ${sample.qty} becomes ${pieces.toLocaleString()} pieces (${qtyLabel(sample.qty, unit)}).`;
+}
+
 export { unitPlural };
