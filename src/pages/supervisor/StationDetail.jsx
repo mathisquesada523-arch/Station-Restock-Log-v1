@@ -27,16 +27,20 @@ export default function StationDetail() {
   const summary = useAsync(() => rpc('location_summary'), 'summary');
   const stock = useAsync(() => rpc('count_snapshot', { p_location_id: id, p_report: false }), id);
   const loc = summary.data?.find((l) => l.location_id === id);
-  const rows = stock.data?.station === id ? stock.data.rows : [];
-  const short = rows.filter((r) => r.par_set && r.shortfall > 0);
-  const checks = rows.filter((r) => r.check_flag).length;
-  const noPar = rows.filter((r) => !r.par_set).length;
   const openNeeds = useAsync(() => (can('walkthrough.write') || can('logs.read_all') ? rpc('open_needs', { p_location: id }) : []), `needs-${id}`);
   const addresses = useAsync(() => loadAddresses(query), `addr-${id}`);
   const address = addresses.data?.[id] || '';
   const supply = useSupply(query);
   const units = useItemUnits(query);
   const packs = useItemPacks(query);
+  const rows = (stock.data?.station === id ? stock.data.rows : []).map((row) => ({
+    ...row,
+    ...(packs[row.item_id] || {}),
+    unit: packs[row.item_id]?.unit || units[row.item_id] || row.unit,
+  }));
+  const short = rows.filter((r) => r.par_set && r.shortfall > 0);
+  const checks = rows.filter((r) => r.check_flag).length;
+  const noPar = rows.filter((r) => !r.par_set).length;
   const itemOf = (itemId) => packs[itemId] || { unit: units[itemId] };
   const unitsShort = short.reduce((sum, r) => sum + stationUnits(r.shortfall, itemOf(r.item_id)), 0);
   const supplier = supply.suppliers.has(id);

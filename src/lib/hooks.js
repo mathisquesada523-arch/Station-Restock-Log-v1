@@ -62,11 +62,16 @@ export function useItemUnits(query) {
 export function useItemPacks(query) {
   const res = useAsync(async () => {
     try {
-      const rows = await query((sb) => sb.from('items').select('id, unit, units_per_box, pieces_per_unit'));
+      const rows = await query((sb) => sb.from('items').select('id, unit, units_per_box, pieces_per_unit, case_size'));
       return Object.fromEntries(rows.map((r) => [r.id, r]));
     } catch {
-      const rows = await query((sb) => sb.from('items').select('id, unit')).catch(() => []);
-      return Object.fromEntries((rows || []).map((r) => [r.id, r]));
+      try {
+        const rows = await query((sb) => sb.from('items').select('id, unit, units_per_box, pieces_per_unit'));
+        return Object.fromEntries(rows.map((r) => [r.id, r]));
+      } catch {
+        const rows = await query((sb) => sb.from('items').select('id, unit')).catch(() => []);
+        return Object.fromEntries((rows || []).map((r) => [r.id, r]));
+      }
     }
   }, 'item-packs');
   return res.data || {};

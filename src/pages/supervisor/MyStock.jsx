@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { query, rpc } from '../../lib/supabase.js';
+import { useAsync, useItemPacks, useItemUnits } from '../../lib/hooks.js';
 import { useAuth } from '../../auth/context.js';
 import { formatAge, formatDateTime } from '../../lib/time.js';
 import StockView, { WhenBy } from '../../components/StockView.jsx';
@@ -29,6 +29,13 @@ export default function MyStock() {
   const stock = useAsync(() => (home ? rpc('stock_levels', { p_location: home }) : Promise.resolve([])), `mystock-${home}`);
   const summary = useAsync(() => rpc('location_summary'), 'mysummary');
   const loc = summary.data?.find((l) => l.location_id === home);
+  const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const rows = (stock.data || []).map((row) => ({
+    ...row,
+    ...(packs[row.item_id] || {}),
+    unit: packs[row.item_id]?.unit || units[row.item_id] || row.unit,
+  }));
 
   if (!profile?.home_location_id) {
     return <Notice kind="warn" title="No home station set">Ask an admin to set your home station on People. You can still send a <Link to="/report">Station report</Link> for any station.</Notice>;
@@ -49,7 +56,7 @@ export default function MyStock() {
         </InfoList>
       )}
       {stock.error && <Notice kind="error">{stock.error}</Notice>}
-      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={stock.data} showHistory={staff} showPackNotes={staff} showUnits />}
+      {stock.loading && !stock.data ? <Loading /> : stock.data && <StockView rows={rows} showHistory={staff} showPackNotes={staff} showUnits />}
     </div>
   );
 }

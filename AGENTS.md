@@ -4,6 +4,10 @@ Read `C:\Users\mathi\Projects\PROJECTS.md` first: master index, ground rules, an
 
 ## Next step
 
+**Grok, Jan 2, 2027, pack singles migration on live.** With the owner's yes, `20270102000100_v2_pack_singles_convert.sql` was applied to the demo database at about 3:28 AM ET and to the LIVE database at about 3:46 AM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged. Leave that file unchanged. Any later SQL fix goes in a new NOT APPLIED file; prefer front-end fixes.
+
+**Grok, Jan 2, 2027, pack conversion for counts already in pieces.** Branch `grok/pack-singles-convert`, pull request into `rebuild-v2`. Migration `20270101000300_v2_pack_pieces.sql` is applied to demo and live; leave that file unchanged. Migration `20270102000100_v2_pack_singles_convert.sql` is applied to demo (Jan 2, about 3:28 AM ET) and live (Jan 2, about 3:46 AM ET, owner's yes, recorded in the live migration history). Leave that file unchanged. It lets an admin say current counts are single pieces so conversion does not multiply them, saves unit and pack fields in one call, and lets Receive store exact pieces. Signed-in preview fixes: PAR page shows packed targets in boxes, conversion examples use the location with the most stock, PAR table refreshes after save, and Freehold stock uses the same pieces labels as stations. A leftover piece PAR such as 150 shows "1 box + 50 pieces" and saving a whole box count is a change. Supplies loads the conversion example only after Pieces in one box is entered. Do not merge until the owner tests the preview.
+
 **Grok, Jan 1, 2027, pack pieces migration on live.** With the owner's yes, `20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to the LIVE database at about 7:52 PM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged before and after. Leave the applied migration file unchanged.
 
 **Grok, Jan 2, 2027, portrait blank count and bolder categories.** Pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/11 from `grok/print-portrait-categories` into `rebuild-v2`. Blank for count now forces portrait letter for every station, wraps long supply names, and prints category titles bold and larger. The same category heading style is used on the other grouped printouts. Front end only, no migration. Waiting on the owner's review. Do not merge until he says yes.
@@ -489,6 +493,8 @@ Owner approved everything at Gate 1: the new Supabase project, the npm packages,
 **Legacy app (on `main`, tag `legacy-v1`):** still live, untouched.
 
 ## Completed fixes
+
+- Jan 2, 2027: Packed PAR, conversion examples, PAR save refresh, and Freehold stock labels on `grok/pack-singles-convert`. Migration `20270102000100` is applied to demo and live. Leave that file unchanged.
 
 - Jan 1, 2027: Station box units and Option B piece logging on `grok/station-box-units`. Staff quantities show box/roll. Freehold calculators and invoice paste land in the counted unit. Packed bulk items can store pieces after pack fields are filled. Migration `20270101000300_v2_pack_pieces.sql` was applied to the demo database at about 5:40 PM ET and to live at about 7:52 PM ET with the owner's yes. Counts, PAR, items, and people were unchanged before and after.
 

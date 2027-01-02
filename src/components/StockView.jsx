@@ -22,7 +22,15 @@ const STOCK_SORT = {
 export default function StockView({ rows, showHistory = true, showPackNotes = true, showUnits = showPackNotes }) {
   const units = useItemUnits(query);
   const packs = useItemPacks(query);
-  const itemOf = (id) => packs[id] || { unit: units[id] };
+  const itemOf = (id) => {
+    const pack = packs[id];
+    if (pack) return pack;
+    const row = rows.find((r) => r.item_id === id);
+    if (row?.unit || row?.units_per_box != null || row?.pieces_per_unit != null) {
+      return { unit: row.unit || units[id], units_per_box: row.units_per_box, pieces_per_unit: row.pieces_per_unit };
+    }
+    return { unit: units[id] };
+  };
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const { sort, onSort } = useSort();

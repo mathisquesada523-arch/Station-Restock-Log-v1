@@ -12,8 +12,8 @@ function whole(n, { min = 1 } = {}) {
 }
 
 // Returns { total, valid, error, text } for one delivery line.
-export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit = 'each' }) {
-  if (!countedAsEach(unit)) {
+export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit = 'each', byCase = false }) {
+  if (!countedAsEach(unit) || byCase) {
     const c = whole(cases);
     const b = whole(boxesPerCase);
     const extra = loose === '' || loose == null ? 0 : whole(loose, { min: 0 });
@@ -24,7 +24,7 @@ export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit
     if (total > MAX_TOTAL) {
       return { total, valid: false, error: `That is ${qtyLabel(total.toLocaleString(), unit)}. The most in one line is ${MAX_TOTAL.toLocaleString()}.`, text: '' };
     }
-    return { total, valid: true, error: null, text: deliveryText(c, b, 1, total, { unit, loose: extra }) };
+    return { total, valid: true, error: null, text: deliveryText(c, b, 1, total, { unit, loose: extra, byCase }) };
   }
 
   const c = whole(cases);
@@ -43,9 +43,10 @@ export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit
 // "3 cases × 4 boxes/case × 50 each/box = 600". Levels that are 1 are left out to keep it short.
 export function deliveryText(cases, boxesPerCase, eachPerBox, total = cases * boxesPerCase * eachPerBox, extra = {}) {
   const unit = extra.unit;
-  if (unit && !countedAsEach(unit)) {
+  if ((unit && !countedAsEach(unit)) || extra.byCase) {
+    const word = countedAsEach(unit) ? 'each' : unitPlural(unit);
     const parts = [`${cases} case${cases === 1 ? '' : 's'}`];
-    if (boxesPerCase !== 1) parts.push(`${boxesPerCase} ${unitPlural(unit)}/case`);
+    if (boxesPerCase !== 1) parts.push(`${boxesPerCase} ${word}/case`);
     const loose = extra.loose || 0;
     const core = `${parts.join(' × ')} = ${qtyLabel(total - loose, unit)}`;
     return loose ? `${core} + ${qtyLabel(loose, unit)} = ${qtyLabel(total, unit)}` : `${parts.join(' × ')} = ${qtyLabel(total, unit)}`;
