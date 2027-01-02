@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 2, 2027, PR #12 review fixes, branch `grok/pack-singles-convert`**
+- What changed and why: Independent review of `9c480d7` found six bugs. Pack selects now fall back to units_per_box/pieces_per_unit when case_size is missing. Receive sends qty unless a pieces-per-box override cannot be stored as whole station units. Supplies falls back to the old save path when the new packed-save function is missing, and refuses singles conversion until the new migration is applied. Singles conversion backfills pack_size_at_event so old restocks read as pieces. The singles flag is rejected when clearing pack fields or when the item is already packed. Each-by-case delivery text says each/case and includes loose. Receive validates pieces per box and adds pending stock as whole pieces.
+- Files: hooks, Supplies, Receive, delivery text, migration `20270102000100` (still NOT APPLIED), tests.
+- Checks run and results: `npm run lint` passed. `npm test` 509 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking. No demo login in this environment.
+- Database change needed: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, NOT APPLIED. Applied migration `20270101000300` was not edited.
+- Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/12. Do not merge until he says yes.
+
 **[Grok] Jan 2, 2027, pack singles conversion, branch `grok/pack-singles-convert`**
 - What changed and why: Some bulk items already store single pieces while labeled each or box. Adding a pack size must not multiply those counts. The Supplies form asks whether current counts are pieces or boxes. Pack settings are Stations count in, Pieces in one box, and Usually comes in a case of. Unit and pack fields save in one database call. Receive prefills the case size, and Each items use cases times per case plus loose. A different pieces-per-box stores exact pieces.
 - Files: `supabase/migrations/20270102000100_v2_pack_singles_convert.sql`, Supplies, Receive, invoice paste, tests, notes.
