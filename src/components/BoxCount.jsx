@@ -20,7 +20,7 @@ export default function BoxCount({ name, packNote, unit = 'each', purpose = 'cou
   const overLimit = total > max;
   const fields = pack
     ? { boxes: 'Cases', unitsPerBox: `${UnitName} per case`, loose: `Loose ${unitName}` }
-    : { boxes: 'Boxes', unitsPerBox: 'Units per box', itemsPerUnit: 'Items per unit', loose: 'Loose items' };
+    : { boxes: 'Boxes', unitsPerBox: 'Pieces per box', itemsPerUnit: 'Pieces per unit', loose: 'Loose pieces' };
 
   return (
     <Modal open title={name + (purpose === 'target' ? ' stock target' : ' box count')} onClose={onClose}
@@ -32,7 +32,7 @@ export default function BoxCount({ name, packNote, unit = 'each', purpose = 'cou
       <div className="stack-sm">
         <p className="muted small">{pack
           ? `${name} is counted in ${unitName}. Example: 3 cases of 12 ${unitName} = 36 ${unitName}.`
-          : 'If the box holds individual items, leave items per unit at 1.'}</p>
+          : 'If the box holds pieces, leave pieces per unit at 1.'}</p>
         {packNote && <p className="muted small">Pack note: {packNote}</p>}
         {Object.entries(fields).map(([key, label]) => (
           <label key={key} className="field">

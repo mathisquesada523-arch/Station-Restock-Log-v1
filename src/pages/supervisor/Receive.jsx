@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ClipboardPaste, PackagePlus, Search, X } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemPacks, useItemUnits, useSupply } from '../../lib/hooks.js';
-import { packSize, stockLabel, structuredPack } from '../../lib/pack.js';
+import { packCaption, packSize, stockLabel, structuredPack, visiblePackNote } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { matchesSearch, supplyGroups } from '../../lib/usage.js';
 import { deliveryTotal } from '../../lib/delivery.js';
@@ -15,6 +15,12 @@ import { EmptyState, Loading, Modal, Notice, PageHeader } from '../../components
 // Items counted in a box, roll, or other pack unit stay in that unit.
 const UNIT_LABEL = { box: 'boxes', case: 'cases', pack: 'packs', bag: 'bags', each: 'each' };
 const BLANK = { cases: '', boxesPerCase: '1', eachPerBox: '1', loose: '', extra: '0', expiry: '', piecesPerBox: '' };
+
+function formHasInvalid(form, mode) {
+  const bad = (value, min = 1) => value !== '' && value != null && !(/^\d+$/.test(String(value)) && Number(value) >= min);
+  if (mode === 'loose') return bad(form.loose);
+  return bad(form.cases) || bad(form.boxesPerCase) || bad(form.extra, 0) || bad(form.piecesPerBox);
+}
 
 export default function Receive() {
   const { id } = useParams();
@@ -55,6 +61,7 @@ export default function Receive() {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [triedAdd, setTriedAdd] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [parsed, setParsed] = useState(null); // rows from parseInvoice, edited in place
 
@@ -74,11 +81,16 @@ export default function Receive() {
     setItem(row);
     setMode(entryMode);
     setForm({ ...BLANK, boxesPerCase: row.case_size ? String(row.case_size) : '1', piecesPerBox: packSize(row) ? String(packSize(row)) : '' });
+    setTriedAdd(false);
     setDone(null);
   };
 
   const addLine = () => {
-    if (!calc.valid || !item) return;
+    if (!item) return;
+    if (!calc.valid) {
+      setTriedAdd(true);
+      return;
+    }
     const saved = packSize(item);
     const typed = form.piecesPerBox === '' || form.piecesPerBox == null ? saved : Number(form.piecesPerBox);
     if (saved && (!Number.isInteger(typed) || typed < 1 || typed > 100000)) {
@@ -257,12 +269,12 @@ export default function Receive() {
               {expanded && <ul className="plain-list receive-catalog">
                 {list.map((r) => <li key={r.item_id} className="need-row">
                   <div><strong>{r.item_name}</strong>
-                    {r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                    {packCaption(r) && <div className="muted small">{packCaption(r)}</div>}
                     {pendingPieces(r.item_id) > 0 && <div className="muted small">{stockLabel(pendingPieces(r.item_id), r)} on this delivery</div>}
                   </div>
                   <div className="row-wrap">
                     <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'loose')} aria-label={`Add loose ${r.item_name}`}>Loose</button>
-                    <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'boxes')} aria-label={`Add boxes of ${r.item_name}`}>Boxes</button>
+                    <button type="button" className="btn btn-sm" onClick={() => selectItem(r, 'boxes')} aria-label={`Add cases of ${r.item_name}`}>Cases</button>
                   </div>
                 </li>)}
               </ul>}
@@ -274,7 +286,7 @@ export default function Receive() {
           <div className="card-head">
             <div>
               <h2>{item.item_name}</h2>
-              <span className="muted small">{item.pack_note ? `Pack: ${item.pack_note} · ` : ''}{structuredPack(item) ? `${structuredPack(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pendingPieces(item.item_id), item)}</span>
+              <span className="muted small">{structuredPack(item) ? `${structuredPack(item)} · ` : visiblePackNote(item) ? `Pack: ${visiblePackNote(item)} · ` : ''}Hub has {stockLabel(item.on_hand + pendingPieces(item.item_id), item)}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="Pick another item" onClick={() => setItem(null)}><X size={20} aria-hidden /></button>
           </div>
@@ -292,7 +304,7 @@ export default function Receive() {
               <input inputMode="numeric" value={form.extra} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, extra: e.target.value })} />
             </label>
             {packSize(item) && (
-              <label className="field small"><span>Pieces per box <span className="muted small">(this delivery)</span></span>
+              <label className="field small pieces-field"><span>Pieces per box <span className="muted small">(this delivery)</span></span>
                 <input inputMode="numeric" value={form.piecesPerBox} placeholder={String(packSize(item))} onFocus={(e) => e.target.select()} onChange={(e) => setForm({ ...form, piecesPerBox: e.target.value })} />
               </label>
             )}
@@ -302,10 +314,10 @@ export default function Receive() {
               <input type="date" value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} />
             </label>
           )}
-          <div className={`math-result${calc.valid ? '' : ' bad'}`} aria-live="polite">
-            {calc.valid ? <>Result: <strong>{qtyLabel(calc.total, packItem ? itemUnit : 'each')}</strong></> : calc.error}
+          <div className={`math-result${!calc.valid && (triedAdd || formHasInvalid(form, mode)) ? ' bad' : ''}`} aria-live="polite">
+            {calc.valid ? <>Result: <strong>{qtyLabel(calc.total, packItem ? itemUnit : 'each')}</strong></> : (triedAdd || formHasInvalid(form, mode) ? calc.error : 'Enter the delivery amounts.')}
           </div>
-          <button type="button" className="btn btn-primary btn-xl" disabled={!calc.valid} onClick={addLine}>
+          <button type="button" className="btn btn-primary btn-xl" onClick={addLine}>
             <PackagePlus size={20} aria-hidden /> Add {calc.valid ? qtyLabel(calc.total, packItem ? itemUnit : 'each') : ''} to delivery
           </button>
         </section>

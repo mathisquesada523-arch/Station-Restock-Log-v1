@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bulkCountedAsEach, countedIn, qtyLabel, qtyTimes, unitPlural, unitWord } from '../../src/lib/units.js';
+import { UNIT_CHOICES, bulkCountedAsEach, countedIn, qtyLabel, qtyTimes, unitPlural, unitSelectOptions, unitSelectValue, unitWord } from '../../src/lib/units.js';
 
 describe('item units', () => {
   test('plurals', () => {
@@ -22,6 +22,15 @@ describe('item units', () => {
     expect(qtyLabel(3, 'each')).toBe('3');
     expect(qtyTimes(1, 'box')).toBe('× 1 box');
     expect(qtyTimes(4, 'each')).toBe('× 4');
+  });
+  test('unit select keeps a custom or retired unit', () => {
+    expect(UNIT_CHOICES).toEqual(['each', 'box', 'roll', 'bag', 'pack', 'bottle', 'kit', 'tank']);
+    expect(UNIT_CHOICES).not.toContain('case');
+    expect(unitSelectOptions('case')).toEqual([...UNIT_CHOICES, 'case']);
+    expect(unitSelectValue('case')).toBe('case');
+    expect(unitSelectOptions('sleeve')).toEqual([...UNIT_CHOICES, 'sleeve']);
+    expect(unitSelectValue('Box')).toBe('box');
+    expect(unitSelectOptions('box')).toEqual(UNIT_CHOICES);
   });
   test('bulk items still counted as each', () => {
     expect(bulkCountedAsEach({ name: 'XL Nitrile Gloves', unit: 'each' })).toBe(true);

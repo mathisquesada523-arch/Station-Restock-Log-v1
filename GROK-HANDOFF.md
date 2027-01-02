@@ -16,6 +16,22 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 2, 2027, Receive pack wording and case labels, branch `grok/supplies-unit-dropdown`**
+- What changed and why: Receive case inputs are wide enough for 3-4 digits, including on phones. The empty Cases form no longer shows the invalid-number message until the user types something invalid or tries to add. Each items open the case form with Cases. When an item has pieces-in-box or case size, screens show Case of / pieces per box and hide the old pack note. Old notes still show when no structured fields are set. Box calculator labels use pieces and case words.
+- Files: Receive, pack helpers, Needs, PAR, StockView, Walkthrough, Supplies, printouts, BoxCount, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 519 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking. No demo login in this environment.
+- Database change needed: none.
+- Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/13. Do not merge until he says yes.
+
+**[Grok] Jan 2, 2027, Supplies unit dropdown and old pack notes, branch `grok/supplies-unit-dropdown`**
+- What changed and why: Stations count in is now a select: each, box, roll, bag, pack, bottle, kit, tank. A custom or retired unit such as case stays selectable so save does not lose it. The Pack note input is gone. An existing note shows read-only as Old note under the box fields, and save keeps the stored pack_note. Crew screens already did not show pack notes. Supervisor and admin screens still can.
+- Files: Supplies, `src/lib/units.js`, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 519 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking. No demo login in this environment.
+- Database change needed: none.
+- Next step: owner reviews the pull request. Do not merge until he says yes.
+
 **[Grok] Jan 2, 2027, pack singles migration on live**
 - What changed and why: With the owner's yes, `supabase/migrations/20270102000100_v2_pack_singles_convert.sql` was applied to the demo database at about 3:28 AM ET and to the LIVE database at about 3:46 AM ET. The live apply is recorded in the live migration history. Counts, PAR, items, and people were checked unchanged.
 - Files: notes only. The applied migration file was left unchanged.

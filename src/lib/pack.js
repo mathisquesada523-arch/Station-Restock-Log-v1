@@ -54,12 +54,35 @@ export function deliveryTotal(rows, itemOf) {
   return (rows || []).reduce((sum, row) => sum + (row.needed > 0 ? stationUnits(row.needed, itemOf(row.item_id)) : 0), 0);
 }
 
+export function hasStructuredPack(item) {
+  if (!item) return false;
+  if (packSize(item) != null) return true;
+  const caseSize = item.case_size;
+  return caseSize != null && caseSize !== '' && Number(caseSize) > 0;
+}
+
+// New case / box / pieces wording. Null when the item has no structured pack fields.
 export function structuredPack(item) {
-  if (!packSize(item)) return null;
+  if (!hasStructuredPack(item)) return null;
   const parts = [];
-  if (item.units_per_box != null && item.units_per_box !== '') parts.push(`${item.units_per_box} units per ${unitWord(item.unit, 1)}`);
-  if (item.pieces_per_unit != null && item.pieces_per_unit !== '') parts.push(`${item.pieces_per_unit} per unit`);
-  return parts.join(', ') || packHint(item);
+  const caseSize = Number(item.case_size);
+  if (Number.isInteger(caseSize) && caseSize > 0) {
+    const word = countedAsEach(item.unit) ? 'each' : unitPlural(item.unit);
+    parts.push(`Case of ${caseSize} ${word}`);
+  }
+  const pack = packSize(item);
+  if (pack) parts.push(`${pack} pieces per ${unitWord(item.unit, 1) || 'box'}`);
+  return parts.join(' · ') || packHint(item);
+}
+
+// Old pack notes stay only when the item has no structured pack fields.
+export function visiblePackNote(item) {
+  if (!item?.pack_note || hasStructuredPack(item)) return null;
+  return item.pack_note;
+}
+
+export function packCaption(item) {
+  return structuredPack(item) || visiblePackNote(item);
 }
 
 export function boxesFromPieces(pieces, item) {

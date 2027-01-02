@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bestStockExample, boxesFromPieces, conversionExample, crewQtyLabel, crewSubmitLabel, deliveryLabel, logsPieces, packSize, piecesFromBoxes, stationUnits, stockLabel, structuredPack } from '../../src/lib/pack.js';
+import { bestStockExample, boxesFromPieces, conversionExample, crewQtyLabel, crewSubmitLabel, deliveryLabel, logsPieces, packCaption, packSize, piecesFromBoxes, stationUnits, stockLabel, structuredPack, visiblePackNote } from '../../src/lib/pack.js';
 
 const gloves = { unit: 'box', units_per_box: 1, pieces_per_unit: 100 };
 
@@ -18,7 +18,12 @@ describe('pack pieces', () => {
     expect(deliveryLabel(1205, { unit: 'box', units_per_box: 12, pieces_per_unit: 100 })).toBe('2 boxes');
     expect(stationUnits(1200, { unit: 'box', units_per_box: 12, pieces_per_unit: 100 })).toBe(1);
     expect(stationUnits(4, { unit: 'box' })).toBe(4);
-    expect(structuredPack({ unit: 'box', units_per_box: 12, pieces_per_unit: 100 })).toBe('12 units per box, 100 per unit');
+    expect(structuredPack({ unit: 'box', units_per_box: 12, pieces_per_unit: 100 })).toBe('1200 pieces per box');
+    expect(structuredPack({ unit: 'box', units_per_box: 200, case_size: 6 })).toBe('Case of 6 boxes · 200 pieces per box');
+    expect(structuredPack({ unit: 'each', case_size: 50 })).toBe('Case of 50 each');
+    expect(visiblePackNote({ pack_note: '1 box, 6 units, 200 per unit', unit: 'box', units_per_box: 200, case_size: 6 })).toBeNull();
+    expect(visiblePackNote({ pack_note: 'box of 10', unit: 'each' })).toBe('box of 10');
+    expect(packCaption({ pack_note: '1 box, 6 units, 200 per unit', unit: 'box', units_per_box: 200, case_size: 6 })).toBe('Case of 6 boxes · 200 pieces per box');
     const packed = { id: 'p', unit: 'box', logs_pieces: true };
     expect(crewQtyLabel(5, packed, 'piece')).toBe('5 pieces');
     expect(crewSubmitLabel([{ item_id: 'p', qty: 5 }], new Map([['p', packed]]), { p: 'piece' })).toBe('Submit 5 pieces');
