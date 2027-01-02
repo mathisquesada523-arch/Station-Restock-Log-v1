@@ -154,7 +154,7 @@ export function ReportPicker({ reports, title, opened, close, controls, loading,
     </div>
     {!ready ? <p role="status">{error || (loading ? 'Preparing report…' : 'No matching entries.')}</p> : <>
       <div className="report-scroll" key={report.name + sheets[0]?.heading} tabIndex={0} aria-label="Print preview">{output}</div>
-      {createPortal(<div className="report-paper">{output}</div>, document.body)}
+      {createPortal(<div className={'report-paper' + (report.blankHeader ? ' report-paper-blank' : '')}>{output}</div>, document.body)}
     </>}
   </div>;
 }

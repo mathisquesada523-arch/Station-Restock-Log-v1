@@ -5,7 +5,7 @@
 .rig-paper th p { margin: 6pt 0; }
 @media print {
   @page rig-check {
-    size: letter;
+    size: 8.5in 11in;
     margin: .5in;
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
   }
@@ -20,16 +20,29 @@
 .report-paper { display: none; }
 @media print {
   body:has(> .report-paper) > :not(.report-paper) { display: none !important; }
-  body:has(> .report-paper) { overflow: visible; height: auto; }
-  .report-paper { display: block; color-scheme: light; --text: #111; --border: #999; --surface-2: #eee; }
-  .report-paper .report-sheet { display: block; font-size: 10pt; }
-  .report-paper .eom-sheet-head { margin-bottom: 8pt; break-after: avoid; }
-  .report-paper .eom-sheet-table { margin-top: 8pt; font-size: 9pt; }
+  body:has(> .report-paper) { overflow: visible; height: auto; max-width: 100%; }
+  html:has(> body > .report-paper) { max-width: 100%; }
+  .report-paper { display: block; color-scheme: light; --text: #111; --border: #999; --surface-2: #eee; width: 100%; max-width: 100%; }
+  .report-paper .report-sheet { display: block; font-size: 10pt; width: 100%; max-width: 100%; }
+  .report-paper .eom-sheet-head { margin-bottom: 8pt; break-after: avoid; max-width: 100%; flex-wrap: wrap; }
+  .report-paper .eom-sheet-table { margin-top: 8pt; font-size: 9pt; width: 100%; max-width: 100%; }
   .report-paper .report-roomy .eom-sheet-head { margin-bottom: 4pt; padding-bottom: 4pt; }
   .report-paper .report-roomy .eom-sheet-head h2 { font-size: 13pt; margin: 0; }
   .report-paper .report-roomy .eom-sheet-table { margin-top: 4pt; font-size: 9pt; }
   .report-paper .report-roomy .eom-sheet-table :is(td, th) { padding: 2pt 4pt; }
-  .report-paper .report-roomy .report-group th { font-size: 9pt; border-top-width: 1px; }
+  .report-paper .report-group th,
+  .report-paper .report-roomy .report-group th {
+    font-size: 12.5pt;
+    font-weight: 700;
+    background: #eee;
+    border-top-width: 1px;
+    border-bottom: 1px solid #666;
+    line-height: 1.25;
+    padding-top: 3pt;
+    padding-bottom: 2pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .report-paper thead { display: table-header-group; }
   .report-paper .report-running th { color: #333; background: white; font-size: 8pt; }
   .report-paper tr, .report-paper .rig-answers section { break-inside: avoid; }
@@ -37,14 +50,24 @@
   .report-paper .print-notes { break-inside: avoid; page-break-inside: avoid; }
   .report-paper .print-write-in { border-bottom-color: #333; }
   .report-paper .print-notes-box, .report-paper .print-fill-line { border-color: #333; }
-  @page blank-count { size: letter portrait; margin: 0.4in; }
+  @page blank-count { size: 8.5in 11in; margin: 0.4in; }
+  .report-paper-blank,
+  .report-paper:has(.report-blank-count) { page: blank-count; }
   .report-paper .report-blank-count { display: block; font-size: 9pt; page: blank-count; }
   .report-paper .report-blank-count .eom-sheet-head { margin-bottom: 3pt; padding-bottom: 3pt; }
-  .report-paper .report-blank-count .eom-sheet-head h2 { font-size: 12pt; margin: 0; }
+  .report-paper .report-blank-count .eom-sheet-head h2 { font-size: 12pt; margin: 0; overflow-wrap: anywhere; }
   .report-paper .report-blank-count p.small { margin: 0 0 2pt; font-size: 8pt; }
-  .report-paper .report-blank-count .blank-count-table { margin-top: 4pt; font-size: 9pt; }
+  .report-paper .report-blank-count .blank-count-table { margin-top: 4pt; font-size: 9pt; table-layout: fixed; width: 100%; max-width: 100%; }
   .report-paper .report-blank-count .blank-count-table :is(td, th) { padding: 1pt 3pt; }
+  .report-paper .report-blank-count .blank-count-table .blank-count-cat th {
+    font-size: 12.5pt;
+    font-weight: 700;
+    padding: 3pt 4pt 2pt;
+    line-height: 1.25;
+    height: auto;
+  }
   .report-paper .report-blank-count .print-notes { margin-top: 6pt; }
+  .report-paper .report-blank-count .print-fill-fields { min-width: 0; max-width: 100%; width: min(100%, 4.6in); }
   .report-paper .rig-answers { grid-template-columns: 1fr 1fr; font-size: 9pt; }
   .report-paper .rig-answers dl > div { padding: 2pt 0; }
   .report-paper .rig-paper tbody tr { break-inside: auto; page-break-inside: auto; }
@@ -64,10 +87,10 @@
 .report-roomy .eom-sheet-table { table-layout: auto; font-size: 11pt; line-height: 1.4; }
 .report-roomy .eom-sheet-table :is(td, th) { padding: 7pt 6pt; }
 .report-roomy .report-group { break-after: avoid; }
-.report-roomy .report-group th { border-top: 2px solid currentColor; font-size: 12pt; }
-.print-fill-fields { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 180px; }
-.report-blank-count .print-fill-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 280px; gap: 8px; }
-.report-blank-count .print-fill-line { min-width: 54px; border-bottom-color: #333; }
+.report-roomy .report-group th { border-top: 2px solid currentColor; font-size: 12.5pt; font-weight: 700; }
+.print-fill-fields { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 0; max-width: 100%; }
+.report-blank-count .print-fill-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; max-width: 100%; gap: 8px; }
+.report-blank-count .print-fill-line { min-width: 0; border-bottom-color: #333; }
 .print-fill-fields label { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: end; }
 .print-fill-line { display: block; min-width: 72px; border-bottom: 1px solid currentColor; height: 1.1em; }
 .print-write-in { display: block; min-height: 1.15em; border-bottom: 1px solid #666; }
@@ -78,14 +101,22 @@
 .report-blank-count .print-notes-box { min-height: 32pt; padding: 2pt 6pt; }
 .report-blank-count .print-notes-box span:nth-child(4) { display: none; }
 .report-blank-count .print-notes-box span { height: 10pt; }
-.blank-count-table { table-layout: fixed; width: 100%; font-size: 8.5pt; }
-.blank-count-table th, .blank-count-table td { padding: 0 2pt; vertical-align: middle; height: 0.18in; line-height: 0.18in; }
-.blank-count-table .report-running th { height: auto; line-height: 1.2; }
-.blank-count-table td, .blank-count-table th { white-space: nowrap; }
-.blank-count-table .blank-count-cat th { background: #eee; font-size: 8pt; padding: 1pt 3pt; }
+.blank-count-table { table-layout: fixed; width: 100%; max-width: 100%; font-size: 8.5pt; }
+.blank-count-table th, .blank-count-table td { padding: 0 2pt; vertical-align: middle; height: auto; min-height: 0.18in; line-height: 1.15; max-width: 100%; }
+.blank-count-table .report-running th { height: auto; line-height: 1.2; overflow-wrap: anywhere; }
+.blank-count-table td, .blank-count-table th { white-space: normal; overflow-wrap: anywhere; }
+.blank-count-table .blank-count-cat th {
+  background: #eee;
+  font-size: 12.5pt;
+  font-weight: 700;
+  padding: 3pt 4pt 2pt;
+  line-height: 1.25;
+  border-bottom: 1px solid #666;
+}
 .blank-count-table col.blank-par { width: 0.38in; }
 .blank-count-table col.blank-count { width: 0.58in; }
-.blank-count-supply { font-weight: 600; }
+.blank-count-supply { font-weight: 600; overflow-wrap: anywhere; }
+.blank-count-par, .blank-count-write { white-space: nowrap; }
 .blank-count-par { text-align: right; font-variant-numeric: tabular-nums; }
 .blank-count-write { width: 0.58in; }
 .report-blank-count .print-write-in { display: none; }

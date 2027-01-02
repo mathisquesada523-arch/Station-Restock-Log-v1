@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Blank count print fixture</title>
+  <link rel="stylesheet" href="/src/index.css" />
+  <link rel="stylesheet" href="/src/components/print.css" />
+</head>
+<body>
+  <div class="report-paper report-paper-blank" id="paper"></div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const station = params.get('station') || 'Station 35';
+    const count = Number(params.get('count') || '140');
+    const longName = params.get('long') === '1';
+    const categories = ['Assessment', 'Medications', 'Airway', 'Trauma', 'Suction', 'Medical PPE/Etc.', 'Oxygen Tanks'];
+    const supplies = [];
+    for (let i = 0; i < count; i += 1) {
+      const category = categories[i % categories.length];
+      const name = longName && i === 0
+        ? 'SuperLongUnbrokenSupplyNameWithoutAnySpacesAtAllXYZ1234567890'
+        : 'Supply ' + String(i + 1).padStart(3, '0');
+      supplies.push({ category, name, par: 10 });
+    }
+    const grouped = categories.map((name) => ({
+      name,
+      rows: supplies.filter((row) => row.category === name),
+    })).filter((group) => group.rows.length);
+    const pairs = [];
+    for (const group of grouped) {
+      pairs.push({ type: 'cat', name: group.name });
+      const mid = Math.ceil(group.rows.length / 2);
+      for (let i = 0; i < mid; i += 1) {
+        pairs.push({ type: 'pair', left: group.rows[i], right: group.rows[i + mid] || null });
+      }
+    }
+    const cell = (row) => row
+      ? '<td class="blank-count-supply">' + row.name + '</td><td class="blank-count-par">' + row.par + '</td><td class="blank-count-write"><span class="print-write-in"></span></td>'
+      : '<td></td><td></td><td></td>';
+    const body = pairs.map((entry) => entry.type === 'cat'
+      ? '<tr class="report-group blank-count-cat"><th scope="rowgroup" colspan="6">' + entry.name + '</th></tr>'
+      : '<tr>' + cell(entry.left) + cell(entry.right) + '</tr>').join('');
+    document.getElementById('paper').innerHTML =
+      '<section class="eom-sheet report-sheet report-blank-count">'
+      + '<header class="eom-sheet-head"><div><div class="tiny muted">Stay at Par · Station stock</div>'
+      + '<h2>' + station + '</h2><strong>Blank for count</strong></div>'
+      + '<div class="print-fill-fields small">'
+      + '<label><span>Date</span><span class="print-fill-line"></span></label>'
+      + '<label><span>Counted by</span><span class="print-fill-line"></span></label>'
+      + '<label><span>Time</span><span class="print-fill-line"></span></label>'
+      + '</div></header>'
+      + '<p class="small">Write the count beside each supply.</p>'
+      + '<table class="eom-sheet-table blank-count-table"><colgroup>'
+      + '<col /><col class="blank-par" /><col class="blank-count" />'
+      + '<col /><col class="blank-par" /><col class="blank-count" />'
+      + '</colgroup><thead>'
+      + '<tr class="report-running"><th colspan="6">' + station + ' · Blank for count</th></tr>'
+      + '<tr><th scope="col">Supply</th><th scope="col">PAR</th><th scope="col">Count</th>'
+      + '<th scope="col">Supply</th><th scope="col">PAR</th><th scope="col">Count</th></tr>'
+      + '</thead><tbody>' + body + '</tbody></table>'
+      + '<div class="print-notes"><strong>Notes</strong>'
+      + '<div class="print-notes-box" aria-hidden="true"><span></span><span></span><span></span><span></span></div>'
+      + '</div></section>';
+  </script>
+</body>
+</html>

@@ -19,7 +19,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['tests/layout/**/*.mjs', 'tests/unit/activity-layout.test.js'],
+    files: ['tests/layout/**/*.mjs', 'tests/unit/activity-layout.test.js', 'tests/unit/blank-count-print.test.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ])
