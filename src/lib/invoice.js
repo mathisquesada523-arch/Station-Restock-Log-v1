@@ -1,6 +1,7 @@
 // Pasted invoice lines -> delivery lines. Each line is matched to an item by its name or one
-// of its "other names or codes" (aliases), and the quantity and items per box are read from it.
-// Nothing here is trusted blindly: the Receive page shows every match for the supervisor to fix.
+// of its "other names or codes" (aliases), and the quantity is converted into the supply's
+// counted unit. Nothing here is trusted blindly: the Receive page shows every match for the
+// supervisor to fix. If a pack note cannot be read for that unit, the line is flagged.
 
 const UNIT_WORDS = {
   bx: 'box', box: 'box', boxes: 'box',
@@ -35,6 +36,74 @@ export function packSizeFrom(note, unit) {
   if (!m) return null;
   const n = Number(m[1]);
   return n >= 1 && n <= MAX_PER_BOX ? n : null;
+}
+
+function noteSize(note, word) {
+  const m = String(note || '').toLowerCase().match(new RegExp(`\\b${word}\\s+of\\s+(\\d+)`));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= MAX_PER_BOX ? n : null;
+}
+
+// How many of the supply's counted units are in one case. Null when the note cannot say.
+// Gloves counted in boxes, "case of 10" -> 10. 4x4 counted in boxes, "case of 1200, box of 100" -> 12.
+export function countedPerCase(note, countedUnit) {
+  const unit = String(countedUnit || 'each').trim().toLowerCase();
+  const caseSize = noteSize(note, 'case');
+  if (unit === 'each') return caseSize;
+  const inner = noteSize(note, unit) || (unit === 'box' ? noteSize(note, 'pack') : null);
+  if (caseSize && inner) {
+    if (caseSize % inner === 0 && caseSize / inner >= 1) return caseSize / inner;
+    if (caseSize < inner) return caseSize;
+    return null;
+  }
+  if (caseSize) return caseSize;
+  return null;
+}
+
+// Convert a pasted invoice quantity into the supply's counted unit.
+// Returns { factor, manual, reason }. factor is what to multiply the invoice quantity by.
+export function invoiceFactor({ invoiceUnit, countedUnit, packNote, line }) {
+  const counted = String(countedUnit || 'each').trim().toLowerCase();
+  const lineSize = perBoxFrom(line) ?? perBoxFrom(packNote);
+  if (counted === 'each') {
+    if (invoiceUnit === 'each') return { factor: 1, manual: false };
+    const factor = lineSize ?? packSizeFrom(packNote, invoiceUnit) ?? 1;
+    return { factor, manual: false };
+  }
+  if (!invoiceUnit) {
+    return { factor: null, manual: true, reason: `No unit on the invoice line. Enter how many ${counted === 'box' ? 'boxes' : counted + 's'} this is.` };
+  }
+  if (invoiceUnit === counted || (counted === 'box' && invoiceUnit === 'pack')) {
+    return { factor: 1, manual: false };
+  }
+  if (invoiceUnit === 'case') {
+    const perCase = countedPerCase(packNote, counted);
+    if (perCase) return { factor: perCase, manual: false };
+    return { factor: null, manual: true, reason: `Pack note does not say how many ${counted === 'box' ? 'boxes' : counted + 's'} are in a case. Enter the count by hand.` };
+  }
+  return { factor: null, manual: true, reason: `Invoice unit does not match counted-in ${counted}. Enter the count by hand.` };
+}
+
+export function applyInvoiceItem(row, item) {
+  if (!item) {
+    return { ...row, itemId: null, exact: true, needsManual: false, manualReason: '', countedUnit: 'each' };
+  }
+  const converted = invoiceFactor({
+    invoiceUnit: row.unit,
+    countedUnit: item.unit || 'each',
+    packNote: item.pack_note,
+    line: row.raw,
+  });
+  return {
+    ...row,
+    itemId: item.item_id,
+    exact: true,
+    countedUnit: item.unit || 'each',
+    perBox: converted.manual ? '' : String(converted.factor),
+    needsManual: Boolean(converted.manual),
+    manualReason: converted.reason || '',
+  };
 }
 
 // Best item for one line. Exact name/alias inside the line wins (longest first); otherwise the
@@ -85,12 +154,19 @@ function cutPhrase(line, phrase) {
   return line.replace(new RegExp(pattern, 'i'), ' ');
 }
 
-// items: [{ item_id, item_name, aliases, pack_note }]. Returns one row per non-empty pasted line.
+// items: [{ item_id, item_name, aliases, pack_note, unit }]. Returns one row per non-empty pasted line.
 export function parseInvoice(text, items) {
   return String(text || '').split(/\r?\n/).map((raw) => raw.trim()).filter(Boolean).slice(0, 300).map((raw, n) => {
     const match = matchItem(raw, items);
     const { qty, unit } = quantityFrom(match ? cutPhrase(raw, match.phrase) : raw);
-    const perBox = unit === 'each' ? 1 : (perBoxFrom(raw) ?? perBoxFrom(match?.item.pack_note) ?? packSizeFrom(match?.item.pack_note, unit) ?? 1);
+    const countedUnit = match?.item.unit || 'each';
+    const converted = invoiceFactor({
+      invoiceUnit: unit,
+      countedUnit,
+      packNote: match?.item.pack_note,
+      line: raw,
+    });
+    const perBox = converted.manual ? '' : String(converted.factor);
     return {
       key: n,
       raw,
@@ -98,7 +174,10 @@ export function parseInvoice(text, items) {
       exact: Boolean(match?.exact),
       qty: qty && qty <= MAX_QTY ? String(qty) : '',
       unit: unit === 'each' ? 'each' : unit,
-      perBox: String(perBox),
+      countedUnit,
+      perBox,
+      needsManual: Boolean(converted.manual),
+      manualReason: converted.reason || '',
     };
   });
 }
@@ -108,8 +187,16 @@ export function invoiceRowTotal(row) {
   if (!row.itemId) return { skip: true };
   const q = /^\d+$/.test(String(row.qty).trim()) ? Number(row.qty) : 0;
   const p = /^\d+$/.test(String(row.perBox).trim()) ? Number(row.perBox) : 0;
+  if (row.needsManual && p < 1) {
+    return { error: row.manualReason || 'Enter the count by hand. The pack note could not be read for this unit.' };
+  }
   if (q < 1 || p < 1) return { error: 'Enter whole numbers of 1 or more.' };
   const total = q * p;
   if (total > 1000000) return { error: 'Too many for one line.' };
+  const counted = String(row.countedUnit || 'each').trim().toLowerCase();
+  if (counted !== 'each') {
+    const word = total === 1 ? counted : (counted === 'box' ? 'boxes' : `${counted}s`);
+    return { total, text: p === 1 ? `Invoice: ${q} ${word} = ${total}` : `Invoice: ${q} × ${p} = ${total} ${word}` };
+  }
   return { total, text: p === 1 ? `Invoice: ${q} each = ${total}` : `Invoice: ${q} × ${p} per box = ${total}` };
 }

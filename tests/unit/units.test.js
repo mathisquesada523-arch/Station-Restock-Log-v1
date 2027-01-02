@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { countedIn, unitPlural, unitWord } from '../../src/lib/units.js';
+import { bulkCountedAsEach, countedIn, qtyLabel, qtyTimes, unitPlural, unitWord } from '../../src/lib/units.js';
 
 describe('item units', () => {
   test('plurals', () => {
@@ -15,5 +15,18 @@ describe('item units', () => {
     expect(countedIn('roll')).toBe('Counted in rolls');
     expect(countedIn('each')).toBeNull();
     expect(countedIn(null)).toBeNull();
+  });
+  test('quantity labels stay compact and skip each', () => {
+    expect(qtyLabel(1, 'box')).toBe('1 box');
+    expect(qtyLabel(2, 'roll')).toBe('2 rolls');
+    expect(qtyLabel(3, 'each')).toBe('3');
+    expect(qtyTimes(1, 'box')).toBe('× 1 box');
+    expect(qtyTimes(4, 'each')).toBe('× 4');
+  });
+  test('bulk items still counted as each', () => {
+    expect(bulkCountedAsEach({ name: 'XL Nitrile Gloves', unit: 'each' })).toBe(true);
+    expect(bulkCountedAsEach({ name: 'XL Nitrile Gloves', unit: 'box' })).toBe(false);
+    expect(bulkCountedAsEach({ name: 'Adult BVM', unit: 'each', pack_note: 'case of 6' })).toBe(true);
+    expect(bulkCountedAsEach({ name: 'Adult BVM', unit: 'each' })).toBe(false);
   });
 });

@@ -5,7 +5,9 @@ import { ArrowRight, ClipboardList, Truck } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
 import { loadNeeds, removeNeedPrompt } from '../../lib/needs.js';
-import { useAsync, useSort, useSupply } from '../../lib/hooks.js';
+import { useAsync, useItemPacks, useItemUnits, useSort, useSupply } from '../../lib/hooks.js';
+import { deliveryLabel, deliveryTotal, stockLabel } from '../../lib/pack.js';
+import { qtyLabel } from '../../lib/units.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
 import { deliveryGroups, deliveryStops } from '../../lib/needs.js';
@@ -26,6 +28,9 @@ export default function Needs() {
   const addresses = useAsync(() => loadAddresses(query), 'addresses');
   // Oxygen: items restocked from another station (Station 32), and empty tanks waiting for pickup.
   const supply = useSupply(query);
+  const units = useItemUnits(query);
+  const packs = useItemPacks(query);
+  const itemOf = (id) => packs[id] || { unit: units[id] };
   const places = snapshot;
   const [removeMsg, setRemoveMsg] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
@@ -101,7 +106,7 @@ export default function Needs() {
         <RefreshButton source={needs} />
         <PrintReport title="Restock needs" disabled={!supply.ready || !snapshot.data || !!snapshot.error}>
           {props => <NeedsPrint {...props} groups={groups} selected={selected}
-            pickupFor={id => pickupName(sourceOf(id) || 'hub')} />}
+            pickupFor={id => pickupName(sourceOf(id) || 'hub')} units={units} packs={packs} />}
         </PrintReport>
       </PageHeader>
       <div className="row-wrap needs-mode">
@@ -113,7 +118,7 @@ export default function Needs() {
       </div>
       {needs.data && !selected && (
         <div className="stats">
-          <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.needed, 0).toLocaleString()} hint="across all regions" tone="primary" />
+          <Stat label="Units to deliver" value={groups.reduce((sum, g) => sum + g.stations.reduce((n, station) => n + deliveryTotal(station.items, itemOf), 0), 0).toLocaleString()} hint="across all regions" tone="primary" />
           <Stat label="Stops" value={deliveryStops(groups).length} hint="stations needing supplies" />
           <Stat label="Supply lines" value={groups.reduce((sum, g) => sum + g.totals.length, 0)} hint="item × region" />
           {<Stat label="Count discrepancies" value={groups.reduce((sum, g) => sum + g.checks, 0)} hint="balance below zero" tone={groups.some((g) => g.checks) ? 'danger' : 'ok'} />}
@@ -121,7 +126,7 @@ export default function Needs() {
       )}
       {needs.data && selected && region && (
         <div className="stats">
-          <Stat label="Units to load" value={region.needed.toLocaleString()} hint={`${region.totals.length} supply line${region.totals.length === 1 ? '' : 's'}`} tone="primary" />
+          <Stat label="Units to load" value={region.stations.reduce((n, station) => n + deliveryTotal(station.items, itemOf), 0).toLocaleString()} hint={`${region.totals.length} supply line${region.totals.length === 1 ? '' : 's'}`} tone="primary" />
           <Stat label="Stops" value={stops.length} hint="stations on this run" />
           {<Stat label="Count discrepancies" value={region.checks} hint="balance below zero" tone={region.checks ? 'danger' : 'ok'} />}
         </div>
@@ -143,7 +148,7 @@ export default function Needs() {
                 <Truck size={22} aria-hidden className="muted" />
               </span>
               <span className="region-card-nums">
-                <div><b>{(group?.needed ?? 0).toLocaleString()}</b><span>units</span></div>
+                <div><b>{(group?.stations ?? []).reduce((n, station) => n + deliveryTotal(station.items, itemOf), 0).toLocaleString()}</b><span>units</span></div>
                 <div><b>{stationCount}</b><span>stop{stationCount === 1 ? '' : 's'}</span></div>
                 {<div className={group?.checks ? 'warn' : ''}><b>{group?.checks ?? 0}</b><span>to check</span></div>}
               </span>
@@ -171,13 +176,13 @@ export default function Needs() {
             <ul className="plain-list">
               {sortRows(totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
                 <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
-                <span className="qty-pill">{item.needed}</span>
+                <span className="qty-pill">{qtyLabel(stops.reduce((sum, station) => sum + deliveryTotal(station.items.filter((row) => row.item_id === item.item_id), itemOf), 0), itemOf(item.item_id).unit)}</span>
                 <details className="stock-explanation small">
                   <summary>Station quantities</summary>
                   <ul className="plain-list">
                     {stops.flatMap((station) => station.items
                       .filter((row) => row.item_id === item.item_id && row.needed > 0)
-                      .map((row) => <li key={station.id}>{station.name}: {row.needed}</li>))}
+                      .map((row) => <li key={station.id}>{station.name}: {deliveryLabel(row.needed, itemOf(item.item_id))}</li>))}
                   </ul>
                 </details>
               </li>)}
@@ -224,7 +229,7 @@ export default function Needs() {
           <summary className="stop-summary">
             <strong>{station.name}</strong>
             <span className="muted small">
-              {station.needed > 0 ? `${station.needed.toLocaleString()} to bring · ${station.items.filter((i) => i.needed > 0).length} item${station.items.filter((i) => i.needed > 0).length === 1 ? '' : 's'}` : 'Nothing calculated'}
+              {station.needed > 0 ? `${deliveryTotal(station.items, itemOf).toLocaleString()} to bring · ${station.items.filter((i) => i.needed > 0).length} item${station.items.filter((i) => i.needed > 0).length === 1 ? '' : 's'}` : 'Nothing calculated'}
               {station.checks > 0 && ` · ${station.checks} to check`}
             </span>
           </summary>
@@ -239,14 +244,14 @@ export default function Needs() {
             {sortRows(station.items.filter((item) => item.needed > 0 || item.check_flag), LINE_SORT, sort?.key === 'station' ? null : sort).map((item) => <li key={item.item_id} className="need-row">
               <div>
                 <strong>{item.item_name}</strong>
-                {item.check_flag && <div className="muted small">Recorded stock balance: {item.on_hand}.</div>}
+                {item.check_flag && <div className="muted small">Recorded stock balance: {stockLabel(item.on_hand, itemOf(item.item_id))}.</div>}
                 {item.requested > 0 && <div className="muted small">
-                  Requested on an older count: {item.requested}{item.shortfall > item.requested ? ` · below PAR by ${item.shortfall}` : ''}
+                  Requested on an older count: {stockLabel(item.requested, itemOf(item.item_id))}{item.shortfall > item.requested ? ` · below PAR by ${stockLabel(item.shortfall, itemOf(item.item_id))}` : ''}
                   {can('walkthrough.write') && <> · <button type="button" className="link-btn" disabled={busyKey === `${station.id}:${item.item_id}`}
                     onClick={() => removeNeed(station, item)}>Remove request</button></>}
                 </div>}
               </div>
-              {item.needed > 0 ? <span className="qty-pill">{item.needed} <small>to bring</small></span> : <span className="muted small">Quantity to bring unknown</span>}
+              {item.needed > 0 ? <span className="qty-pill">{deliveryLabel(item.needed, itemOf(item.item_id))} <small>to bring</small></span> : <span className="muted small">Quantity to bring unknown</span>}
             </li>)}
           </ul>
         </details>)}
@@ -258,7 +263,7 @@ export default function Needs() {
               <strong>{station.name}</strong>
               <ul className="plain-list small">
                 {station.items.filter((item) => item.check_flag).map((item) =>
-                  <li className="muted" key={item.item_id}>{item.item_name} · Recorded balance {item.on_hand}</li>)}
+                  <li className="muted" key={item.item_id}>{item.item_name} · Recorded balance {stockLabel(item.on_hand, itemOf(item.item_id))}</li>)}
               </ul>
             </div>
             {can('walkthrough.write') && <div className="row-wrap">
@@ -272,7 +277,7 @@ export default function Needs() {
   );
 }
 
-function NeedsPrint({ groups, selected, pickupFor, ...props }) {
+function NeedsPrint({ groups, selected, pickupFor, units = {}, packs = {}, ...props }) {
   const [region, setRegion] = useState(selected || '');
   const [station, setStation] = useState('');
   const [pickup, setPickup] = useState('');
@@ -295,7 +300,7 @@ function NeedsPrint({ groups, selected, pickupFor, ...props }) {
   </div>;
   const rows = lines.filter(({ item, from }) => (!pickup || from === pickup) &&
     (!reason || (reason === 'Below PAR' ? item.shortfall > 0 : item.requested > 0)))
-    .map(({ stationName, item, from }) => [stationName, item.item_name, item.pack_note, from, item.needed, '□']);
+    .map(({ stationName, item, from }) => [stationName, item.item_name, item.pack_note, from, deliveryLabel(item.needed, packs[item.item_id] || { unit: units[item.item_id] }), '□']);
   return <ReportPicker {...props} controls={controls} reports={[{
     name: [region || 'All regions', station, pickup && 'Pickup at ' + pickup, reason].filter(Boolean).join(' · '),
     note: 'Needed shows the full delivery quantity including open requests. Check off each delivery.',

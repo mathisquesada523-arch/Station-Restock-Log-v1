@@ -1,9 +1,11 @@
 import { countCovered } from '../../lib/ftoReport.js';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Search } from 'lucide-react';
 import { rpc } from '../../lib/supabase.js';
-import { useAsync } from '../../lib/hooks.js';
+import { useAsync, useItemPacks } from '../../lib/hooks.js';
+import { query } from '../../lib/supabase.js';
+import { boxesFromPieces, packSize } from '../../lib/pack.js';
 import { newSubmissionId } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
@@ -37,14 +39,24 @@ export default function StationReport() {
     ? rpc('count_snapshot', { p_location_id: station, p_report: true }).then(r => ({ ...r, round }))
     : null), `live-${station}-${round}`);
   const ready = live.data?.station === station && live.data?.round === round;
-  const liveMap = ready ? new Map(live.data.rows.map(x => [x.item_id, x.on_hand])) : null;
+  const packs = useItemPacks(query);
+  const liveMap = ready ? new Map(live.data.rows.map((x) => {
+    const item = packs[x.item_id];
+    if (!packSize(item) || x.on_hand == null || x.on_hand < 0) return [x.item_id, x.on_hand];
+    return [x.item_id, boxesFromPieces(x.on_hand, item).boxes];
+  })) : null;
+  const liveLoose = ready ? new Map(live.data.rows.map((x) => {
+    const item = packs[x.item_id];
+    if (!packSize(item) || x.on_hand == null || x.on_hand < 0) return [x.item_id, 0];
+    return [x.item_id, boxesFromPieces(x.on_hand, item).loose];
+  })) : null;
   const [submissionId, setSubmissionId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
 
   const [locations, items] = data.data || [[], []];
-  const byRegion = useMemo(() => groupBy(locations, (l) => l.region_name || 'Other'), [locations]);
+  const byRegion = groupBy(locations, (l) => l.region_name || 'Other');
   const tanks = kept.data?.tanks || new Set();
   // What a box shows: what was typed, else the live on-hand (prev = the live number). An item
   // with no stock row here has 0 on hand, so it shows 0 (not a blank box). Below zero stays
@@ -55,11 +67,15 @@ export default function StationReport() {
   // A line has a count (changed from live, or confirmed with Same), and for a tank maybe an empty number.
   const sent = {};
   for (const [item_id, e] of Object.entries(entries)) {
-    const count = e?.count != null && (e.prev == null || e.count !== e.prev || e.confirm) ? e.count : null;
+    const looseChanged = packSize(packs[item_id]) && (e?.loose ?? liveLoose?.get(item_id) ?? 0) !== (liveLoose?.get(item_id) ?? 0);
+    const count = e?.count != null && (e.prev == null || e.count !== e.prev || e.confirm || looseChanged) ? e.count : null;
     const empty = tanks.has(item_id) ? e?.empty ?? null : null;
     if (count != null || empty != null) sent[item_id] = { count, empty };
   }
-  const lines = Object.entries(sent).map(([item_id, { count, empty }]) => ({ item_id, count, ...(empty != null ? { empty } : {}) }));
+  const lines = Object.entries(sent).map(([item_id, { count, empty }]) => {
+    const loose = entries[item_id]?.loose ?? liveLoose?.get(item_id) ?? 0;
+    return { item_id, count, ...(packSize(packs[item_id]) ? { loose } : {}), ...(empty != null ? { empty } : {}) };
+  });
   const entered = (id) => Boolean(sent[id]);
   const stationName = locations.find((l) => l.id === station)?.name;
 
@@ -205,6 +221,11 @@ export default function StationReport() {
                     ) : (
                       <Stepper allowBlank value={e.count ?? null} label={`On hand for ${r.name}`}
                         onChange={(v) => edit(r.id, { count: v, confirm: undefined })} />
+                    )}
+                    {packSize(packs[r.id]) && !tanks.has(r.id) && (
+                      <label className="inline-field small">Loose pieces
+                        <input inputMode="numeric" value={e.loose ?? liveLoose?.get(r.id) ?? ''} onChange={(ev) => edit(r.id, { loose: ev.target.value === '' ? 0 : Number(ev.target.value.replace(/[^\d]/g, '')), confirm: undefined })} />
+                      </label>
                     )}
                     </div>
                   </li>

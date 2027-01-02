@@ -22,4 +22,11 @@ describe('box counts', () => {
   ])('rejects invalid inputs %s, %s, %s', (boxes, unitsPerBox, loose) => {
     expect(countBoxes({ boxes, unitsPerBox, loose }).error).toBeTruthy();
   });
+
+  it('keeps a box or roll count in that unit and never multiplies down to pieces', () => {
+    expect(countBoxes({ boxes: '3', unitsPerBox: '12', itemsPerUnit: '100', loose: '0', unit: 'box' }))
+      .toEqual({ total: 36 });
+    expect(countBoxes({ boxes: '2', unitsPerBox: '10', loose: '1', unit: 'roll' }))
+      .toEqual({ total: 21 });
+  });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Navigation, Plus, RefreshCw, TriangleAlert, CircleCheck } from 'lucide-react';
 import { appleMapsUrl, googleMapsUrl } from '../lib/maps.js';
-import { countedIn } from '../lib/units.js';
+import { countedIn, unitWord } from '../lib/units.js';
 
 export function ChipBar({ label, children }) {
   const track = useRef(null);
@@ -81,7 +81,7 @@ export function PageHeader({ title, sub, eyebrow, children }) {
 }
 
 // Big −/+ stepper with a typed value in the middle. `value` null means "blank".
-export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBlank = false, size = 'lg' }) {
+export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBlank = false, size = 'lg', unit }) {
   const v = value ?? (allowBlank ? null : 0);
   // Text that is not a whole number (e.g. "1.5") stays as typed, red, and changes nothing,
   // instead of the dot being dropped ("1.5" used to become 15). Leaving the box puts the count back.
@@ -90,38 +90,42 @@ export function Stepper({ value, onChange, max = 100000, min = 0, label, allowBl
     if (n === null) return onChange(null);
     onChange(Math.max(min, Math.min(max, n)));
   };
+  const word = unitWord(unit, v ?? 0);
   return (
-    <div className={`stepper stepper-${size}`}>
-      <button type="button" className="step-btn" aria-label={`Less ${label}`}
-        onClick={() => set(v === null ? min : allowBlank && v <= min ? null : Math.max(min, v - 1))}
-        disabled={allowBlank ? false : v <= min}>
-        <Minus size={22} aria-hidden />
-      </button>
-      <input
-        className={bad != null ? 'step-input bad' : 'step-input'}
-        inputMode="numeric"
-        pattern="[0-9]*"
-        aria-label={label}
-        aria-invalid={bad != null || undefined}
-        title={bad != null ? 'Whole numbers only' : undefined}
-        value={bad ?? (v === null ? '' : String(v))}
-        onBlur={() => setBad(null)}
-        placeholder={allowBlank ? '–' : '0'}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          const text = e.target.value;
-          if (!/^[\d,\s]*$/.test(text)) return setBad(text);
-          setBad(null);
-          const raw = text.replace(/[^0-9]/g, '');
-          if (raw === '') return set(allowBlank ? null : 0);
-          set(parseInt(raw, 10));
-        }}
-      />
-      <button type="button" className="step-btn" aria-label={`More ${label}`}
-        onClick={() => set(v === null ? 1 : v + 1)} disabled={v !== null && v >= max}>
-        <Plus size={22} aria-hidden />
-      </button>
-    </div>
+    <span className={word ? 'stepper-with-unit' : undefined}>
+      <div className={`stepper stepper-${size}`}>
+        <button type="button" className="step-btn" aria-label={`Less ${label}`}
+          onClick={() => set(v === null ? min : allowBlank && v <= min ? null : Math.max(min, v - 1))}
+          disabled={allowBlank ? false : v <= min}>
+          <Minus size={22} aria-hidden />
+        </button>
+        <input
+          className={bad != null ? 'step-input bad' : 'step-input'}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          aria-label={label}
+          aria-invalid={bad != null || undefined}
+          title={bad != null ? 'Whole numbers only' : undefined}
+          value={bad ?? (v === null ? '' : String(v))}
+          onBlur={() => setBad(null)}
+          placeholder={allowBlank ? '–' : '0'}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const text = e.target.value;
+            if (!/^[\d,\s]*$/.test(text)) return setBad(text);
+            setBad(null);
+            const raw = text.replace(/[^0-9]/g, '');
+            if (raw === '') return set(allowBlank ? null : 0);
+            set(parseInt(raw, 10));
+          }}
+        />
+        <button type="button" className="step-btn" aria-label={`More ${label}`}
+          onClick={() => set(v === null ? 1 : v + 1)} disabled={v !== null && v >= max}>
+          <Plus size={22} aria-hidden />
+        </button>
+      </div>
+      {word ? <span className="qty-unit">{word}</span> : null}
+    </span>
   );
 }
 

@@ -2,6 +2,13 @@
 
 // entries: { itemId: { count?, need?, expiry?, source? } } -> record_walkthrough lines.
 // Blank (null/undefined) values are skipped; an item with neither is left out.
+// Freehold "Add loose items" adds loose station units (boxes/rolls) to the boxed count.
+// Packed loose pieces stay on entry.loose and are not mixed into this total.
+export function hubLooseCount(entry, hubLoose) {
+  const base = entry?.boxed ?? entry?.count ?? 0;
+  return { boxed: base, hubLoose, count: base + hubLoose };
+}
+
 export function walkthroughLines(entries) {
   const lines = [];
   for (const [item_id, e] of Object.entries(entries || {})) {
@@ -10,6 +17,7 @@ export function walkthroughLines(entries) {
       // Extras set aside are taken off the shelf: the count saves what stays.
       line.count = Math.max(e.count - asideQty(e), 0);
       if (e.expiry) line.expiry = e.expiry;
+      if (Number.isInteger(e?.loose) && e.loose >= 0) line.loose = e.loose;
     }
     if (Number.isInteger(e?.need) && e.need >= 0) {
       line.need = e.need;
@@ -178,7 +186,7 @@ export function onHandEntries(rows, last) {
 // unless it was confirmed with Same (counted, same number) or some of it is set aside.
 export function changedEntries(entries) {
   return Object.fromEntries(Object.entries(entries || {}).filter(([, e]) =>
-    !(e?.prev != null && e.count === e.prev && e.need == null && e.empty == null && !e.confirm && !asideQty(e))));
+    !(e?.prev != null && e.count === e.prev && (e.prevLoose == null || e.loose === e.prevLoose) && e.need == null && e.empty == null && !e.confirm && !asideQty(e))));
 }
 
 // Set aside (count only to PAR): how many of an item are taken out of this count.

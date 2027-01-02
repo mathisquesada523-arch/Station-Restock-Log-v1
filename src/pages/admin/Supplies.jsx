@@ -8,7 +8,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
-import { UNIT_CHOICES, unitPlural } from '../../lib/units.js';
+import { UNIT_CHOICES, bulkCountedAsEach } from '../../lib/units.js';
 import { askConfirm } from '../../lib/ask.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
@@ -19,7 +19,8 @@ async function loadCatalog() {
   const loadItems = (extra = '') => query((sb) => sb.from('items').select(ITEM_COLUMNS + extra).order('sort_order').order('name'));
   const [categories, items, templates, locations] = await Promise.all([
     query((sb) => sb.from('categories').select('id, name, sort_order').order('sort_order').order('name')),
-    loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size'),
+    loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size, units_per_box, pieces_per_unit')
+      .catch(() => loadItems(', hub_only, aliases, supply_location_id, empty_of, tank_size')),
     query((sb) => sb.from('par_templates').select('name, lines')).catch(() => []),
     query((sb) => sb.from('locations').select('id, name, type, station_number').eq('active', true).order('station_number')).catch(() => []),
   ]);
@@ -41,7 +42,7 @@ const ITEM_SORT = {
   status: (i) => (i.active ? 0 : 1),
 };
 
-const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '', tank_size: '', empty_of: '', tank_role: '' };
+const BLANK_ITEM = { id: null, name: '', category_id: '', pack_note: '', unit: 'each', units_per_box: '', pieces_per_unit: '', supply_location_id: '', tracks_expiry: false, active: true, hub_only: false, aliases: '', tank_size: '', empty_of: '', tank_role: '' };
 
 export default function Supplies() {
   const catalog = useAsync(loadCatalog, 'catalog');
@@ -50,6 +51,7 @@ export default function Supplies() {
   const { sort, onSort } = useSort();
   const [orderEdit, setOrderEdit] = useState(null); // { category, ids }
   const [showInactive, setShowInactive] = useState(false);
+  const [bulkEach, setBulkEach] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [moveTo, setMoveTo] = useState('');
   const [catEdit, setCatEdit] = useState(null); // { id, name }
@@ -63,7 +65,8 @@ export default function Supplies() {
   const items = useMemo(() => catalog.data?.items || [], [catalog.data]);
   const catByName = useMemo(() => new Map(categories.map((c) => [c.name, c])), [categories]);
 
-  const shown = items.filter((i) => (showInactive || i.active) && matchesSearch(i, search));
+  const bulkEachItems = items.filter((i) => (showInactive || i.active) && bulkCountedAsEach(i));
+  const shown = items.filter((i) => (showInactive || i.active) && matchesSearch(i, search) && (!bulkEach || bulkCountedAsEach(i)));
   const searching = search.trim() !== '';
   const [review, setReview] = useState(null);
   const chosen = items.filter(i => selected.has(i.id));
@@ -108,17 +111,49 @@ export default function Supplies() {
     const it = itemEdit;
     const aliasList = it.aliases.split(/[,\n]/).map((a) => a.trim()).filter(Boolean);
     if (items.some(i => i.id === it.id && i.active) && !it.active && !(await confirmHide(it.name))) return;
-    const done = await run(() => rpc('admin_save_supply', {
-      p_item: {
-        id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
-        unit: it.unit.trim().toLowerCase() || 'each', tracks_expiry: it.tracks_expiry,
-        active: it.active, hub_only: it.hub_only,
-        tank_size: it.tank_role ? it.tank_size || null : null,
-        empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
-      },
-      p_source: it.supply_location_id || null,
-      p_aliases: aliasList,
-    }), it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
+    const num = (v) => (v === '' || v == null ? null : Number(v));
+    const units = num(it.units_per_box);
+    const pieces = num(it.pieces_per_unit);
+    const unit = it.unit.trim().toLowerCase() || 'each';
+    const saved = items.find((i) => i.id === it.id);
+    const packChanged = Boolean(it.id) && (num(saved?.units_per_box) !== units || num(saved?.pieces_per_unit) !== pieces);
+    const payload = (packUnits, packPieces, nextUnit = unit) => ({
+      id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+      unit: nextUnit, tracks_expiry: it.tracks_expiry,
+      active: it.active, hub_only: it.hub_only,
+      units_per_box: packUnits,
+      pieces_per_unit: packPieces,
+      tank_size: it.tank_role ? it.tank_size || null : null,
+      empty_of: it.tank_role === 'empty' ? it.empty_of || null : null,
+    });
+    const done = await run(async () => {
+      const save = (packUnits, packPieces, nextUnit) => rpc('admin_save_supply', {
+        p_item: payload(packUnits, packPieces, nextUnit),
+        p_source: it.supply_location_id || null,
+        p_aliases: aliasList,
+      });
+      if (!packChanged) {
+        await save(units, pieces);
+        return;
+      }
+      // Save the unit first so each → box can take pack fields. Clear pack fields before box → each.
+      if (unit === 'each') {
+        try {
+          await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: null, p_pieces_per_unit: null });
+        } catch (err) {
+          if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+        }
+        await save(null, null);
+        return;
+      }
+      await save(num(saved?.units_per_box), num(saved?.pieces_per_unit));
+      try {
+        await rpc('admin_convert_item_pack', { p_item_id: it.id, p_units_per_box: units, p_pieces_per_unit: pieces });
+      } catch (err) {
+        if (!/admin_convert_item_pack|Could not find the function|schema cache/i.test(err.message || '')) throw err;
+        await save(units, pieces);
+      }
+    }, it.id ? `${it.name.trim()} saved.` : `${it.name.trim()} added.`);
     if (done) setItemEdit(null);
   };
 
@@ -170,7 +205,7 @@ export default function Supplies() {
     if (done) setOrderEdit(null);
   };
   const openItem = (it, catName) => { setError(null); setItemEdit(it
-    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
+    ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', units_per_box: it.units_per_box ?? '', pieces_per_unit: it.pieces_per_unit ?? '', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' }); };
 
   if (catalog.loading && !catalog.data) return <Loading />;
@@ -197,6 +232,18 @@ export default function Supplies() {
         <input type="search" className="search" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search items" />
       </div>
       <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Show inactive items</span></label>
+      <label className="check"><input type="checkbox" checked={bulkEach} onChange={(e) => setBulkEach(e.target.checked)} /> <span>Bulk items counted as each{bulkEachItems.length ? ` (${bulkEachItems.length})` : ''}</span></label>
+      {bulkEach && bulkEachItems.length === 0 && <p className="muted small">No bulk items are still counted as each.</p>}
+      {bulkEach && bulkEachItems.length > 0 && (
+        <ul className="plain-list small bulk-each-list">
+          {bulkEachItems.map((i) => (
+            <li key={i.id} className="need-row">
+              <span>{i.name} <span className="muted">· {i.category}</span></span>
+              <button type="button" className="btn btn-sm" onClick={() => openItem(i)}>Edit</button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {selected.size > 0 && (
         <div className="card row-wrap" role="region" aria-label="Move selected items">
@@ -362,15 +409,23 @@ export default function Supplies() {
             <label className="field"><span>Name</span>
               <input value={itemEdit.name} maxLength={120} autoFocus onChange={(e) => setItemEdit({ ...itemEdit, name: e.target.value })} />
             </label>
+            <label className="field counted-in-field"><span>Counted in</span>
+              <input list="unit-choices" value={itemEdit.unit} maxLength={20} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })} />
+              <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
+              <span className="muted small">Stations count, log and restock in this unit. For bulk items pick box or roll.</span>
+            </label>
+            <label className="field"><span>Units per box <span className="muted small">(optional)</span></span>
+              <input inputMode="numeric" value={itemEdit.units_per_box ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, units_per_box: e.target.value.replace(/[^\d]/g, '') })} />
+              <span className="muted small">Same as the Freehold calculator. Leave blank to keep today’s counting.</span>
+            </label>
+            <label className="field"><span>Items per unit <span className="muted small">(optional)</span></span>
+              <input inputMode="numeric" value={itemEdit.pieces_per_unit ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, pieces_per_unit: e.target.value.replace(/[^\d]/g, '') })} />
+              <span className="muted small">Pieces in one inner unit. Leave blank or 1 when the box holds pieces directly. Crews can then log single pieces.</span>
+            </label>
             <label className="field"><span>Category</span>
               <select value={itemEdit.category_id} onChange={(e) => setItemEdit({ ...itemEdit, category_id: e.target.value })}>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            </label>
-            <label className="field"><span>Counted in</span>
-              <input list="unit-choices" value={itemEdit.unit} maxLength={20} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })} />
-              <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
-              <span className="muted small">"each" = count one by one. Pick "roll", "box"... when nobody counts what is inside: PAR, counts, restocks and crew entries for this item are then in {unitPlural(itemEdit.unit || 'each')}.</span>
             </label>
             <label className="field"><span>Restocked from</span>
               <select value={itemEdit.supply_location_id} onChange={(e) => setItemEdit({ ...itemEdit, supply_location_id: e.target.value })}>
