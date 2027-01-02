@@ -1,6 +1,6 @@
 import PrintReport, { CategoryPicker, ReportPicker } from '../../components/PrintReport.jsx';
 import SupplyPages from '../../components/SupplyPages.jsx';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUp, FolderInput, Gauge, ListOrdered, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
@@ -224,13 +224,20 @@ export default function Supplies() {
   const openItem = (it, catName) => { setError(null); setItemEdit(it
     ? { id: it.id, name: it.name, category_id: catByName.get(it.category)?.id || '', pack_note: it.pack_note || '', unit: it.unit || 'each', pieces_in_box: (it.units_per_box || it.pieces_per_unit) ? String((it.units_per_box || 1) * (it.pieces_per_unit || 1)) : '', case_size: it.case_size ?? '', supply_location_id: it.supply_location_id || '', tracks_expiry: it.tracks_expiry, active: it.active, hub_only: Boolean(it.hub_only), aliases: (it.aliases || []).join(', '), tank_size: it.tank_size || '', empty_of: it.empty_of || '', tank_role: it.empty_of ? 'empty' : it.tank_size ? 'full' : '' }
     : { ...BLANK_ITEM, category_id: catByName.get(catName)?.id || categories[0]?.id || '' });
-    if (it?.id) {
-      rpc('stock_levels', { p_location: null }).then((rows) => {
-        const sample = bestStockExample(rows, it.id);
-        if (sample) setItemEdit((cur) => (cur?.id === it.id ? { ...cur, exampleCount: sample } : cur));
-      }).catch(() => {});
-    }
   };
+
+  useEffect(() => {
+    if (!itemEdit?.id || itemEdit.exampleCount || !itemEdit.pieces_in_box) return undefined;
+    const saved = items.find((i) => i.id === itemEdit.id);
+    if (saved?.units_per_box || saved?.pieces_per_unit) return undefined;
+    let alive = true;
+    rpc('stock_levels', { p_location: null }).then((rows) => {
+      if (!alive) return;
+      const sample = bestStockExample(rows, itemEdit.id);
+      if (sample) setItemEdit((cur) => (cur?.id === itemEdit.id ? { ...cur, exampleCount: sample } : cur));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [itemEdit?.id, itemEdit?.pieces_in_box, itemEdit?.exampleCount, items]);
 
   if (catalog.loading && !catalog.data) return <Loading />;
 

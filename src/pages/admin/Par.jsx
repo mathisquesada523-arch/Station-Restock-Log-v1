@@ -6,7 +6,7 @@ import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { groupBy, matchesSearch, supplyGroups } from '../../lib/usage.js';
-import { combinedStationPar, defaultPar, parChanges, parEditUnits, parStorePieces, parseParInput } from '../../lib/par.js';
+import { combinedStationPar, defaultPar, packedParChanges, parEditUnits, parHasLoosePieces, parStorePieces, parseParInput } from '../../lib/par.js';
 import SupplyPages from '../../components/SupplyPages.jsx';
 import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeader, SortTh, UnitNote, EmptyState } from '../../components/ui.jsx';
 import BoxCount from '../../components/BoxCount.jsx';
@@ -106,12 +106,7 @@ export default function Par() {
   const isSet = (i) => saved[i.id] !== undefined || (effective(i) ?? 0) > 0;
   const shown = items.filter((i) => matchesSearch(i, search) && (!onlySet || isSet(i) || editing?.[i.id]));
   const grouped = supplyGroups(shown);
-  const savedBoxes = useMemo(() => Object.fromEntries(Object.entries(saved).map(([id, par]) => {
-    const item = items.find((i) => i.id === id);
-    const pack = packSize(item);
-    return [id, pack ? parEditUnits(par, item) : par];
-  })), [saved, items]);
-  const { lines, invalid } = editing ? parChanges(savedBoxes, editing) : { lines: [], invalid: [] };
+  const { lines, invalid } = editing ? packedParChanges(saved, editing, items) : { lines: [], invalid: [] };
 
   const linkChange = Boolean(linksReady && pendingLink && pendingLink !== loc?.par_template_id);
   const canSave = ready && (lines.length > 0 || linkChange) && !invalid.length;
@@ -492,6 +487,7 @@ export default function Par() {
                                   value={editing[i.id] ?? ''}
                                   onChange={(e) => setEditing({ ...editing, [i.id]: e.target.value })} />
                                 {!countedAsEach(i.unit) && <span className="qty-unit">{unitWord(i.unit, Number(editing[i.id]) || 1)}</span>}
+                                {parHasLoosePieces(saved[i.id], i) && <div className="muted small">Saved target is {stockLabel(saved[i.id], i)}. Saving a whole {unitWord(i.unit, 1) || 'box'} count replaces it.</div>}
                                 {loc.type === 'hub' && <button type="button" className="link-btn small par-box-action" onClick={() => setBoxItem({ item: i, into: 'station' })} aria-label={`Calculate target from boxes for ${i.name}`}>Use boxes</button>}</>
                               ) : saved[i.id] !== undefined ? (
                                 <strong>{stockLabel(saved[i.id], i)}{saved[i.id] === 0 && <> <Badge>not kept</Badge></>}</strong>

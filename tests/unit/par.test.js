@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { combinedStationPar, defaultPar, parChanges, parEditUnits, parStorePieces, parseParInput } from '../../src/lib/par.js';
+import { combinedStationPar, defaultPar, packedParChanges, parChanges, parEditUnits, parHasLoosePieces, parStorePieces, parseParInput } from '../../src/lib/par.js';
 import { stockLabel } from '../../src/lib/pack.js';
 
 describe('PAR editor', () => {
@@ -55,5 +55,16 @@ describe('PAR editor', () => {
       invalid: [],
     });
     expect(parStorePieces(3, item)).toBe(300);
+  });
+  test('a leftover piece PAR is not treated as an unchanged whole box', () => {
+    const item = { id: 'gauze', unit: 'box', units_per_box: 100 };
+    expect(parEditUnits(150, item)).toBe(1);
+    expect(parHasLoosePieces(150, item)).toBe(true);
+    expect(stockLabel(150, item)).toBe('1 box + 50 pieces');
+    expect(packedParChanges({ gauze: 150 }, { gauze: '1' }, [item])).toEqual({
+      lines: [{ item_id: 'gauze', par: 1 }],
+      invalid: [],
+    });
+    expect(packedParChanges({ gauze: 200 }, { gauze: '2' }, [item])).toEqual({ lines: [], invalid: [] });
   });
 });

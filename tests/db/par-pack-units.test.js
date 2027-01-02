@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { as, call, freshDb, ids, makeUser } from './harness.js';
-import { combinedStationPar, parEditUnits, parStorePieces } from '../../src/lib/par.js';
+import { combinedStationPar, packedParChanges, parEditUnits, parHasLoosePieces, parStorePieces } from '../../src/lib/par.js';
 import { stockLabel } from '../../src/lib/pack.js';
 
 let db, L, admin, sup, catId;
@@ -63,4 +63,21 @@ test('packed templates and formula PAR stay in station units', async () => {
   const totals = combinedStationPar([item], locations, overrides);
   expect(totals[itemId] % 100).toBe(0);
   expect(stockLabel(totals[itemId], item)).toMatch(/box/);
+});
+
+test('a singles PAR that is not a whole box stays exact until a whole box count is saved', async () => {
+  const saved = await call(db, admin, 'admin_save_item', [JSON.stringify({
+    name: 'QA PAR Loose', category_id: catId, unit: 'each',
+  })]);
+  const itemId = saved.value.id;
+  await call(db, admin, 'admin_set_par', [L.station[31], JSON.stringify([{ item_id: itemId, par: 150 }])]);
+  expect((await call(db, admin, 'admin_convert_item_pack', [itemId, 100, null, true, 'box'])).ok).toBe(true);
+  const item = (await db.query('select id, unit, units_per_box, pieces_per_unit from public.items where id = $1', [itemId])).rows[0];
+  const stored = (await db.query('select par from public.par_overrides where location_id = $1 and item_id = $2', [L.station[31], itemId])).rows[0].par;
+  expect(stored).toBe(150);
+  expect(parHasLoosePieces(stored, item)).toBe(true);
+  expect(stockLabel(stored, item)).toBe('1 box + 50 pieces');
+  expect(packedParChanges({ [itemId]: stored }, { [itemId]: '1' }, [item]).lines).toEqual([{ item_id: itemId, par: 1 }]);
+  expect((await call(db, admin, 'admin_set_par', [L.station[31], JSON.stringify([{ item_id: itemId, par: 1 }])])).ok).toBe(true);
+  expect((await db.query('select par from public.par_overrides where location_id = $1 and item_id = $2', [L.station[31], itemId])).rows[0].par).toBe(100);
 });

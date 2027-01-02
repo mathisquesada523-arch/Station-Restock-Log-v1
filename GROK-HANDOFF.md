@@ -16,6 +16,14 @@ Rules are in `AGENTS.md`, section "Team workflow". Read that and "Next step" fir
 
 ## Notes
 
+**[Grok] Jan 2, 2027, leftover piece PAR and conversion fetch, branch `grok/pack-singles-convert`**
+- What changed and why: A packed PAR that is not a whole box, such as 150 pieces, now shows "1 box + 50 pieces" in the editor and saving 1 box counts as a change. Supplies loads the all-locations stock example only after Pieces in one box is entered on an item that has no pack fields yet.
+- Files: `src/lib/par.js`, PAR page, Supplies, tests, notes.
+- Checks run and results: `npm run lint` passed. `npm test` 516 passed. `npm run build` passed.
+- Not checked: signed-in preview clicking. No demo login in this environment.
+- Database change needed: none. Front end only. `20270102000100` stays applied on demo only, not live.
+- Next step: owner reviews pull request https://github.com/mathisquesada523-arch/Station-Restock-Log-v1/pull/12. Do not merge until he says yes.
+
 **[Grok] Jan 2, 2027, packed PAR and stock labels, branch `grok/pack-singles-convert`**
 - What changed and why: After singles conversion, the PAR page showed stored pieces as boxes (Freehold All stations 200 / Freehold target 200 boxes while stock showed 2 boxes). PAR load, edit, save, templates, formula defaults, and Use boxes now stay in station units. The conversion prompt uses the location with the most on-hand. The PAR table updates after save. Freehold stock uses the same pieces labels as stations.
 - Files: PAR page, par helpers, Supplies conversion example, StockView, StationDetail, MyStock, tests, notes.

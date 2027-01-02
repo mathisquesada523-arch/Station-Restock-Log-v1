@@ -13,11 +13,18 @@ export function defaultPar(item, location) {
 }
 
 // Stored override pieces -> station units for the editor.
+// A leftover piece count is not a whole box, so the editor still shows whole boxes
+// and the page shows the exact pieces beside it.
 export function parEditUnits(pieces, item) {
   if (pieces == null) return pieces;
   const pack = packSize(item);
   if (!pack) return pieces;
   return boxesFromPieces(pieces, item).boxes;
+}
+
+export function parHasLoosePieces(pieces, item) {
+  const pack = packSize(item);
+  return Boolean(pack && pieces != null && Number(pieces) % pack !== 0);
 }
 
 // Formula or typed station units -> stored pieces.
@@ -62,6 +69,26 @@ export function parChanges(original, edited) {
     }
     const before = original[itemId] ?? null;
     if (p.value !== before) lines.push({ item_id: itemId, par: p.value });
+  }
+  return { lines, invalid };
+}
+
+// Packed editor: typed boxes become pieces, then compare with the stored piece count.
+// Saving 1 box is a change when the stored PAR is 150 pieces, even though 150 truncates to 1.
+export function packedParChanges(savedPieces, edited, items) {
+  const byId = new Map((items || []).map((item) => [item.id, item]));
+  const lines = [];
+  const invalid = [];
+  for (const [itemId, raw] of Object.entries(edited)) {
+    const p = parseParInput(raw);
+    if (!p.ok) {
+      invalid.push(itemId);
+      continue;
+    }
+    const item = byId.get(itemId);
+    const before = savedPieces[itemId] ?? null;
+    const after = p.value == null ? null : parStorePieces(p.value, item);
+    if (after !== before) lines.push({ item_id: itemId, par: p.value });
   }
   return { lines, invalid };
 }
