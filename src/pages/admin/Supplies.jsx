@@ -8,7 +8,7 @@ import { useAsync, useSort } from '../../lib/hooks.js';
 import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
-import { UNIT_CHOICES, bulkCountedAsEach } from '../../lib/units.js';
+import { bulkCountedAsEach, unitSelectOptions, unitSelectValue } from '../../lib/units.js';
 import { bestStockExample, conversionExample } from '../../lib/pack.js';
 import { askConfirm } from '../../lib/ask.js';
 
@@ -122,7 +122,7 @@ export default function Supplies() {
     const savedSize = (saved?.units_per_box || saved?.pieces_per_unit) ? (saved.units_per_box || 1) * (saved.pieces_per_unit || 1) : null;
     const packChanged = Boolean(it.id) && savedSize !== units;
     const payload = (packUnits, packPieces, nextUnit = unit) => ({
-      id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: it.pack_note.trim(),
+      id: it.id, name: it.name.trim(), category_id: it.category_id, pack_note: (saved?.pack_note ?? it.pack_note ?? '').trim(),
       unit: nextUnit, tracks_expiry: it.tracks_expiry,
       active: it.active, hub_only: it.hub_only,
       units_per_box: packUnits,
@@ -441,8 +441,9 @@ export default function Supplies() {
               <input value={itemEdit.name} maxLength={120} autoFocus onChange={(e) => setItemEdit({ ...itemEdit, name: e.target.value })} />
             </label>
             <label className="field counted-in-field"><span>Stations count in</span>
-              <input list="unit-choices" value={itemEdit.unit} maxLength={20} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })} />
-              <datalist id="unit-choices">{UNIT_CHOICES.map((u) => <option key={u} value={u} />)}</datalist>
+              <select value={unitSelectValue(itemEdit.unit)} onChange={(e) => setItemEdit({ ...itemEdit, unit: e.target.value })}>
+                {unitSelectOptions(itemEdit.unit).map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
               <span className="muted small">Stations count, log and restock in this unit. For bulk items pick box or roll.</span>
             </label>
             {String(itemEdit.unit || 'each').trim().toLowerCase() !== 'each' && (
@@ -455,6 +456,7 @@ export default function Supplies() {
               <input inputMode="numeric" value={itemEdit.case_size ?? ''} onChange={(e) => setItemEdit({ ...itemEdit, case_size: e.target.value.replace(/[^\d]/g, '') })} />
               <span className="muted small">Station units in one case, such as 12 boxes or 50 each. Receive uses this as a starting number. It does not change stock.</span>
             </label>
+            {itemEdit.pack_note ? <p className="muted small">Old note: {itemEdit.pack_note}</p> : null}
             {itemEdit.id && !items.find((i) => i.id === itemEdit.id)?.units_per_box && !items.find((i) => i.id === itemEdit.id)?.pieces_per_unit
               && itemEdit.pieces_in_box && (
               <fieldset className="stack-sm">
@@ -480,9 +482,6 @@ export default function Supplies() {
                 {(catalog.data.locations || []).filter((l) => l.type !== 'hub').map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
               <span className="muted small">For oxygen tanks: Station 32. That station then receives deliveries of this item and Needs lists it in its own load list.</span>
-            </label>
-            <label className="field"><span>Pack note <span className="muted small">(optional, e.g. "case of 50, box of 10")</span></span>
-              <input value={itemEdit.pack_note} maxLength={120} onChange={(e) => setItemEdit({ ...itemEdit, pack_note: e.target.value })} />
             </label>
             <label className="field"><span>Other names or codes <span className="muted small">(optional, comma between each: how invoices and receipts write it, e.g. a short name or a supplier code)</span></span>
               <input value={itemEdit.aliases} maxLength={600} onChange={(e) => setItemEdit({ ...itemEdit, aliases: e.target.value })} />

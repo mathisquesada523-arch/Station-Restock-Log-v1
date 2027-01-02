@@ -1,7 +1,21 @@
 // What an item is counted in. Most items are counted one by one ("each"). Some are counted
 // in a bigger unit nobody opens to count: Biohazard Bags by the roll, gloves by the box.
 // PAR, counts, restocks and crew usage for that item are all in that unit.
-export const UNIT_CHOICES = ['each', 'roll', 'box', 'pack', 'bag', 'bottle', 'kit', 'case', 'tank'];
+export const UNIT_CHOICES = ['each', 'box', 'roll', 'bag', 'pack', 'bottle', 'kit', 'tank'];
+
+// Keep a custom or retired unit, such as case, so saving an old item does not change it.
+export function unitSelectOptions(current) {
+  const raw = String(current || 'each').trim() || 'each';
+  const lower = raw.toLowerCase();
+  if (UNIT_CHOICES.includes(lower)) return UNIT_CHOICES;
+  return [...UNIT_CHOICES, raw];
+}
+
+export function unitSelectValue(current) {
+  const raw = String(current || 'each').trim() || 'each';
+  const lower = raw.toLowerCase();
+  return UNIT_CHOICES.includes(lower) ? lower : raw;
+}
 
 const IRREGULAR = { box: 'boxes', each: 'each' };
 
