@@ -5,7 +5,7 @@ import { formatAgo, formatDateTime } from '../lib/time.js';
 import { Badge, EmptyState, SortTh, UnitNote } from './ui.jsx';
 import { query } from '../lib/supabase.js';
 import { useItemPacks, useItemUnits, useSort } from '../lib/hooks.js';
-import { eventPackItem, stockLabel } from '../lib/pack.js';
+import { eventPackItem, packCaption, stockLabel } from '../lib/pack.js';
 import { naturalByGroup, sortRows } from '../lib/sort.js';
 
 const STOCK_SORT = {
@@ -80,7 +80,7 @@ export default function StockView({ rows, showHistory = true, showPackNotes = tr
                         <td>
                           <div>{r.item_name}</div>
                           <UnitNote unit={units[r.item_id]} />
-                          {showPackNotes && r.pack_note && <div className="muted small">{r.pack_note}</div>}
+                          {showPackNotes && packCaption({ ...r, ...itemOf(r.item_id), pack_note: r.pack_note }) && <div className="muted small">{packCaption({ ...r, ...itemOf(r.item_id), pack_note: r.pack_note })}</div>}
                           {r.check_flag && <Badge kind="danger" title="On-hand is below zero. Count this item.">Check this count</Badge>}
                         </td>
                         <td className="num strong">{import.meta.env.MODE === 'demo' && !r.last_count_at ? 'Not counted' : (showUnits ? stockLabel(r.on_hand, itemOf(r.item_id)) : r.on_hand)}</td>

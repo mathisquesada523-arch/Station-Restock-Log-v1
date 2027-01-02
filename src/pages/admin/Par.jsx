@@ -12,7 +12,7 @@ import { Modal, Badge, CategoryList, CategorySection, Loading, Notice, PageHeade
 import BoxCount from '../../components/BoxCount.jsx';
 import { askConfirm } from '../../lib/ask.js';
 import { countedAsEach, qtyLabel, unitWord } from '../../lib/units.js';
-import { packSize, stockLabel } from '../../lib/pack.js';
+import { packCaption, packSize, stockLabel } from '../../lib/pack.js';
 
 // Admin: PAR for every item at one station. View -> Edit -> Save.
 // Named PAR templates: create from scratch (type down the item list) or from a station,
@@ -21,8 +21,11 @@ import { packSize, stockLabel } from '../../lib/pack.js';
 // 0 = this station does not keep the item.
 // Empty cylinders are a pickup record, not a stock target.
 const loadItems = () => query(sb => sb.from('items')
-  .select('id, name, category, pack_note, unit, units_per_box, pieces_per_unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
+  .select('id, name, category, pack_note, unit, units_per_box, pieces_per_unit, case_size, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
   .is('empty_of', null).order('sort_order').order('name'))
+  .catch(() => query(sb => sb.from('items')
+    .select('id, name, category, pack_note, unit, units_per_box, pieces_per_unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
+    .is('empty_of', null).order('sort_order').order('name')))
   .catch(() => query(sb => sb.from('items')
     .select('id, name, category, pack_note, unit, par_per_ambulance, main_station_buffer, sort_order, active, hub_only, supply_location_id')
     .is('empty_of', null).order('sort_order').order('name')));
@@ -274,7 +277,7 @@ export default function Par() {
       <PageHeader eyebrow="Admin" title="Stock targets (PAR)" sub="Set how many of each supply a location should keep on hand.">
         <PrintReport title="Stock targets (PAR)" disabled={!base.data || (!ready && !templates.data?.length)} reports={() => {
           const columns = ['Category', 'Supply', 'Unit', 'Pack', 'PAR'];
-          const line = (i, par) => [i.category, i.name, i.unit, i.pack_note, par];
+          const line = (i, par) => [i.category, i.name, i.unit, packCaption(i) || '', par];
           const reports = [];
           if (loc && ready && (loc.type !== 'hub' || (hubDefaults.data?.location === locId && !hubDefaults.error))) {
             reports.push({ name: loc.name + ' · Saved PAR', columns,
@@ -338,7 +341,7 @@ export default function Par() {
                     <tbody>
                       {page.map((item) => (
                         <tr key={item.id} className={item.active ? '' : 'row-inactive'}>
-                          <td>{item.name}<UnitNote unit={item.unit} /><PackNote note={item.pack_note} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
+                          <td>{item.name}<UnitNote unit={item.unit} /><PackNote note={packCaption(item)} />{!item.active && <> <Badge title="Switched off in Supplies. The target is kept in the template.">inactive</Badge></>}{item.hub_only && <> <Badge>Freehold only</Badge></>}</td>
                           <td className="num">
                             <input className={`par-input${parseParInput(templateDraft.targets[item.id] ?? '').ok ? '' : ' bad'}`} inputMode="numeric"
                               aria-label={`Target for ${item.name}`} value={templateDraft.targets[item.id] ?? ''}
@@ -478,7 +481,7 @@ export default function Par() {
                         const bad = invalid.includes(i.id);
                         return (
                           <tr key={i.id}>
-                            <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={i.pack_note} /></td>
+                            <td>{i.name}<UnitNote unit={i.unit} /><PackNote note={packCaption(i)} /></td>
                             <td className="num muted">{def == null ? '—' : stockLabel(def, i)}</td>
                             <td className="num">
                               {editing ? (
@@ -524,7 +527,7 @@ export default function Par() {
         </>}
         {error && <Notice kind="error">{error}</Notice>}
       </Modal>
-      {boxItem && <BoxCount name={boxItem.item.name} packNote={boxItem.item.pack_note} unit={boxItem.item.unit} purpose="target"
+      {boxItem && <BoxCount name={boxItem.item.name} packNote={packCaption(boxItem.item)} unit={boxItem.item.unit} purpose="target"
         onClose={() => setBoxItem(null)} onApply={(total) => {
           if (boxItem.into === 'template') {
             setTemplateDraft((draft) => ({ ...draft, targets: { ...draft.targets, [boxItem.item.id]: String(total) } }));

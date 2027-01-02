@@ -6,7 +6,7 @@ import { query, rpc } from '../../lib/supabase.js';
 import { GOOGLE_MAX_WAYPOINTS, googleRouteUrl, loadAddresses } from '../../lib/maps.js';
 import { loadNeeds, removeNeedPrompt } from '../../lib/needs.js';
 import { useAsync, useItemPacks, useItemUnits, useSort, useSupply } from '../../lib/hooks.js';
-import { deliveryLabel, deliveryTotal, stockLabel } from '../../lib/pack.js';
+import { deliveryLabel, deliveryTotal, packCaption, stockLabel } from '../../lib/pack.js';
 import { qtyLabel } from '../../lib/units.js';
 import { sortRows } from '../../lib/sort.js';
 import { useAuth } from '../../auth/context.js';
@@ -175,7 +175,7 @@ export default function Needs() {
             <p className="muted small">To take off a request entered by mistake (or as an example), open Station drop-offs and press Remove request.</p>
             <ul className="plain-list">
               {sortRows(totals, LINE_SORT, sort).map((item) => <li key={item.item_id} className="need-row">
-                <span><strong>{item.item_name}</strong>{item.pack_note && <div className="muted small">{item.pack_note}</div>}</span>
+                <span><strong>{item.item_name}</strong>{packCaption({ ...item, ...itemOf(item.item_id) }) && <div className="muted small">{packCaption({ ...item, ...itemOf(item.item_id) })}</div>}</span>
                 <span className="qty-pill">{qtyLabel(stops.reduce((sum, station) => sum + deliveryTotal(station.items.filter((row) => row.item_id === item.item_id), itemOf), 0), itemOf(item.item_id).unit)}</span>
                 <details className="stock-explanation small">
                   <summary>Station quantities</summary>
@@ -300,7 +300,7 @@ function NeedsPrint({ groups, selected, pickupFor, units = {}, packs = {}, ...pr
   </div>;
   const rows = lines.filter(({ item, from }) => (!pickup || from === pickup) &&
     (!reason || (reason === 'Below PAR' ? item.shortfall > 0 : item.requested > 0)))
-    .map(({ stationName, item, from }) => [stationName, item.item_name, item.pack_note, from, deliveryLabel(item.needed, packs[item.item_id] || { unit: units[item.item_id] }), '□']);
+    .map(({ stationName, item, from }) => [stationName, item.item_name, packCaption({ ...item, ...(packs[item.item_id] || { unit: units[item.item_id] }) }) || '', from, deliveryLabel(item.needed, packs[item.item_id] || { unit: units[item.item_id] }), '□']);
   return <ReportPicker {...props} controls={controls} reports={[{
     name: [region || 'All regions', station, pickup && 'Pickup at ' + pickup, reason].filter(Boolean).join(' · '),
     note: 'Needed shows the full delivery quantity including open requests. Check off each delivery.',

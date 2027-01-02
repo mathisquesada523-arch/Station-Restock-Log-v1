@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { query, rpc } from '../../lib/supabase.js';
 import { useAsync, useItemPacks, useItemUnits } from '../../lib/hooks.js';
-import { boxesFromPieces, packSize, stockLabel } from '../../lib/pack.js';
+import { boxesFromPieces, packCaption, packSize, stockLabel } from '../../lib/pack.js';
 import { newSubmissionId, readLocal, writeLocal } from '../../lib/device.js';
 import { useAuth } from '../../auth/context.js';
 import { MAX_COUNT } from '../../lib/countBoxes.js';
@@ -342,7 +342,7 @@ function CountWalkthrough({ id, draftKey, prefill, restart }) {
       </div>
 
       {boxItem && (
-        <BoxCount name={boxItem.item_name} packNote={boxItem.pack_note} unit={units[boxItem.item_id] || 'each'}
+        <BoxCount name={boxItem.item_name} packNote={packCaption({ ...boxItem, ...(packs[boxItem.item_id] || {}) })} unit={units[boxItem.item_id] || 'each'}
           max={MAX_COUNT}
           onClose={() => setBoxItem(null)}
           onApply={(count) => {

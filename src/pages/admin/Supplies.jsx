@@ -9,7 +9,7 @@ import { sortRows } from '../../lib/sort.js';
 import { matchesSearch } from '../../lib/usage.js';
 import { Badge, CategoryList, CategorySection, EmptyState, Loading, Modal, Notice, PageHeader, SortTh, UnitNote } from '../../components/ui.jsx';
 import { bulkCountedAsEach, unitSelectOptions, unitSelectValue } from '../../lib/units.js';
-import { bestStockExample, conversionExample } from '../../lib/pack.js';
+import { bestStockExample, conversionExample, packCaption } from '../../lib/pack.js';
 import { askConfirm } from '../../lib/ask.js';
 
 // Admin: the supplies list. Every page (EMT log, counts, needs, stock) reads it from
@@ -328,7 +328,7 @@ export default function Supplies() {
                             {i.name}{!i.active && <> <Badge>inactive</Badge></>}{i.tracks_expiry && <> <Badge kind="accent">expiry</Badge></>}{i.hub_only && <> <Badge title="Counted at Freehold only. Hidden from the crew log and station screens.">Freehold only</Badge></>}
                             <UnitNote unit={i.unit} />
                             {i.supply_location_id && <div className="muted small">Restocked from {catalog.data?.locations?.find((l) => l.id === i.supply_location_id)?.name || 'another station'}{i.empty_of ? ' · empty tanks: pickup list only (added by crew use, cleared by an Oxygen swap)' : ''}</div>}
-                            {i.pack_note && <div className="muted small">{i.pack_note}</div>}
+                            {packCaption(i) && <div className="muted small">{packCaption(i)}</div>}
                             {i.aliases?.length > 0 && <div className="muted small">Also: {i.aliases.join(', ')}</div>}
                           </td>
                           <td className="actions">
@@ -539,7 +539,7 @@ function SupplyPrint({ catalog, shown, chosen, search, sort, ...props }) {
   const groups = categories.filter(c => !picked.length || picked.includes(c)).map(name => ({
     name,
     rows: sortRows(list.filter(i => i.category === name), ITEM_SORT, sort).map(i => [
-      i.name + (i.active ? '' : ' (inactive)'), i.unit, i.pack_note, i.tracks_expiry ? 'Yes' : 'No',
+      i.name + (i.active ? '' : ' (inactive)'), i.unit, packCaption(i) || '', i.tracks_expiry ? 'Yes' : 'No',
     ]),
   }));
   const controls = <>

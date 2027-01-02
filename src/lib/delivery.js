@@ -18,7 +18,7 @@ export function deliveryTotal({ cases, boxesPerCase, eachPerBox, loose = 0, unit
     const b = whole(boxesPerCase);
     const extra = loose === '' || loose == null ? 0 : whole(loose, { min: 0 });
     if (c === null || b === null || extra === null) {
-      return { total: 0, valid: false, error: 'Each number must be a whole number. Cases and units per case must be 1 or more.', text: '' };
+      return { total: 0, valid: false, error: 'Each number must be a whole number. Cases and the count per case must be 1 or more.', text: '' };
     }
     const total = c * b + extra;
     if (total > MAX_TOTAL) {

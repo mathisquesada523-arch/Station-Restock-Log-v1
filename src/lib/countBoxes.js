@@ -21,7 +21,7 @@ export function countBoxes({ boxes, unitsPerBox, itemsPerUnit = '1', loose = '0'
 
   const itemsText = itemsPerUnit === '' || itemsPerUnit == null ? '1' : itemsPerUnit;
   if (!whole(boxes) || !whole(unitsPerBox, { min: 1 }) || !whole(itemsText, { min: 1 }) || !whole(looseText)) {
-    return { error: 'Enter whole numbers. Units per box and items per unit must be at least 1.' };
+    return { error: 'Enter whole numbers. Pieces per box and pieces per unit must be at least 1.' };
   }
 
   const total = Number(boxes) * Number(unitsPerBox) * Number(itemsText) + Number(looseText);
